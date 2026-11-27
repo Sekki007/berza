@@ -66,7 +66,7 @@ if ($cityParam !== '' && $slugParam !== '') {
     <div class="main-wrap">
         <main class="content dir-page">
             <div class="breadcrumb">
-                <a href="/index.php">Početna</a> ›
+                <a href="/">Početna</a> ›
                 <a href="/servisi">Firme</a> ›
                 <a href="<?= h(directoryCityUrl($cityName)) ?>"><?= h($cityName) ?></a> ›
                 <?= h($shopName) ?>
@@ -208,7 +208,7 @@ if ($cityParam !== '') {
     <div class="main-wrap">
         <main class="content dir-page">
             <div class="breadcrumb">
-                <a href="/index.php">Početna</a> ›
+                <a href="/">Početna</a> ›
                 <a href="<?= h(directoryHubUrl($kindFilter)) ?>">Firme</a> ›
                 <?= h($cityName) ?>
             </div>
@@ -226,7 +226,7 @@ if ($cityParam !== '') {
 
             <?php if ($services === []): ?>
                 <div class="form-card">
-                    <p class="dir-empty">Još nema verifikovanih firmi za <?= h($cityName) ?> u ovom filteru. Pogledaj <a href="<?= h(directoryHubUrl()) ?>">druge gradove</a> ili <a href="/index.php?type=servis&amp;location=<?= h(rawurlencode($cityName)) ?>">oglase</a>.</p>
+                    <p class="dir-empty">Još nema verifikovanih firmi za <?= h($cityName) ?> u ovom filteru. Pogledaj <a href="<?= h(directoryHubUrl()) ?>">druge gradove</a> ili <a href="<?= h(listingLegacyIndexTarget(['type' => 'servis', 'location' => $cityName])) ?>">oglase</a>.</p>
                 </div>
             <?php else: ?>
                 <div class="dir-card-grid dir-card-grid-lg">
@@ -371,7 +371,7 @@ require __DIR__ . '/partials/layout-start.php';
                 <p class="dir-empty">Nema pronađenih verifikovanih firmi<?= $hubQ !== '' ? (' za „' . h($hubQ) . '”') : '' ?>. Probaj drugi upit ili tip firme.</p>
                 <p style="margin-top:10px;">
                     <?php if ($hubQ !== ''): ?><a href="<?= h(directoryHubUrl($kindFilter)) ?>">Prikaži sve firme</a> · <?php endif; ?>
-                    <a href="/oglasi/servis">Pogledaj oglase usluga →</a> · <a href="/oglasi/telefoni">Oglasi telefona →</a>
+                    <a href="<?= h(listingLandingPath(['type' => 'servis'])) ?>">Pogledaj oglase usluga →</a> · <a href="<?= h(listingLandingPath(['type' => 'telefon'])) ?>">Oglasi telefona →</a>
                 </p>
             </div>
         <?php else: ?>

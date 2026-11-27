@@ -7,6 +7,7 @@ require_once dirname(__DIR__) . '/config/bootstrap.php';
 $ads = getFavoriteAds();
 
 $pageTitle = 'Omiljeni oglasi — KupiTelefon';
+$robotsMeta = 'noindex,follow';
 $activePage = 'nalog';
 $showSearch = true;
 

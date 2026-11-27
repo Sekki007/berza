@@ -295,7 +295,7 @@ require __DIR__ . '/partials/layout-start.php';
                             <a class="btn-sm btn-sm-primary" href="/oglasi?q=<?= rawurlencode($modelQuery) ?>">Oglasi za ovaj model</a>
                             <a class="btn-sm" href="/katalog?q=<?= rawurlencode($modelQuery) ?>">Specifikacije u katalogu</a>
                         <?php elseif ($brand !== ''): ?>
-                            <a class="btn-sm btn-sm-primary" href="/oglasi?brand=<?= rawurlencode($brand) ?>">Pogledaj <?= h($brand) ?> oglase</a>
+                            <a class="btn-sm btn-sm-primary" href="<?= h(listingLandingPath(['brand' => $brand])) ?>">Pogledaj <?= h($brand) ?> oglase</a>
                         <?php endif; ?>
                     </div>
                 </div>
