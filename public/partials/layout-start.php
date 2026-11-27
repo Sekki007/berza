@@ -97,7 +97,9 @@ $unreadNotifications = $user ? getUnreadNotificationCount((int)$user['id']) : 0;
                     <a href="<?= h($viberFollow) ?>" target="_blank" rel="noopener noreferrer">Viber</a>
                 <?php endif; ?>
                 <a href="/procena" style="font-weight:bold;">Proveri vrednost telefona</a>
+                <a href="/cene-polovnih-telefona">Cene</a>
                 <a href="/servisi">Firme</a>
+                <a href="/vodici">Vodiči</a>
                 <a href="/provera-imei">Provera IMEI</a>
                 <?php if ($user): ?>
                     <a href="/logout.php">Odjava</a>
