@@ -172,10 +172,29 @@ function phoneCatalogCleanModelName(string $brand, string $raw): ?string
     if (phoneCatalogFold($brand) === 'samsung' && preg_match('/^[SAMZFJ]\d/u', $name) === 1) {
         $name = 'Galaxy ' . $name;
     }
+    // „17 Pro Max“ kod Apple-a = „iPhone 17 Pro Max“.
+    if (phoneCatalogFold($brand) === 'apple' && preg_match('/^(\d|SE\b|XR\b|XS\b|X\b)/u', $name) === 1) {
+        $name = 'iPhone ' . $name;
+    }
     if (phoneCatalogModelLooksJunk($brand, $name) !== null) {
         return null;
     }
     return $name;
+}
+
+/**
+ * Ključ za prepoznavanje istog telefona pod različitim imenom:
+ * „Apple iPhone 17 Pro Max“, „17 pro max“ i „Iphone 17 Pro Max“ → „17 pro max“.
+ */
+function phoneCatalogModelKey(string $brand, string $name): string
+{
+    $key = phoneCatalogFold($name);
+    $brandFolded = phoneCatalogFold($brand);
+    if ($brandFolded !== '' && str_starts_with($key . ' ', $brandFolded . ' ')) {
+        $key = trim(substr($key, strlen($brandFolded)));
+    }
+    $key = preg_replace('/^(iphone|galaxy)\s+/u', '', $key) ?? $key;
+    return trim($key);
 }
 
 /** Aliasi za model: pun naziv, bez „Galaxy“, sa markom i prljav naziv iz oglasa. */
@@ -215,7 +234,10 @@ function phoneCatalogEnsureModelInRaw(array &$raw, string $brand, string $name, 
         if (!is_array($model)) {
             continue;
         }
-        if ((string)($model['brand_slug'] ?? '') === $brandSlug && (string)($model['slug'] ?? '') === $slug) {
+        $sameBrand = (string)($model['brand_slug'] ?? '') === $brandSlug;
+        $samePath = $sameBrand && (string)($model['slug'] ?? '') === $slug;
+        $sameKey = $sameBrand && phoneCatalogModelKey((string)($model['brand'] ?? ''), (string)($model['name'] ?? '')) === phoneCatalogModelKey($brand, $name);
+        if ($samePath || $sameKey) {
             $existing = (array)($model['aliases'] ?? []);
             $seen = [];
             foreach ($existing as $a) {
@@ -328,6 +350,45 @@ function phoneCatalogCleanup(bool $apply = false, bool $removeUnused = true): ar
 
     $usage = phoneCatalogAdUsageByModel();
     $remove = [];
+
+    // Isti telefon pod više imena („iPhone 17 Pro Max“ i „17 pro max 256gb e-sim“): zadrži jedan.
+    $groups = [];
+    $cleanNames = [];
+    foreach ($bundle['models'] as $id => $model) {
+        $clean = phoneCatalogCleanModelName((string)$model['brand'], (string)$model['name']);
+        if ($clean === null) {
+            continue;
+        }
+        $cleanNames[$id] = $clean;
+        $groups[$model['brand_slug'] . '|' . phoneCatalogModelKey((string)$model['brand'], $clean)][] = $id;
+    }
+    $duplicateOf = [];
+    $keepers = [];
+    foreach ($groups as $ids) {
+        if (count($ids) < 2) {
+            continue;
+        }
+        usort($ids, static function (string $a, string $b) use ($bundle, $usage, $cleanNames): int {
+            $score = static function (string $id) use ($bundle, $usage, $cleanNames): array {
+                $m = $bundle['models'][$id];
+                $siteOnly = $m['source_ids'] === [phoneCatalogSiteSourceId()];
+                return [
+                    $m['specs'] !== [] ? 1 : 0,
+                    $siteOnly ? 0 : 1,
+                    phoneCatalogFold((string)$m['name']) === phoneCatalogFold((string)($cleanNames[$id] ?? '')) ? 1 : 0,
+                    (int)($usage[$id]['all'] ?? 0),
+                    -strlen($id),
+                ];
+            };
+            return $score($b) <=> $score($a);
+        });
+        $keeper = array_shift($ids);
+        $keepers[$keeper] = true;
+        foreach ($ids as $dup) {
+            $duplicateOf[$dup] = $keeper;
+        }
+    }
+
     foreach ($bundle['models'] as $id => $model) {
         $kinds = [];
         foreach ($model['source_ids'] as $sid) {
@@ -344,9 +405,20 @@ function phoneCatalogCleanup(bool $apply = false, bool $removeUnused = true): ar
         ];
 
         $reason = $curated ? null : phoneCatalogModelLooksJunk((string)$model['brand'], (string)$model['name']);
+        $fixTo = null;
+        if (isset($duplicateOf[$id]) && !$curated) {
+            $keeperModel = $bundle['models'][$duplicateOf[$id]];
+            $reason = 'duplikat od „' . $keeperModel['brand'] . ' ' . $keeperModel['name'] . '“';
+            $fixTo = (string)$keeperModel['name'];
+        } elseif ($reason === null && !$curated && isset($cleanNames[$id])
+            && $model['source_ids'] === [phoneCatalogSiteSourceId()]
+            && phoneCatalogModelSlugFromName($cleanNames[$id]) !== (string)$model['slug']) {
+            $reason = 'prljav naziv';
+            $fixTo = $cleanNames[$id];
+        }
         if ($reason !== null) {
             $row['reason'] = $reason;
-            $row['fix_to'] = phoneCatalogCleanModelName((string)$model['brand'], (string)$model['name']);
+            $row['fix_to'] = $fixTo ?? phoneCatalogCleanModelName((string)$model['brand'], (string)$model['name']);
             $row['brand'] = (string)$model['brand'];
             $row['raw_name'] = (string)$model['name'];
             $row['device_type'] = (string)($model['device_type'] ?? '') ?: 'phone';
@@ -358,7 +430,7 @@ function phoneCatalogCleanup(bool $apply = false, bool $removeUnused = true): ar
             $remove[$id] = true;
             continue;
         }
-        if ($removeUnused && $used['all'] === 0) {
+        if ($removeUnused && $used['all'] === 0 && !isset($keepers[$id])) {
             $row['reason'] = 'nema nijednog oglasa';
             $report['unused'][] = $row;
             $remove[$id] = true;

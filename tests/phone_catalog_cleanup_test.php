@@ -133,6 +133,45 @@ $junkAd = getAdById($junkAdId);
 check(is_array($junkAd) && empty($junkAd['phone_model_id']) && $junkAd['title'] === 'Telefon samsung' && (float)$junkAd['price'] === 50.0, 'oglas ostaje, skinuta je samo veza');
 check(!empty(phoneCatalogBundle()['ok']), 'katalog posle čišćenja prolazi proveru');
 
+// Duplikat: „17 pro max 256gb e-sim“ pored „iPhone 17 Pro Max“ (slučaj sa sajta).
+check(phoneCatalogCleanModelName('Apple', '17 pro max 256gb e-sim') === 'iPhone 17 Pro Max', 'Apple bez „iPhone“ dobija pun naziv');
+check(phoneCatalogModelKey('Apple', 'iPhone 17 Pro Max') === phoneCatalogModelKey('Apple', '17 Pro Max'), 'isti ključ za isti telefon');
+$raw = phoneCatalogLoadRawDocument();
+if (!in_array('site-ads', array_column($raw['sources'], 'id'), true)) {
+    $raw['sources'][] = phoneCatalogSiteSource();
+}
+$raw['models'][] = ['id' => 'apple-iphone-17-pro-max', 'brand' => 'Apple', 'brand_slug' => 'apple', 'name' => 'iPhone 17 Pro Max', 'slug' => 'iphone-17-pro-max', 'source_ids' => ['site-ads'], 'aliases' => ['iphone 17 pro max']];
+$raw['models'][] = ['id' => 'apple-17-pro-max-256gb-e-sim', 'brand' => 'Apple', 'brand_slug' => 'apple', 'name' => '17 pro max 256gb e-sim', 'slug' => '17-pro-max-256gb-e-sim', 'source_ids' => ['site-ads'], 'aliases' => ['17 pro max 256gb e-sim']];
+phoneCatalogWriteBundle(phoneCatalogNormalizeBundle($raw));
+$ads = readJsonFile('ads.json');
+$base = ['ad_type' => 'telefon', 'category' => 'telefoni', 'category_group' => 'phones', 'device_type' => 'phone', 'currency' => 'eur', 'price_type' => 'fixed', 'is_active' => 1, 'is_sold' => 0, 'listing_type' => 'sell', 'created_at' => date('Y-m-d H:i:s'), 'created_by' => 1];
+$ads[] = array_merge($base, ['id' => $dirtyAdId + 1, 'title' => 'iPhone 17 Pro Max 256GB', 'brand' => 'Apple', 'model' => 'iPhone 17 Pro Max', 'price' => 1100, 'phone_model_id' => 'apple-iphone-17-pro-max']);
+$ads[] = array_merge($base, ['id' => $dirtyAdId + 2, 'title' => 'Apple 17 pro max 256gb e-sim', 'brand' => 'Apple', 'model' => '17 pro max 256gb e-sim', 'price' => 1130, 'phone_model_id' => 'apple-17-pro-max-256gb-e-sim']);
+writeJsonFile('ads.json', $ads);
+phoneCatalogResetCache();
+$dupPlan = phoneCatalogCleanup(false, false);
+$dupRow = null;
+foreach ($dupPlan['fixed'] as $row) {
+    if ($row['id'] === 'apple-17-pro-max-256gb-e-sim') {
+        $dupRow = $row;
+    }
+}
+check(is_array($dupRow) && $dupRow['fix_to'] === 'iPhone 17 Pro Max', 'pregled: duplikat se spaja u „iPhone 17 Pro Max“');
+check(!in_array('apple-iphone-17-pro-max', array_column($dupPlan['fixed'], 'id'), true), 'pravi model ostaje');
+phoneCatalogCleanup(true, false);
+phoneCatalogResetCache();
+check(phoneCatalogModel('apple-17-pro-max-256gb-e-sim') === null, 'duplikat je obrisan');
+check((getAdById($dirtyAdId + 2)['phone_model_id'] ?? '') === 'apple-iphone-17-pro-max', 'oglas duplikata je prebačen na „iPhone 17 Pro Max“');
+check((getAdById($dirtyAdId + 1)['phone_model_id'] ?? '') === 'apple-iphone-17-pro-max', 'postojeći oglas ostaje na modelu');
+
+// Nov oglas: prodavac ručno ukuca model koji već postoji → veže se za njega.
+$typed = phoneCatalogAssignmentFromPost(['phone_model_id' => ''], 'telefon', 'phone', '256GB', 'Apple', '17 pro max 256gb e-sim');
+check(($typed['phone_model_id'] ?? '') === 'apple-iphone-17-pro-max' && ($typed['model'] ?? '') === 'iPhone 17 Pro Max' && ($typed['phone_model_link']['method'] ?? '') === 'auto', 'ručno ukucan postojeći model se veže za katalog');
+$typed2 = phoneCatalogAssignmentFromPost(['phone_model_id' => ''], 'telefon', 'phone', '', 'Apple', 'Iphone 17 PRO MAX');
+check(($typed2['phone_model_id'] ?? '') === 'apple-iphone-17-pro-max', 'drugačije napisan isti model se prepoznaje');
+$typed3 = phoneCatalogAssignmentFromPost(['phone_model_id' => ''], 'telefon', 'phone', '', 'Apple', '17 Pro');
+check(($typed3['phone_model_id'] ?? null) !== 'apple-iphone-17-pro-max', '„17 Pro“ se ne vezuje za „17 Pro Max“');
+
 if ($failed > 0) {
     echo "\n{$failed} provera nije prošlo.\n";
     exit(1);

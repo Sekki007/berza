@@ -123,6 +123,12 @@ php -S localhost:8080 router.php
 
 Ova izmena se ne deploy-uje sama. Produkciju i oglase 1162/1167 ne treba dirati ovim korakom.
 
+## Duplikati (isti telefon, različito ime)
+
+- **Pri objavi:** ako prodavac ne izabere model nego ga ukuca („17 pro max 256gb e-sim“, „Iphone 17 PRO MAX“), naziv se očisti i traži se postojeći model po ključu (bez marke, „iPhone“/„Galaxy“, memorije, boje, stanja). Ako postoji, oglas se veže za njega (`phone_model_link.method = auto`) i marka/model se upisuju zvanično. „17 Pro“ se ne vezuje za „17 Pro Max“.
+- **Novi model** iz oglasa se pravi samo ako takvog ključa nema; inače se postojećem dodaje alias.
+- **Čišćenje** spaja postojeće duplikate: zadržava model sa specifikacijama / pravim izvorom / čistim nazivom / najviše oglasa, ostale briše, a njihove oglase prebacuje.
+
 ## Čišćenje kataloga
 
 ```bash

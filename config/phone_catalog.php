@@ -908,8 +908,15 @@ function phoneCatalogAssignmentFromPost(array $post, string $adType, string $dev
     $manual['phone_storage_norm'] = $storageNorm !== '' ? $storageNorm : null;
 
     $id = trim((string)($post['phone_model_id'] ?? ''));
+    $autoMatched = false;
     if ($id === '') {
-        return $manual;
+        // Ručno ukucan model koji već postoji u katalogu → veži za njega,
+        // da „17 pro max 256gb e-sim“ ne napravi novi model pored „iPhone 17 Pro Max“.
+        $id = phoneCatalogFindExistingForTyped($brandRaw, $modelRaw, (string)($post['title'] ?? ''));
+        if ($id === '') {
+            return $manual;
+        }
+        $autoMatched = true;
     }
     $model = phoneCatalogModel($id);
     if ($model === null) {
@@ -935,8 +942,8 @@ function phoneCatalogAssignmentFromPost(array $post, string $adType, string $dev
         'phone_variant_id' => $variantId,
         'phone_storage_norm' => $storageNorm !== '' ? $storageNorm : null,
         'phone_model_link' => [
-            'method' => 'seller',
-            'confidence' => 'selected',
+            'method' => $autoMatched ? 'auto' : 'seller',
+            'confidence' => $autoMatched ? 'typed' : 'selected',
             'at' => date('Y-m-d H:i:s'),
             'model_id' => (string)$model['id'],
             'variant_id' => $variantId,
@@ -949,6 +956,45 @@ function phoneCatalogAssignmentFromPost(array $post, string $adType, string $dev
     }
     unset($brandRaw);
     return $fields;
+}
+
+/**
+ * Nađi postojeći model za ručno ukucanu marku i model. Prazno ako nema.
+ */
+function phoneCatalogFindExistingForTyped(string $brand, string $model, string $title = ''): string
+{
+    $brand = trim($brand);
+    $model = trim($model);
+    if ($brand === '' || $model === '' || phoneCatalogFold($brand) === 'ostalo') {
+        return '';
+    }
+    $probe = [
+        'brand' => $brand,
+        'model' => $model,
+        'title' => $title !== '' ? $title : $brand . ' ' . $model,
+        'ad_type' => 'telefon',
+        'device_type' => 'phone',
+        'category_group' => 'phones',
+    ];
+    $match = phoneCatalogMatchAd($probe);
+    if (($match['status'] ?? '') === 'linked') {
+        return (string)$match['model_id'];
+    }
+    if (!function_exists('phoneCatalogCleanModelName') || !function_exists('phoneCatalogModelKey')) {
+        return '';
+    }
+    $clean = phoneCatalogCleanModelName($brand, $model);
+    if ($clean === null) {
+        return '';
+    }
+    $key = phoneCatalogModelKey($brand, $clean);
+    $brandSlug = phoneCatalogBrandSlugFromName($brand);
+    foreach (phoneCatalogModels() as $candidate) {
+        if ($candidate['brand_slug'] === $brandSlug && phoneCatalogModelKey($candidate['brand'], $candidate['name']) === $key) {
+            return (string)$candidate['id'];
+        }
+    }
+    return '';
 }
 
 /**
