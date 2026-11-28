@@ -38,7 +38,51 @@ if ($apply && $retryUnknown) {
     echo 'Ponovo se pitaju nepoznati: ' . phoneCatalogAiResetUnknown() . "\n";
 }
 echo 'AI model: ' . phoneCatalogAiModelName() . (phoneCatalogAiWebSearchEnabled() ? ' + pretraga weba' : ' (bez pretrage weba)') . ($apply ? '' : ' (pregled, bez --apply)') . "\n";
-$report = phoneCatalogAiBackfill($limit, $apply, $force);
+$job = null;
+$progress = null;
+if ($apply) {
+    if ((phoneCatalogAiJob()['status'] ?? '') === 'running') {
+        fwrite(STDERR, "Popunjavanje već radi (admin ili druga komanda). Sačekaj da se završi.\n");
+        exit(1);
+    }
+    // Isti zapis kao admin dugme, da se napredak vidi i u adminu.
+    $job = [
+        'status' => 'running',
+        'source' => 'cli',
+        'started_at' => date('Y-m-d H:i:s'),
+        'heartbeat' => date('Y-m-d H:i:s'),
+        'limit' => $limit,
+        'current' => '',
+        'report' => null,
+    ];
+    phoneCatalogAiSaveJob($job);
+    $progress = static function (array $partial, string $modelId) use (&$job): void {
+        $job['heartbeat'] = date('Y-m-d H:i:s');
+        $job['current'] = $modelId;
+        $job['report'] = $partial;
+        phoneCatalogAiSaveJob($job);
+        fwrite(STDOUT, '  … ' . $modelId . ' (popunjeno ' . (int)$partial['filled'] . ', ne zna ' . (int)$partial['unknown'] . ', greške ' . (int)$partial['failed'] . ")\n");
+    };
+}
+try {
+    $report = phoneCatalogAiBackfill($limit, $apply, $force, null, $progress);
+} catch (Throwable $e) {
+    if ($job !== null) {
+        $job['status'] = 'failed';
+        $job['error'] = mb_substr($e->getMessage(), 0, 300);
+        $job['finished_at'] = date('Y-m-d H:i:s');
+        phoneCatalogAiSaveJob($job);
+    }
+    throw $e;
+}
+if ($job !== null) {
+    $job['status'] = 'done';
+    $job['report'] = $report;
+    $job['current'] = '';
+    $job['finished_at'] = date('Y-m-d H:i:s');
+    $job['heartbeat'] = date('Y-m-d H:i:s');
+    phoneCatalogAiSaveJob($job);
+}
 
 if (!$apply) {
     echo 'Modela bez specifikacija: ' . $report['candidates'] . "\n";
@@ -54,6 +98,7 @@ echo 'Povezano oglasa: ' . $report['ads_linked'] . "\n";
 echo 'Popunjeno AI: ' . $report['filled'] . "\n";
 echo 'AI ne prepoznaje: ' . $report['unknown'] . "\n";
 echo 'Greške: ' . $report['failed'] . "\n";
+echo 'Preskočeno (pitano u poslednjih 6 h / „ne zna“ u poslednjih 30 dana): ' . $report['skipped'] . "\n";
 foreach ($report['errors'] as $error) {
     echo '  ! ' . $error . "\n";
 }

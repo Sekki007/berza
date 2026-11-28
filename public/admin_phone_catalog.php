@@ -302,15 +302,19 @@ require __DIR__ . '/partials/layout-start.php';
                 <?php $jr = is_array($aiJob['report'] ?? null) ? $aiJob['report'] : []; ?>
                 <div style="margin-bottom:12px;border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:14px;background:<?= $aiJobRunning ? '#fff8e1' : '#f6f8f5' ?>;">
                     <strong><?= $aiJobRunning ? 'Radi u pozadini…' : (($aiJob['status'] ?? '') === 'done' ? 'Poslednje popunjavanje završeno' : 'Poslednje popunjavanje prekinuto') ?></strong>
-                    <span style="color:var(--text-muted);">(počelo <?= h((string)($aiJob['started_at'] ?? '')) ?><?= !empty($aiJob['finished_at']) ? ', završeno ' . h((string)$aiJob['finished_at']) : '' ?>)</span>
+                    <span style="color:var(--text-muted);">(<?= ($aiJob['source'] ?? '') === 'cli' ? 'komanda na serveru, ' : 'admin dugme, ' ?>počelo <?= h((string)($aiJob['started_at'] ?? '')) ?><?= !empty($aiJob['finished_at']) ? ', završeno ' . h((string)$aiJob['finished_at']) : '' ?>)</span>
                     <div style="margin-top:4px;">
                         Popunjeno: <strong><?= (int)($jr['filled'] ?? 0) ?></strong>
                         · AI ne zna: <?= (int)($jr['unknown'] ?? 0) ?>
                         · Greške: <?= (int)($jr['failed'] ?? 0) ?>
+                        · Preskočeno: <?= (int)($jr['skipped'] ?? 0) ?>
                         · Novih modela: <?= (int)($jr['models_added'] ?? 0) ?>
                         · Povezano oglasa: <?= (int)($jr['ads_linked'] ?? 0) ?>
                         <?php if (isset($jr['remaining']) && !$aiJobRunning): ?> · Bez spekova ostalo: <?= (int)$jr['remaining'] ?><?php endif; ?>
                     </div>
+                    <?php if (!$aiJobRunning && (int)($jr['skipped'] ?? 0) > 0 && (int)($jr['filled'] ?? 0) === 0): ?>
+                        <div style="color:var(--text-muted);font-size:13px;margin-top:4px;">Preskočeni modeli su nedavno već pitani (greška: ponovo posle 6 h; „ne zna“: posle 30 dana). Za odmah: „Pitaj ponovo nepoznate“.</div>
+                    <?php endif; ?>
                     <?php if ($aiJobRunning && !empty($aiJob['current'])): ?>
                         <div style="color:var(--text-muted);font-size:13px;">Trenutno: <code><?= h((string)$aiJob['current']) ?></code></div>
                     <?php endif; ?>
