@@ -128,6 +128,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    if ($action === 'cleanup') {
+        $removeUnused = !empty($_POST['remove_unused']);
+        $res = phoneCatalogCleanup(true, $removeUnused);
+        if (empty($res['ok'])) {
+            setFlash('danger', 'Čišćenje nije uspelo: ' . (string)($res['error'] ?? 'greška'));
+        } else {
+            setFlash('success', 'Obrisano modela: ' . (int)$res['removed']
+                . ' (smeće ' . count($res['junk']) . ', bez oglasa ' . count($res['unused']) . ').'
+                . ' Skinuta veza sa ' . (int)$res['ads_unlinked'] . ' oglasa. Ostalo modela: ' . (int)$res['total_after'] . '.');
+        }
+        header('Location: /admin_phone_catalog.php#cleanup');
+        exit;
+    }
+
     if ($action === 'ai_fill') {
         @set_time_limit(300);
         $limit = max(1, min(25, (int)($_POST['limit'] ?? 10)));
@@ -182,6 +196,51 @@ require __DIR__ . '/partials/layout-start.php';
             <div class="stat-card"><div class="label">Modela na oglasima</div><div class="value"><?= (int)$adGap['total'] ?></div></div>
             <div class="stat-card"><div class="label">Nedostaju u katalogu</div><div class="value"><?= (int)count($missingGroups) ?></div></div>
             <div class="stat-card"><div class="label">Skladište</div><div class="value" style="font-size:14px;"><?= h(storageDriver()) ?></div></div>
+        </div>
+
+        <?php $cleanupPlan = phoneCatalogCleanup(false, true); ?>
+        <div class="form-card" id="cleanup" style="padding:16px;margin-bottom:14px;">
+            <h3 style="margin:0 0 8px;font-size:16px;">Čišćenje kataloga</h3>
+            <p style="margin:0 0 12px;color:var(--text-muted);font-size:14px;line-height:1.45;">
+                Javna lista <code>/katalog</code> sada podrazumevano prikazuje samo modele sa aktivnim oglasima.
+                Ovde možeš i da obrišeš <strong>smeće</strong> (loše upisani modeli iz oglasa: „Telefon“, „128GB“, samo „iPhone“, opis umesto modela…)
+                i modele <strong>bez ijednog oglasa</strong>. Modeli sa proizvođačkim specifikacijama se ne brišu.
+                Oglasi ostaju isti, skida im se samo veza sa obrisanim modelom.
+            </p>
+            <div style="display:flex;flex-wrap:wrap;gap:10px 16px;margin-bottom:12px;font-size:13px;color:var(--text-muted);">
+                <span>Smeće: <strong style="color:var(--text);"><?= count($cleanupPlan['junk']) ?></strong></span>
+                <span>Bez oglasa: <strong style="color:var(--text);"><?= count($cleanupPlan['unused']) ?></strong></span>
+                <span>Posle čišćenja: <strong style="color:var(--text);"><?= (int)$cleanupPlan['total_after'] ?></strong> od <?= (int)$cleanupPlan['total_before'] ?></span>
+            </div>
+            <?php $cleanupRows = array_merge($cleanupPlan['junk'], $cleanupPlan['unused']); ?>
+            <?php if ($cleanupRows !== []): ?>
+                <div style="overflow:auto;max-height:300px;border:1px solid var(--border);border-radius:10px;margin-bottom:12px;">
+                    <table class="table" style="margin:0;font-size:13px;">
+                        <thead><tr><th>Model</th><th>ID</th><th>Oglasa</th><th>Razlog</th></tr></thead>
+                        <tbody>
+                            <?php foreach (array_slice($cleanupRows, 0, 300) as $row): ?>
+                                <tr>
+                                    <td><?= h($row['label']) ?></td>
+                                    <td><code><?= h($row['id']) ?></code></td>
+                                    <td><?= (int)$row['ads'] ?></td>
+                                    <td><?= h($row['reason']) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+                <form method="post" action="/admin_phone_catalog.php" onsubmit="return confirm('Obrisati izabrane modele iz kataloga? Oglasi ostaju.');">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="action" value="cleanup">
+                    <label style="display:inline-flex;align-items:center;gap:6px;margin-right:8px;font-size:13px;">
+                        <input type="checkbox" name="remove_unused" value="1" checked>
+                        obriši i modele bez oglasa
+                    </label>
+                    <button type="submit" class="btn" style="background:#c62828;color:#fff;">Očisti katalog</button>
+                </form>
+            <?php else: ?>
+                <p style="margin:0;font-size:14px;color:var(--text-muted);">Katalog je čist.</p>
+            <?php endif; ?>
         </div>
 
         <div class="form-card" id="ai-specs" style="padding:16px;margin-bottom:14px;">

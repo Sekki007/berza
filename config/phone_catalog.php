@@ -822,7 +822,12 @@ function phoneCatalogUrlForAd(array $ad): string
 function phoneCatalogSitemapPaths(): array
 {
     $paths = [phoneCatalogIndexUrl()];
+    $offers = phoneCatalogOffersByModel();
     foreach (phoneCatalogModels() as $model) {
+        // U sitemap samo modeli koje stvarno imamo u oglasima.
+        if (phoneCatalogPriceStats(phoneCatalogPhoneOffersOnly($offers[$model['id']] ?? []))['active'] < 1) {
+            continue;
+        }
         $paths[] = phoneCatalogUrl($model);
     }
     return $paths;
@@ -1082,7 +1087,8 @@ function phoneCatalogSanitizeIndexQuery(array $query, array $offersByModel): arr
         'condition' => $condition,
         'min_battery' => $battery,
         'storage' => $storage,
-        'with_ads' => (string)($query['with_ads'] ?? '') === '1',
+        // Podrazumevano: samo modeli sa aktivnim oglasima. with_ads=0 prikazuje sve.
+        'with_ads' => (string)($query['with_ads'] ?? '1') !== '0',
         'sort' => $sort,
         'page' => $page,
         'facets' => $facets,
@@ -1117,8 +1123,8 @@ function phoneCatalogIndexQueryParams(array $filters, ?int $page = null): array
     if ($minBattery > 0) {
         $params['min_battery'] = $minBattery;
     }
-    if (!empty($filters['with_ads'])) {
-        $params['with_ads'] = 1;
+    if (array_key_exists('with_ads', $filters) && empty($filters['with_ads'])) {
+        $params['with_ads'] = 0;
     }
     $pageNum = $page ?? (int)($filters['page'] ?? 1);
     if ($pageNum > 1) {
@@ -1313,7 +1319,7 @@ function phoneCatalogIndexFiltersActive(array $filters): bool
         || (string)($filters['condition'] ?? '') !== ''
         || (int)($filters['min_battery'] ?? 0) > 0
         || (string)($filters['storage'] ?? '') !== ''
-        || !empty($filters['with_ads'])
+        || (array_key_exists('with_ads', $filters) && empty($filters['with_ads']))
         || (string)($filters['sort'] ?? 'ads') !== 'ads'
         || (int)($filters['page'] ?? 1) > 1;
 }
@@ -1833,12 +1839,19 @@ function phoneCatalogAddModelsFromAds(array $keys = [], bool $apply = false, boo
     $groups = phoneCatalogCollectAdModelGroups();
     $gap = phoneCatalogAdModelGapSummary($groups);
     $wanted = [];
+    $junkSkipped = 0;
     foreach ($gap['missing'] as $group) {
         $key = (string)$group['key'];
         if ($keys !== [] && !in_array($key, $keys, true)) {
             continue;
         }
         if ((string)($group['brand_slug'] ?? '') === '' || (string)($group['slug'] ?? '') === '' || (string)($group['proposed_id'] ?? '') === '') {
+            continue;
+        }
+        // Smeće iz oglasa („Telefon“, „128GB“, „Prodajem hitno…“) ne ide u katalog.
+        if (function_exists('phoneCatalogModelLooksJunk')
+            && phoneCatalogModelLooksJunk((string)$group['brand'], (string)$group['name']) !== null) {
+            $junkSkipped++;
             continue;
         }
         $wanted[$key] = $group;
@@ -1848,7 +1861,7 @@ function phoneCatalogAddModelsFromAds(array $keys = [], bool $apply = false, boo
         'candidates' => count($wanted),
         'added' => 0,
         'skipped_existing' => 0,
-        'skipped_invalid' => 0,
+        'skipped_invalid' => $junkSkipped,
         'total' => 0,
         'added_ids' => [],
     ];

@@ -2,7 +2,7 @@
 
 Javne adrese su `/katalog` i `/katalog/{marka}/{model}`, na primer `/katalog/apple/iphone-15`. Iste putanje važe i kroz `router.php` i kroz `public/index.php`, koji Nginx koristi kao rezervu.
 
-Javni `/katalog` prikazuje **samo telefone** (satovi se ne listaju). Filteri i brojanje oglasa važe samo za telefonske oglase. Lista je paginirana (24 po strani, `?page=`).
+Javni `/katalog` prikazuje **samo telefone** (satovi se ne listaju) i podrazumevano **samo modele sa aktivnim oglasima**. Ceo spisak je na `?with_ads=0` (čekboks „Samo modeli sa oglasima“). Sitemap sadrži samo modele sa aktivnim oglasima. Filteri i brojanje oglasa važe samo za telefonske oglase. Lista je paginirana (24 po strani, `?page=`).
 
 Katalog čita aktivne oglase u trenutku otvaranja stranice. Promena cene ili stanja, novi oglas sa izabranim modelom i obrisan ili prodat oglas odmah menjaju broj i raspon. Nema posebnog keša cena.
 
@@ -131,3 +131,19 @@ php -S localhost:8080 router.php
 ```
 
 Ova izmena se ne deploy-uje sama. Produkciju i oglase 1162/1167 ne treba dirati ovim korakom.
+
+## Čišćenje kataloga
+
+```bash
+php tools/cleanup_phone_catalog.php
+php tools/cleanup_phone_catalog.php --apply
+php tools/cleanup_phone_catalog.php --apply --junk-only
+```
+
+Ili u adminu: **Katalog telefona → Čišćenje kataloga**.
+
+- **Smeće**: modeli iz loše upisanih oglasa — opšte reči („Telefon“, „Ostalo“), samo memorija („128GB“), samo serija bez broja („iPhone“, „Galaxy“), opis oglasa („Prodajem hitno…“), broj telefona/link, predugačak naziv, naziv jednak marki, ili stub koji AI ne prepoznaje. Takvi modeli se više i ne prave iz novih oglasa.
+- **Bez oglasa**: model nema nijedan oglas (ni aktivan, ni prodat). `--junk-only` ih preskače.
+- Modeli sa proizvođačkim (`manufacturer`) ili licenciranim izvorom se ne brišu.
+- Oglasi se ne menjaju, osim što se oglasu obrisanog modela skida veza (`phone_model_link.method = cleanup`).
+- Wikidata sync može ponovo dodati obrisane Wikidata modele; u javnoj listi se ipak ne vide dok nemaju oglas.

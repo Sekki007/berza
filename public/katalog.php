@@ -102,8 +102,8 @@ $hiddenForHero = static function (array $filters): string {
     if ((int)$filters['min_battery'] > 0) {
         $html .= '<input type="hidden" name="min_battery" value="' . (int)$filters['min_battery'] . '">';
     }
-    if (!empty($filters['with_ads'])) {
-        $html .= '<input type="hidden" name="with_ads" value="1">';
+    if (empty($filters['with_ads'])) {
+        $html .= '<input type="hidden" name="with_ads" value="0">';
     }
     return $html;
 };
@@ -133,7 +133,7 @@ require __DIR__ . '/partials/layout-start.php';
                 <a role="listitem" class="<?= $allOn ? 'is-on' : '' ?>" href="/katalog">Svi brendovi</a>
                 <?php foreach ($facets['brands'] as $brand): ?>
                     <?php $on = $filters['brands'] === [$brand]; ?>
-                    <a role="listitem" class="<?= $on ? 'is-on' : '' ?>" href="<?= h($catalogListUrl(['brands' => [$brand], 'sort' => 'ads', 'q' => '', 'price_band' => '', 'condition' => '', 'storage' => '', 'min_battery' => 0, 'with_ads' => false, 'page' => 1])) ?>"><?= h($brand) ?></a>
+                    <a role="listitem" class="<?= $on ? 'is-on' : '' ?>" href="<?= h($catalogListUrl(['brands' => [$brand], 'sort' => 'ads', 'q' => '', 'price_band' => '', 'condition' => '', 'storage' => '', 'min_battery' => 0, 'with_ads' => true, 'page' => 1])) ?>"><?= h($brand) ?></a>
                 <?php endforeach; ?>
             </div>
         <?php endif; ?>
@@ -227,6 +227,7 @@ require __DIR__ . '/partials/layout-start.php';
 
                 <label class="pcat-toggle">
                     <span>Samo modeli sa oglasima</span>
+                    <input type="hidden" name="with_ads" value="0">
                     <input type="checkbox" name="with_ads" value="1" <?= !empty($filters['with_ads']) ? 'checked' : '' ?>>
                 </label>
 
