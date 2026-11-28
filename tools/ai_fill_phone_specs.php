@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Popuni katalog za SVE oglase na sajtu: napravi modele koji nedostaju,
+ * poveži oglase i povuci specifikacije preko OpenAI (ChatGPT) API-ja.
+ *
+ *   php tools/ai_fill_phone_specs.php                 # pregled, ništa ne upisuje
+ *   php tools/ai_fill_phone_specs.php --apply         # do 25 modela
+ *   php tools/ai_fill_phone_specs.php --apply --limit=500
+ *   php tools/ai_fill_phone_specs.php --apply --force # ponovo i za AI modele
+ *
+ * Traži OPENAI_API_KEY u .env. Proizvođačke i Wikidata specifikacije se ne diraju.
+ */
+
+define('KT_SKIP_BACKGROUND', true);
+
+require_once dirname(__DIR__) . '/config/bootstrap.php';
+
+$apply = in_array('--apply', $argv, true);
+$force = in_array('--force', $argv, true);
+$limit = 25;
+foreach ($argv as $arg) {
+    if (preg_match('/^--limit=(\d+)$/', $arg, $m) === 1) {
+        $limit = max(1, (int)$m[1]);
+    }
+}
+
+if ($apply && !phoneCatalogAiEnabled()) {
+    fwrite(STDERR, "AI nije uključen: dodaj OPENAI_API_KEY u .env (i PHONE_CATALOG_AI_ENABLED nije false).\n");
+    exit(1);
+}
+
+echo 'AI model: ' . phoneCatalogAiModelName() . ($apply ? '' : ' (pregled, bez --apply)') . "\n";
+$report = phoneCatalogAiBackfill($limit, $apply, $force);
+
+if (!$apply) {
+    echo 'Modela bez specifikacija: ' . $report['candidates'] . "\n";
+    foreach ($report['preview'] ?? [] as $id) {
+        echo '  - ' . $id . "\n";
+    }
+    echo "Pokreni sa --apply da upišeš.\n";
+    exit(0);
+}
+
+echo 'Novih modela iz oglasa: ' . $report['models_added'] . "\n";
+echo 'Povezano oglasa: ' . $report['ads_linked'] . "\n";
+echo 'Popunjeno AI: ' . $report['filled'] . "\n";
+echo 'AI ne prepoznaje: ' . $report['unknown'] . "\n";
+echo 'Greške: ' . $report['failed'] . "\n";
+foreach ($report['errors'] as $error) {
+    echo '  ! ' . $error . "\n";
+}
+echo 'Bez specifikacija ostalo: ' . $report['remaining'] . "\n";

@@ -107,7 +107,7 @@ function phoneCatalogValidateBundle(array $raw): array
             $errors[] = 'Izvor ima prazan ili dupli id.';
             continue;
         }
-        if (!in_array($kind, ['manufacturer', 'wikidata', 'licensed', 'public'], true)) {
+        if (!in_array($kind, ['manufacturer', 'wikidata', 'licensed', 'public', 'ai'], true)) {
             $errors[] = 'Izvor ' . $id . ' ima nepoznat kind.';
         }
         if (preg_match('#^https://#', $url) !== 1) {
@@ -180,7 +180,13 @@ function phoneCatalogValidateBundle(array $raw): array
                     $errors[] = 'Model ' . $id . ' ima prazan red specifikacije.';
                     continue;
                 }
-                $value = trim((string)($row['value'] ?? $row['detail'] ?? $row['title'] ?? ''));
+                $value = '';
+                foreach (['value', 'detail', 'title'] as $valueKey) {
+                    $value = trim((string)($row[$valueKey] ?? ''));
+                    if ($value !== '') {
+                        break;
+                    }
+                }
                 $sourceId = trim((string)($row['source_id'] ?? ''));
                 if ($value === '' || !isset($sourceIds[$sourceId])) {
                     $errors[] = 'Model ' . $id . ' ima specifikaciju bez vrednosti ili izvora.';
@@ -1664,6 +1670,8 @@ function phoneCatalogBrandSlugFromName(string $brand): string
 
 function phoneCatalogModelSlugFromName(string $name): string
 {
+    // „Pro+“ ≠ „Pro“: plus mora ostati u slugu da se putanje ne sudare.
+    $name = preg_replace('/\+/', ' plus ', $name) ?? $name;
     if (function_exists('phoneCatalogWikidataSlug')) {
         return phoneCatalogWikidataSlug($name);
     }

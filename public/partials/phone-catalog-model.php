@@ -259,6 +259,26 @@ require __DIR__ . '/layout-start.php';
             <?php if ($specGroups === []): ?>
                 <p>Za <?= h($label) ?> nema unetih specifikacija. Identitet modela je proveren, a ekran, memorija i ostale brojke nisu pogađane.</p>
             <?php else: ?>
+                <?php
+                $aiSpecSources = [];
+                foreach ($sources as $specSource) {
+                    if (($specSource['kind'] ?? '') === 'ai') {
+                        $aiSpecSources[(string)$specSource['id']] = true;
+                    }
+                }
+                $aiOnlySpecs = $aiSpecSources !== [];
+                foreach ($model['specs'] as $specRow) {
+                    if (!isset($aiSpecSources[(string)$specRow['source_id']])) {
+                        $aiOnlySpecs = false;
+                        break;
+                    }
+                }
+                ?>
+                <?php if ($aiSpecSources !== []): ?>
+                    <p class="pcat-ai-note" style="background:#fff8e1;border:1px solid #f0d58a;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.45;">
+                        <?= $aiOnlySpecs ? 'Specifikacije su' : 'Deo specifikacija je' ?> automatski generisan veštačkom inteligencijom i nije ručno proveren. Moguće su greške — proveri sa prodavcem pre kupovine.
+                    </p>
+                <?php endif; ?>
                 <?php foreach ($specGroups as $group => $rows): ?>
                     <h3><?= h($group) ?></h3>
                     <dl>

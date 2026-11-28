@@ -349,6 +349,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($isEdit) {
             saveAd($payload, $adId);
+            if (function_exists('phoneCatalogAutoDefer')) {
+                phoneCatalogAutoDefer((int)$adId);
+            }
             unset($_SESSION['ad_form_staged_images']);
             setFlash('success', 'Oglas je uspešno izmenjen.');
             header('Location: /nalog.php?tab=oglasi');
@@ -387,6 +390,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $newId = saveAd($payload);
         bindAdSubmitToken($submitToken, $newId);
+        if (function_exists('phoneCatalogAutoDefer')) {
+            // Posle odgovora: poveži sa katalogom i povuci AI specifikacije.
+            phoneCatalogAutoDefer($newId);
+        }
         unset($_SESSION['ad_form_staged_images']);
         clearStagedAdFormUploads($userId);
 

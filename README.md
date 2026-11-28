@@ -31,10 +31,12 @@ Katalog telefona (`/katalog`): podaci, uvoz, Wikidata sync, povezivanje oglasa i
 
 ```bash
 php tests/phone_catalog_test.php
+php tests/phone_catalog_ai_test.php
 php tests/phone_catalog_wikidata_test.php
 php tests/shop_catalog_test.php
 php tests/listing_detail_test.php
 php tools/sync_phone_catalog_wikidata.php
+php tools/ai_fill_phone_specs.php --apply --limit=500
 ```
 
 ## Pravno

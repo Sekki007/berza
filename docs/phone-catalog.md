@@ -73,7 +73,33 @@ Na `/admin_phone_catalog.php` sekcija **Modeli sa sajta → katalog**:
 3. **Dodaj izabrane / sve koje nedostaju** pravi stub modele (identitet + izvor `site-ads`, bez spekova) u `phone_models.json`.
 4. Opciono odmah **poveže oglase** (`phone_model_id` …).
 
-Redosled punjenja: (1) stubovi sa oglasa, (2) Wikidata sync za delimične spekove, (3) ručno / proizvođač za top modele. AI se ne koristi kao izvor istine.
+Redosled punjenja: (1) stubovi sa oglasa, (2) Wikidata sync za delimične spekove, (3) ručno / proizvođač za top modele, (4) AI (OpenAI) za modele koji i dalje nemaju specifikacije.
+
+## Automatski pri objavi oglasa + AI specifikacije
+
+Kad se objavi ili izmeni oglas telefona (web forma i mobilni API), posle slanja odgovora korisniku (`fastcgi_finish_request`):
+
+1. Oglas se poveže sa modelom iz kataloga. Ako modela nema, pravi se stub iz `brand` + `model` oglasa (`site-ads`) i oglas dobija `phone_model_link.method = auto`.
+2. Ako model nema nijednu specifikaciju, a `OPENAI_API_KEY` je u `.env`, specifikacije se traže od OpenAI (`OPENAI_MODEL`, podrazumevano `gpt-4o-mini`) kroz structured output (JSON šema).
+3. AI redovi dobijaju izvor `ai-{model_id}` sa `kind: ai`. Stranica modela prikazuje napomenu da su podaci generisani AI i da mogu imati greške.
+
+Pravila:
+
+- Proizvođačke, Wikidata i ručne specifikacije se **nikad** ne prepisuju; AI puni samo modele bez specifikacija.
+- Ako AI ne prepozna model (`known=false`) ili vrati manje od 3 reda, ništa se ne upisuje i model se ne pita ponovo 30 dana. Greška mreže/kvote: ponovni pokušaj posle 6 h.
+- Dnevni limit poziva: `PHONE_CATALOG_AI_DAILY_LIMIT` (podrazumevano 50). Evidencija je u dokumentu `phone_catalog_ai.json`.
+- Varijante memorije i boje iz AI se upisuju samo ako ih model još nema.
+
+Za **sve postojeće oglase** (pravi modele koji nedostaju, povezuje oglase, puni specifikacije):
+
+```bash
+php tools/ai_fill_phone_specs.php
+php tools/ai_fill_phone_specs.php --apply --limit=500
+```
+
+Ili u adminu: **Katalog telefona → AI specifikacije → Popuni specifikacije (AI)** (5–25 modela po kliku).
+
+Napomena: masovni alat povezuje i stare oglase gde je prodavac ostavio „Ručni unos“ (bez izabranog modela). Komanda `link_phone_models.php` to i dalje ne radi.
 
 ## Povezivanje postojećih oglasa
 

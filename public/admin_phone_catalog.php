@@ -128,6 +128,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    if ($action === 'ai_fill') {
+        @set_time_limit(300);
+        $limit = max(1, min(25, (int)($_POST['limit'] ?? 10)));
+        $report = phoneCatalogAiBackfill($limit, true, false);
+        $msg = 'AI specifikacije: popunjeno ' . (int)$report['filled']
+            . ', AI ne zna ' . (int)$report['unknown']
+            . ', greške ' . (int)$report['failed']
+            . '. Novih modela iz oglasa ' . (int)$report['models_added']
+            . ', povezano oglasa ' . (int)$report['ads_linked']
+            . '. Bez spekova ostalo: ' . (int)$report['remaining'] . '.';
+        if ($report['errors'] !== []) {
+            $msg .= ' ' . implode(' | ', array_slice($report['errors'], 0, 3));
+        }
+        setFlash($report['errors'] !== [] && (int)$report['filled'] === 0 ? 'danger' : 'success', $msg);
+        header('Location: /admin_phone_catalog.php#ai-specs');
+        exit;
+    }
+
     if ($action === 'link_ads') {
         $plan = phoneCatalogPlanLinks(getAllAds(), true, false);
         writeJsonFile('ads.json', $plan['ads']);
@@ -164,6 +182,37 @@ require __DIR__ . '/partials/layout-start.php';
             <div class="stat-card"><div class="label">Modela na oglasima</div><div class="value"><?= (int)$adGap['total'] ?></div></div>
             <div class="stat-card"><div class="label">Nedostaju u katalogu</div><div class="value"><?= (int)count($missingGroups) ?></div></div>
             <div class="stat-card"><div class="label">Skladište</div><div class="value" style="font-size:14px;"><?= h(storageDriver()) ?></div></div>
+        </div>
+
+        <div class="form-card" id="ai-specs" style="padding:16px;margin-bottom:14px;">
+            <h3 style="margin:0 0 8px;font-size:16px;">AI specifikacije (ChatGPT / OpenAI)</h3>
+            <p style="margin:0 0 12px;color:var(--text-muted);font-size:14px;line-height:1.45;">
+                Kad neko objavi oglas telefona, model se automatski dodaje u katalog i povezuje sa oglasom,
+                a specifikacije se povlače preko OpenAI API-ja (posle slanja odgovora, oglas ne čeka).
+                AI puni samo modele bez specifikacija; proizvođačke i Wikidata se ne diraju.
+                Na stranici modela piše da su podaci generisani AI.
+            </p>
+            <div style="display:flex;flex-wrap:wrap;gap:10px 16px;margin-bottom:12px;font-size:13px;color:var(--text-muted);">
+                <span>Status: <strong style="color:var(--text);"><?= phoneCatalogAiEnabled() ? 'uključeno (' . h(phoneCatalogAiModelName()) . ')' : 'isključeno — dodaj OPENAI_API_KEY u .env' ?></strong></span>
+                <span>Modela bez spekova: <strong style="color:var(--text);"><?= (int)($currentCount - $withSpecs) ?></strong></span>
+                <span>AI poziva danas: <strong style="color:var(--text);"><?= (int)phoneCatalogAiCallsToday() ?> / <?= (int)phoneCatalogAiDailyLimit() ?></strong></span>
+            </div>
+            <?php if (phoneCatalogAiEnabled()): ?>
+                <form method="post" action="/admin_phone_catalog.php" onsubmit="return confirm('Dodati modele iz oglasa, povezati oglase i popuniti specifikacije preko AI?');">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="action" value="ai_fill">
+                    <label style="display:inline-flex;align-items:center;gap:6px;margin-right:8px;font-size:13px;">
+                        Modela po kliku
+                        <select name="limit">
+                            <option value="5">5</option>
+                            <option value="10" selected>10</option>
+                            <option value="25">25</option>
+                        </select>
+                    </label>
+                    <button type="submit" class="btn" style="background:var(--kp-green);color:#fff;">Popuni specifikacije (AI)</button>
+                </form>
+                <p style="margin:8px 0 0;font-size:12px;color:var(--text-muted);">Za sve odjednom: <code>php tools/ai_fill_phone_specs.php --apply --limit=500</code></p>
+            <?php endif; ?>
         </div>
 
         <div class="form-card" id="ads-models" style="padding:16px;margin-bottom:14px;">
