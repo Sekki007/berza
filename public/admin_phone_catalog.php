@@ -124,19 +124,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'ai_fill') {
-        @set_time_limit(300);
-        $limit = max(1, min(25, (int)($_POST['limit'] ?? 10)));
-        $report = phoneCatalogAiBackfill($limit, true, false);
-        $msg = 'AI specifikacije: popunjeno ' . (int)$report['filled']
-            . ', AI ne zna ' . (int)$report['unknown']
-            . ', greške ' . (int)$report['failed']
-            . '. Novih modela iz oglasa ' . (int)$report['models_added']
-            . ', povezano oglasa ' . (int)$report['ads_linked']
-            . '. Bez spekova ostalo: ' . (int)$report['remaining'] . '.';
-        if ($report['errors'] !== []) {
-            $msg .= ' ' . implode(' | ', array_slice($report['errors'], 0, 3));
+        // Ne radi u ovom zahtevu (nginx timeout): pokreni u pozadini i vrati stranicu odmah.
+        $limit = max(1, min(1000, (int)($_POST['limit'] ?? 50)));
+        if (phoneCatalogAiStartBackgroundFill($limit)) {
+            setFlash('success', 'Popunjavanje je pokrenuto u pozadini (do ' . $limit . ' modela). Stranica se sama osvežava; možeš je i zatvoriti.');
+        } else {
+            setFlash('danger', 'Popunjavanje već radi. Sačekaj da se završi.');
         }
-        setFlash($report['errors'] !== [] && (int)$report['filled'] === 0 ? 'danger' : 'success', $msg);
         header('Location: /admin_phone_catalog.php#ai-specs');
         exit;
     }
@@ -286,16 +280,45 @@ require __DIR__ . '/partials/layout-start.php';
                     <?php endif; ?>
                 </div>
             </form>
-            <?php if (phoneCatalogAiEnabled()): ?>
-                <form method="post" action="/admin_phone_catalog.php" onsubmit="return confirm('Dodati modele iz oglasa, povezati oglase i popuniti specifikacije preko AI?');">
+            <?php $aiJob = phoneCatalogAiJob(); $aiJobRunning = ($aiJob['status'] ?? '') === 'running'; ?>
+            <?php if ($aiJob !== []): ?>
+                <?php $jr = is_array($aiJob['report'] ?? null) ? $aiJob['report'] : []; ?>
+                <div style="margin-bottom:12px;border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:14px;background:<?= $aiJobRunning ? '#fff8e1' : '#f6f8f5' ?>;">
+                    <strong><?= $aiJobRunning ? 'Radi u pozadini…' : (($aiJob['status'] ?? '') === 'done' ? 'Poslednje popunjavanje završeno' : 'Poslednje popunjavanje prekinuto') ?></strong>
+                    <span style="color:var(--text-muted);">(počelo <?= h((string)($aiJob['started_at'] ?? '')) ?><?= !empty($aiJob['finished_at']) ? ', završeno ' . h((string)$aiJob['finished_at']) : '' ?>)</span>
+                    <div style="margin-top:4px;">
+                        Popunjeno: <strong><?= (int)($jr['filled'] ?? 0) ?></strong>
+                        · AI ne zna: <?= (int)($jr['unknown'] ?? 0) ?>
+                        · Greške: <?= (int)($jr['failed'] ?? 0) ?>
+                        · Novih modela: <?= (int)($jr['models_added'] ?? 0) ?>
+                        · Povezano oglasa: <?= (int)($jr['ads_linked'] ?? 0) ?>
+                        <?php if (isset($jr['remaining']) && !$aiJobRunning): ?> · Bez spekova ostalo: <?= (int)$jr['remaining'] ?><?php endif; ?>
+                    </div>
+                    <?php if ($aiJobRunning && !empty($aiJob['current'])): ?>
+                        <div style="color:var(--text-muted);font-size:13px;">Trenutno: <code><?= h((string)$aiJob['current']) ?></code></div>
+                    <?php endif; ?>
+                    <?php if (!empty($jr['errors'])): ?>
+                        <div style="color:#c62828;font-size:13px;margin-top:4px;"><?= h(implode(' | ', array_slice((array)$jr['errors'], 0, 3))) ?></div>
+                    <?php endif; ?>
+                    <?php if (!empty($aiJob['error'])): ?>
+                        <div style="color:#c62828;font-size:13px;margin-top:4px;"><?= h((string)$aiJob['error']) ?></div>
+                    <?php endif; ?>
+                </div>
+                <?php if ($aiJobRunning): ?>
+                    <script>setTimeout(function () { location.reload(); }, 15000);</script>
+                <?php endif; ?>
+            <?php endif; ?>
+            <?php if (phoneCatalogAiEnabled() && !$aiJobRunning): ?>
+                <form method="post" action="/admin_phone_catalog.php" onsubmit="return confirm('Dodati modele iz oglasa, povezati oglase i popuniti specifikacije preko AI? Radi u pozadini.');">
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="ai_fill">
                     <label style="display:inline-flex;align-items:center;gap:6px;margin-right:8px;font-size:13px;">
-                        Modela po kliku
+                        Najviše modela
                         <select name="limit">
-                            <option value="5">5</option>
-                            <option value="10" selected>10</option>
-                            <option value="25">25</option>
+                            <option value="10">10</option>
+                            <option value="50" selected>50</option>
+                            <option value="200">200</option>
+                            <option value="500">500</option>
                         </select>
                     </label>
                     <button type="submit" class="btn" style="background:var(--kp-green);color:#fff;">Popuni specifikacije (AI)</button>

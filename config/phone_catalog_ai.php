@@ -362,7 +362,7 @@ function phoneCatalogAiRequest(string $brand, string $name): array
         CURLOPT_POST => true,
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CONNECTTIMEOUT => 10,
-        CURLOPT_TIMEOUT => 60,
+        CURLOPT_TIMEOUT => 45,
         CURLOPT_HTTPHEADER => [
             'Content-Type: application/json',
             'Authorization: Bearer ' . $apiKey,
@@ -518,7 +518,7 @@ function phoneCatalogAiEnrichModel(string $modelId, bool $force = false, ?callab
         return ['ok' => true, 'status' => 'has_specs'];
     }
     if ($fetcher === null && !phoneCatalogAiEnabled()) {
-        return ['ok' => false, 'status' => 'disabled', 'error' => 'AI nije uključen (OPENAI_API_KEY).'];
+        return ['ok' => false, 'status' => 'disabled', 'error' => 'AI nije uključen: unesi ključ u admin → AI specifikacije.'];
     }
     if (!phoneCatalogAiShouldTry($modelId, $force)) {
         return ['ok' => true, 'status' => 'skipped_recent'];
@@ -748,7 +748,7 @@ function phoneCatalogAutoDefer(int $adId): void
  *
  * @return array<string,mixed>
  */
-function phoneCatalogAiBackfill(int $limit = 10, bool $apply = false, bool $force = false, ?callable $fetcher = null): array
+function phoneCatalogAiBackfill(int $limit = 10, bool $apply = false, bool $force = false, ?callable $fetcher = null, ?callable $progress = null): array
 {
     $report = [
         'models_added' => 0,
@@ -804,6 +804,9 @@ function phoneCatalogAiBackfill(int $limit = 10, bool $apply = false, bool $forc
         if ($done >= $limit) {
             break;
         }
+        if ($progress !== null) {
+            $progress($report, (string)$item['id']);
+        }
         $res = phoneCatalogAiEnrichModel((string)$item['id'], $force, $fetcher);
         $status = (string)($res['status'] ?? '');
         if ($status === 'ok') {
@@ -833,4 +836,77 @@ function phoneCatalogAiBackfill(int $limit = 10, bool $apply = false, bool $forc
     }
     $report['remaining'] = $remaining;
     return $report;
+}
+
+/** Status pozadinskog posla iz admina. @return array<string,mixed> */
+function phoneCatalogAiJob(): array
+{
+    $job = phoneCatalogAiLoadLog()['job'] ?? [];
+    if (!is_array($job)) {
+        return [];
+    }
+    // Posao koji se ne javlja 20 min smatra se prekinutim (restart PHP-a…).
+    if (($job['status'] ?? '') === 'running' && (strtotime((string)($job['heartbeat'] ?? '')) ?: 0) < time() - 1200) {
+        $job['status'] = 'stopped';
+    }
+    return $job;
+}
+
+/** @param array<string,mixed> $job */
+function phoneCatalogAiSaveJob(array $job): void
+{
+    $log = phoneCatalogAiLoadLog();
+    $log['job'] = $job;
+    writeJsonFile(phoneCatalogAiLogFilename(), $log);
+}
+
+/**
+ * Pokreni popunjavanje u pozadini: odgovor ide odmah, rad se nastavlja posle
+ * fastcgi_finish_request (PHP-FPM). Vraća false ako posao već radi.
+ */
+function phoneCatalogAiStartBackgroundFill(int $limit): bool
+{
+    if ((phoneCatalogAiJob()['status'] ?? '') === 'running') {
+        return false;
+    }
+    $limit = max(1, min(1000, $limit));
+    $job = [
+        'status' => 'running',
+        'started_at' => date('Y-m-d H:i:s'),
+        'heartbeat' => date('Y-m-d H:i:s'),
+        'limit' => $limit,
+        'current' => '',
+        'report' => null,
+    ];
+    phoneCatalogAiSaveJob($job);
+
+    register_shutdown_function(static function () use ($limit, $job): void {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        if (function_exists('fastcgi_finish_request')) {
+            @fastcgi_finish_request();
+        }
+        ignore_user_abort(true);
+        @set_time_limit(0);
+        try {
+            $report = phoneCatalogAiBackfill($limit, true, false, null, static function (array $partial, string $modelId) use (&$job): void {
+                $job['heartbeat'] = date('Y-m-d H:i:s');
+                $job['current'] = $modelId;
+                $job['report'] = $partial;
+                phoneCatalogAiSaveJob($job);
+            });
+            $job['status'] = 'done';
+            $job['report'] = $report;
+        } catch (Throwable $e) {
+            $job['status'] = 'failed';
+            $job['error'] = mb_substr($e->getMessage(), 0, 300);
+            error_log('phone_catalog_ai job: ' . $e->getMessage());
+        }
+        $job['current'] = '';
+        $job['finished_at'] = date('Y-m-d H:i:s');
+        $job['heartbeat'] = date('Y-m-d H:i:s');
+        phoneCatalogAiSaveJob($job);
+    });
+    return true;
 }
