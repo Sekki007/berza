@@ -12,7 +12,7 @@ declare(strict_types=1);
  *  3. Svaki AI red dobija izvor kind=ai, pa je na stranici modela jasno
  *     označeno da su podaci automatski generisani i da mogu imati greške.
  *
- * Proizvođačke i Wikidata specifikacije se nikad ne prepisuju: AI puni samo
+ * Postojeće (proizvođačke, ručne) specifikacije se nikad ne prepisuju: AI puni samo
  * modele bez ijedne specifikacije (osim uz --force, gde menja samo AI redove).
  *
  * .env:

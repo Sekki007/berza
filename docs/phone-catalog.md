@@ -11,7 +11,7 @@ Katalog čita aktivne oglase u trenutku otvaranja stranice. Promena cene ili sta
 U `data/phone_catalog_seed.json` je kontrolisan skup modela. To nije spisak svih telefona.
 
 - **iPhone 15** ima specifikacije i kapacitete 128/256/512 GB iz Apple Support stranice [iPhone 15 - Tech Specs](https://support.apple.com/en-us/111831), preuzete 2026-11-06. U katalog je prenet skraćen izvod, ne cela stranica. Radna memorija nije navedena jer je Apple na toj stranici ne objavljuje.
-- **Ostali modeli** imaju samo identitet (marka i naziv) potvrđen preko Wikidata stavke. Ekran, baterija, RAM i službene varijante memorije nisu popunjeni i ne smeju se pogađati.
+- **Ostali modeli** iz seeda imaju identitet (marka i naziv) potvrđen ranije preko Wikidata stavke (izvori `kind: wikidata` ostaju u podacima). Wikidata sync je uklonjen; specifikacije se sada pune preko AI (vidi niže).
 - Nema službenih fotografija. Kartica koristi fotografiju iz povezanog oglasa ili prazan znak marke.
 - Nisu korišćeni GSMArena, Mobilni svet, tuđe baze ni plaćeni API. Proizvođačka stranica je navedena kao izvor jednog modela, nije meta masovnog skidanja.
 
@@ -49,21 +49,6 @@ Bez `--apply` ništa se ne upisuje. Provera odbija specifikaciju bez izvora i sl
 
 Novi model se dodaje u seed: `id`, marka, slugovi, bar jedan `source_ids` zapis i aliasi. Specifikacija mora imati `source_id` koji postoji u `sources`. Posle izmene seeda ponovo pokrenuti `--apply` ako dokument `phone_models.json` već postoji, jer on ima prednost nad seedom.
 
-## Wikidata sync
-
-Masovno punjenje modela ide preko Wikidata (ne GSMArena / Mobilni svet):
-
-```bash
-php tools/sync_phone_catalog_wikidata.php --list-brands
-php tools/sync_phone_catalog_wikidata.php --brand=apple
-php tools/sync_phone_catalog_wikidata.php --brand=apple --apply
-php tools/sync_phone_catalog_wikidata.php --apply
-```
-
-Ili u adminu: **Katalog telefona** → etape po brendu (Pregled / Primeni) ili sync svih (`/admin_phone_catalog.php`).
-
-Sync povlači smartphone i mobile-phone modele odabranih brendova od 2014. godine. Preporuka je sync **po brendu** da SPARQL ne timeout-uje. Upisuje dimenzije, težinu, dijagonalu, čipset i memorijske varijante **samo ako postoje na Wikidata stavci**. Bez slika. Proizvođačke specifikacije (npr. Apple Support) se ne prepisuju. Prazna polja se ne pogađaju. Ponovni sync istog skupa daje 0 novih — to je normalno.
-
 ## Modeli sa sajta → katalog (admin)
 
 Na `/admin_phone_catalog.php` sekcija **Modeli sa sajta → katalog**:
@@ -73,7 +58,7 @@ Na `/admin_phone_catalog.php` sekcija **Modeli sa sajta → katalog**:
 3. **Dodaj izabrane / sve koje nedostaju** pravi stub modele (identitet + izvor `site-ads`, bez spekova) u `phone_models.json`.
 4. Opciono odmah **poveže oglase** (`phone_model_id` …).
 
-Redosled punjenja: (1) stubovi sa oglasa, (2) Wikidata sync za delimične spekove, (3) ručno / proizvođač za top modele, (4) AI (OpenAI) za modele koji i dalje nemaju specifikacije.
+Redosled punjenja: (1) stubovi sa oglasa (automatski pri objavi), (2) AI (OpenAI) za modele bez specifikacija, (3) ručno / proizvođač za top modele.
 
 ## Automatski pri objavi oglasa + AI specifikacije
 
@@ -85,7 +70,7 @@ Kad se objavi ili izmeni oglas telefona (web forma i mobilni API), posle slanja 
 
 Pravila:
 
-- Proizvođačke, Wikidata i ručne specifikacije se **nikad** ne prepisuju; AI puni samo modele bez specifikacija.
+- Postojeće (proizvođačke i ručne) specifikacije se **nikad** ne prepisuju; AI puni samo modele bez specifikacija.
 - Ako AI ne prepozna model (`known=false`) ili vrati manje od 3 reda, ništa se ne upisuje i model se ne pita ponovo 30 dana. Greška mreže/kvote: ponovni pokušaj posle 6 h.
 - Dnevni limit poziva: `PHONE_CATALOG_AI_DAILY_LIMIT` (podrazumevano 50). Evidencija je u dokumentu `phone_catalog_ai.json`.
 - Varijante memorije i boje iz AI se upisuju samo ako ih model još nema.
@@ -146,4 +131,3 @@ Ili u adminu: **Katalog telefona → Čišćenje kataloga**.
 - **Bez oglasa**: model nema nijedan oglas (ni aktivan, ni prodat). `--junk-only` ih preskače.
 - Modeli sa proizvođačkim (`manufacturer`) ili licenciranim izvorom se ne brišu.
 - Oglasi se ne menjaju, osim što se oglasu obrisanog modela skida veza (`phone_model_link.method = cleanup`).
-- Wikidata sync može ponovo dodati obrisane Wikidata modele; u javnoj listi se ipak ne vide dok nemaju oglas.

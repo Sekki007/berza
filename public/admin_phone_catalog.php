@@ -34,59 +34,12 @@ $noSpecsGroups = array_values(array_filter(
     static fn(array $g): bool => ($g['status'] ?? '') === 'linked' && empty($g['has_specs'])
 ));
 
-$stages = phoneCatalogWikidataBrandStages();
-$preview = $_SESSION['phone_catalog_wikidata_preview'] ?? null;
-$resultFlash = $_SESSION['phone_catalog_wikidata_result'] ?? null;
 $adsResultFlash = $_SESSION['phone_catalog_ads_result'] ?? null;
-unset($_SESSION['phone_catalog_wikidata_result'], $_SESSION['phone_catalog_ads_result']);
+unset($_SESSION['phone_catalog_ads_result']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCsrf('/admin_phone_catalog.php');
     $action = trim((string)($_POST['action'] ?? ''));
-    $brandSlug = phoneCatalogWikidataNormalizeBrandSlug((string)($_POST['brand'] ?? ''));
-
-    if ($action === 'preview' || $action === 'apply') {
-        $apply = $action === 'apply';
-        $sync = phoneCatalogWikidataSync($apply, null, $brandSlug);
-        $brandLabel = $brandSlug ?? 'svi brendovi';
-        if (empty($sync['ok'])) {
-            setFlash('danger', 'Wikidata ' . ($apply ? 'upis' : 'pregled') . ' nije uspeo (' . $brandLabel . '): ' . (string)($sync['error'] ?? 'greška'));
-            if (!$apply) {
-                unset($_SESSION['phone_catalog_wikidata_preview']);
-            }
-        } elseif ($apply) {
-            unset($_SESSION['phone_catalog_wikidata_preview']);
-            $_SESSION['phone_catalog_wikidata_result'] = $sync['summary'];
-            setFlash(
-                'success',
-                'Sync primenjen (' . $brandLabel . '). Ukupno: ' . (int)$sync['summary']['total']
-                . ' (novih ' . (int)$sync['summary']['added']
-                . ', ažuriranih ' . (int)$sync['summary']['updated']
-                . ', sa Wikidata ' . (int)$sync['summary']['incoming'] . ').'
-            );
-        } else {
-            $_SESSION['phone_catalog_wikidata_preview'] = [
-                'at' => gmdate('c'),
-                'brand' => $brandSlug ?? 'all',
-                'summary' => $sync['summary'],
-            ];
-            setFlash(
-                'success',
-                'Pregled (' . $brandLabel . '): Wikidata ' . (int)$sync['summary']['incoming']
-                . ', novih ' . (int)$sync['summary']['added']
-                . ', ažuriranih ' . (int)$sync['summary']['updated'] . '.'
-            );
-        }
-        header('Location: /admin_phone_catalog.php');
-        exit;
-    }
-
-    if ($action === 'clear_preview') {
-        unset($_SESSION['phone_catalog_wikidata_preview']);
-        setFlash('success', 'Pregled obrisan.');
-        header('Location: /admin_phone_catalog.php');
-        exit;
-    }
 
     if ($action === 'add_from_ads' || $action === 'add_from_ads_all') {
         $keys = [];
@@ -248,7 +201,7 @@ require __DIR__ . '/partials/layout-start.php';
             <p style="margin:0 0 12px;color:var(--text-muted);font-size:14px;line-height:1.45;">
                 Kad neko objavi oglas telefona, model se automatski dodaje u katalog i povezuje sa oglasom,
                 a specifikacije se povlače preko OpenAI API-ja (posle slanja odgovora, oglas ne čeka).
-                AI puni samo modele bez specifikacija; proizvođačke i Wikidata se ne diraju.
+                AI puni samo modele bez specifikacija; postojeće (npr. proizvođačke) se ne diraju.
                 Na stranici modela piše da su podaci generisani AI.
             </p>
             <div style="display:flex;flex-wrap:wrap;gap:10px 16px;margin-bottom:12px;font-size:13px;color:var(--text-muted);">
@@ -280,7 +233,7 @@ require __DIR__ . '/partials/layout-start.php';
                 Uzima jedinstvene <strong>brand + model</strong> sa oglasa tipa <strong>telefon</strong> i <strong>sat</strong>.
                 Delovi, oprema, servis, tableti i slušalice se ne ubacuju.
                 Nedostajuće dodaje kao stub (identitet, bez spekova), pa može da poveže oglase.
-                Specifikacije se kasnije pune iz Wikidata ili proizvođača — ne pogađaju se.
+                Specifikacije se zatim pune preko AI (sekcija iznad).
             </p>
 
             <div style="display:flex;flex-wrap:wrap;gap:10px 16px;margin-bottom:12px;font-size:13px;color:var(--text-muted);">
@@ -392,96 +345,10 @@ require __DIR__ . '/partials/layout-start.php';
             <?php endif; ?>
         </div>
 
-        <div class="form-card" style="padding:16px;">
-            <h3 style="margin:0 0 8px;font-size:16px;">Wikidata sync</h3>
-            <p style="margin:0 0 12px;color:var(--text-muted);font-size:14px;line-height:1.45;">
-                Povlači modele sa Wikidata (smartphone + mobile phone), od <?= (int)phoneCatalogWikidataMinYear() ?>. godine.
-                Upisuje samo podatke sa stavke — ne izmišlja bateriju/kameru/RAM i ne vuče slike.
-                Proizvođačke specifikacije (npr. Apple Support) ostaju.
-                Preporuka: sync <strong>po brendu</strong> (etape), da upit ne timeout-uje.
-            </p>
-
-            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
-                <form method="post" action="/admin_phone_catalog.php">
-                    <?= csrfField() ?>
-                    <input type="hidden" name="action" value="preview">
-                    <input type="hidden" name="brand" value="all">
-                    <button type="submit" class="btn">Pregledaj sve</button>
-                </form>
-                <form method="post" action="/admin_phone_catalog.php" onsubmit="return confirm('Upisati Wikidata sync za SVE brendove? Bolje po etapama.');">
-                    <?= csrfField() ?>
-                    <input type="hidden" name="action" value="apply">
-                    <input type="hidden" name="brand" value="all">
-                    <button type="submit" class="btn" style="background:var(--kp-green);color:#fff;">Primeni sve</button>
-                </form>
-            </div>
-
-            <h4 style="margin:0 0 8px;font-size:14px;">Etape po brendu</h4>
-            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-bottom:12px;">
-                <?php foreach ($stages as $stage):
-                    $slug = (string)$stage['slug'];
-                    $name = (string)$stage['brand'];
-                    $have = (int)($byBrandCounts[$slug] ?? 0);
-                ?>
-                    <div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:#fff;">
-                        <div style="font-weight:700;margin-bottom:2px;"><?= h($name) ?></div>
-                        <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">u katalogu: <?= $have ?></div>
-                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                            <form method="post" action="/admin_phone_catalog.php">
-                                <?= csrfField() ?>
-                                <input type="hidden" name="action" value="preview">
-                                <input type="hidden" name="brand" value="<?= h($slug) ?>">
-                                <button type="submit" class="btn" style="padding:6px 10px;font-size:12px;">Pregled</button>
-                            </form>
-                            <form method="post" action="/admin_phone_catalog.php" onsubmit="return confirm('Primeni Wikidata sync za <?= h($name) ?>?');">
-                                <?= csrfField() ?>
-                                <input type="hidden" name="action" value="apply">
-                                <input type="hidden" name="brand" value="<?= h($slug) ?>">
-                                <button type="submit" class="btn" style="padding:6px 10px;font-size:12px;background:var(--kp-green);color:#fff;">Primeni</button>
-                            </form>
-                        </div>
-                    </div>
-                <?php endforeach; ?>
-            </div>
-
-            <?php if (is_array($preview) && is_array($preview['summary'] ?? null)): ?>
-                <?php $s = $preview['summary']; ?>
-                <div style="background:#f6f8f5;border:1px solid var(--border);border-radius:10px;padding:12px;font-size:14px;">
-                    <strong>Poslednji pregled</strong>
-                    <span style="color:var(--text-muted);">(<?= h((string)($preview['brand'] ?? ($s['brand'] ?? 'all'))) ?>)</span>
-                    <ul style="margin:8px 0 0;padding-left:18px;line-height:1.5;">
-                        <li>Wikidata modela: <?= (int)($s['incoming'] ?? 0) ?> (sa specifikacijama <?= (int)($s['incoming_with_specs'] ?? 0) ?>)</li>
-                        <li>Novih: <?= (int)($s['added'] ?? 0) ?></li>
-                        <li>Ažuriranih: <?= (int)($s['updated'] ?? 0) ?></li>
-                        <li>Ukupno posle spajanja: <?= (int)($s['total'] ?? 0) ?></li>
-                    </ul>
-                    <?php if (!empty($s['added_ids']) && is_array($s['added_ids'])): ?>
-                        <p style="margin:8px 0 0;color:var(--text-muted);font-size:13px;">
-                            Primer novih: <?= h(implode(', ', array_slice($s['added_ids'], 0, 12))) ?>
-                        </p>
-                    <?php endif; ?>
-                    <form method="post" action="/admin_phone_catalog.php" style="margin-top:10px;">
-                        <?= csrfField() ?>
-                        <input type="hidden" name="action" value="clear_preview">
-                        <button type="submit" class="btn" style="background:#fff;">Obriši pregled</button>
-                    </form>
-                </div>
-            <?php endif; ?>
-
-            <?php if (is_array($resultFlash)): ?>
-                <div style="margin-top:12px;background:#e8f5e9;border:1px solid #9ccfa6;border-radius:10px;padding:12px;font-size:14px;">
-                    Poslednji upis (<?= h((string)($resultFlash['brand'] ?? 'all')) ?>):
-                    ukupno <?= (int)($resultFlash['total'] ?? 0) ?>,
-                    novih <?= (int)($resultFlash['added'] ?? 0) ?>,
-                    ažuriranih <?= (int)($resultFlash['updated'] ?? 0) ?>,
-                    Wikidata <?= (int)($resultFlash['incoming'] ?? 0) ?>.
-                </div>
-            <?php endif; ?>
-        </div>
-
         <p style="margin-top:14px;font-size:13px;color:var(--text-muted);">
-            CLI: <code>php tools/sync_phone_catalog_wikidata.php --brand=apple --apply</code>
-            · <code>php tools/link_phone_models.php --apply</code>
+            CLI: <code>php tools/link_phone_models.php --apply</code>
+            · <code>php tools/ai_fill_phone_specs.php --apply</code>
+            · <code>php tools/cleanup_phone_catalog.php --apply</code>
         </p>
     </main>
 </div>

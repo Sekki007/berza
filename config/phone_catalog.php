@@ -1642,15 +1642,6 @@ function phoneCatalogBrandSlugMap(): array
         'tecno' => 'tecno',
         'nothing' => 'nothing',
     ];
-    if (function_exists('phoneCatalogWikidataBrandStages')) {
-        foreach (phoneCatalogWikidataBrandStages() as $stage) {
-            $slug = (string)($stage['slug'] ?? '');
-            $brand = phoneCatalogFold((string)($stage['brand'] ?? ''));
-            if ($slug !== '' && $brand !== '') {
-                $map[$brand] = $slug;
-            }
-        }
-    }
     return $map;
 }
 
@@ -1667,20 +1658,25 @@ function phoneCatalogBrandSlugFromName(string $brand): string
     if (function_exists('slugifyTitle')) {
         return slugifyTitle($brand);
     }
-    if (function_exists('phoneCatalogWikidataSlug')) {
-        return phoneCatalogWikidataSlug($brand);
-    }
     $slug = preg_replace('/[^a-z0-9]+/u', '-', mb_strtolower(trim($brand))) ?? '';
     return trim($slug, '-');
+}
+
+/** „Samsung Galaxy S23“ sa markom Samsung → „Galaxy S23“. */
+function phoneCatalogModelNameWithoutBrand(string $brand, string $label): string
+{
+    $label = trim(preg_replace('/\s+/u', ' ', $label) ?? $label);
+    $brand = trim($brand);
+    if ($brand !== '' && preg_match('/^' . preg_quote($brand, '/') . '\s+/iu', $label) === 1) {
+        $label = trim((string)preg_replace('/^' . preg_quote($brand, '/') . '\s+/iu', '', $label));
+    }
+    return $label !== '' ? $label : $brand;
 }
 
 function phoneCatalogModelSlugFromName(string $name): string
 {
     // „Pro+“ ≠ „Pro“: plus mora ostati u slugu da se putanje ne sudare.
     $name = preg_replace('/\+/', ' plus ', $name) ?? $name;
-    if (function_exists('phoneCatalogWikidataSlug')) {
-        return phoneCatalogWikidataSlug($name);
-    }
     if (function_exists('slugifyTitle')) {
         return slugifyTitle($name);
     }
@@ -1722,9 +1718,7 @@ function phoneCatalogCollectAdModelGroups(?array $ads = null): array
         }
         $key = phoneCatalogFold($brand) . '|' . phoneCatalogFold($model);
         if (!isset($groups[$key])) {
-            $name = function_exists('phoneCatalogWikidataModelName')
-                ? phoneCatalogWikidataModelName($brand, $model)
-                : $model;
+            $name = phoneCatalogModelNameWithoutBrand($brand, $model);
             $name = trim($name) !== '' ? trim($name) : $model;
             $brandSlug = phoneCatalogBrandSlugFromName($brand);
             $slug = phoneCatalogModelSlugFromName($name);

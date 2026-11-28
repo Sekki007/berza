@@ -11,7 +11,7 @@ declare(strict_types=1);
  *   php tools/ai_fill_phone_specs.php --apply --limit=500
  *   php tools/ai_fill_phone_specs.php --apply --force # ponovo i za AI modele
  *
- * Traži OPENAI_API_KEY u .env. Proizvođačke i Wikidata specifikacije se ne diraju.
+ * Traži OPENAI_API_KEY u .env. Postojeće specifikacije se ne diraju.
  */
 
 define('KT_SKIP_BACKGROUND', true);
