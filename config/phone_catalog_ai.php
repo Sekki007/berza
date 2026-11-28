@@ -272,6 +272,19 @@ function phoneCatalogAiShouldTry(string $modelId, bool $force = false): bool
 }
 
 /** @return array<string,mixed> JSON schema za strukturisan odgovor */
+/**
+ * AI se pita samo za telefone: ne za satove, narukvice, slušalice, tablete i opremu,
+ * čak i kad su greškom upisani kao telefon.
+ */
+function phoneCatalogAiModelIsPhone(array $model): bool
+{
+    if (strtolower(trim((string)($model['device_type'] ?? ''))) === 'watch') {
+        return false;
+    }
+    $blob = phoneCatalogFold((string)($model['name'] ?? '') . ' ' . (string)($model['official_name'] ?? '') . ' ' . (string)($model['slug'] ?? ''));
+    return preg_match('/\b(watch\w*|smartwatch|sat|band|fit|gear|buds|earbuds|airpods|slusalic\w*|tab|tablet|ipad|pad|airtag|pencil|punjac\w*|maska|futrola|kabl|narukvic\w*|strap|ring)\b/u', $blob) !== 1;
+}
+
 function phoneCatalogAiSchema(): array
 {
     $str = ['type' => 'string'];
@@ -652,6 +665,9 @@ function phoneCatalogAiEnrichModel(string $modelId, bool $force = false, ?callab
     if ($model === null) {
         return ['ok' => false, 'status' => 'missing', 'error' => 'Model nije u katalogu.'];
     }
+    if (!phoneCatalogAiModelIsPhone($model)) {
+        return ['ok' => true, 'status' => 'not_phone'];
+    }
     $sourceId = phoneCatalogAiSourceId($modelId);
     $hasOtherSpecs = false;
     foreach ($model['specs'] as $row) {
@@ -955,6 +971,9 @@ function phoneCatalogAiBackfill(int $limit = 10, bool $apply = false, bool $forc
     $offers = phoneCatalogOffersByModel();
     $queue = [];
     foreach (phoneCatalogModels() as $model) {
+        if (!phoneCatalogAiModelIsPhone($model)) {
+            continue;
+        }
         if ($model['specs'] !== [] && !$force) {
             continue;
         }
@@ -1000,7 +1019,7 @@ function phoneCatalogAiBackfill(int $limit = 10, bool $apply = false, bool $forc
     }
     $remaining = 0;
     foreach (phoneCatalogModels() as $model) {
-        if ($model['specs'] === []) {
+        if ($model['specs'] === [] && phoneCatalogAiModelIsPhone($model)) {
             $remaining++;
         }
     }

@@ -181,6 +181,11 @@ check(($web13['status'] ?? '') === 'ok' && ($src13[0]['url'] ?? '') === 'https:/
 check(count(phoneCatalogAiUnknownModels()) >= 1, 'spisak nepoznatih modela');
 check(phoneCatalogAiResetUnknown() >= 1 && phoneCatalogAiShouldTry('apple-iphone-12') === true, 'posle resetovanja nepoznat model se ponovo pita');
 
+// AI se ne pita za satove, narukvice, slušalice, tablete.
+check(phoneCatalogAiModelIsPhone(['name' => 'Galaxy S25 Ultra', 'device_type' => 'phone']), 'telefon ide na AI');
+check(!phoneCatalogAiModelIsPhone(['name' => 'Watch8 Classic 46mm', 'device_type' => 'phone']), 'sat upisan kao telefon ne ide na AI');
+check(!phoneCatalogAiModelIsPhone(['name' => 'Mi Band 6', 'device_type' => '']) && !phoneCatalogAiModelIsPhone(['name' => 'Galaxy Tab S9', 'device_type' => '']), 'narukvica i tablet ne idu na AI');
+
 // Podešavanja iz admin panela.
 phoneCatalogAiSaveSettings(['api_key' => 'sk-test-1234567890abcd', 'model' => 'gpt-4o-mini', 'enabled' => true, 'daily_limit' => 77]);
 check(phoneCatalogAiApiKey() === 'sk-test-1234567890abcd' && phoneCatalogAiKeySource() === 'admin', 'ključ iz admin panela se koristi');
