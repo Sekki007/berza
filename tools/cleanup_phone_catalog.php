@@ -23,6 +23,10 @@ if (empty($report['ok'])) {
     exit(1);
 }
 
+echo 'Ispravlja se na čist model (' . count($report['fixed']) . "):\n";
+foreach ($report['fixed'] as $row) {
+    echo '  ~ ' . $row['label'] . '  →  ' . $row['brand'] . ' ' . $row['fix_to'] . ' (oglasa ' . $row['ads'] . ")\n";
+}
 echo 'Smeće (' . count($report['junk']) . "):\n";
 foreach ($report['junk'] as $row) {
     echo '  - ' . $row['label'] . ' [' . $row['id'] . '] oglasa ' . $row['ads'] . ' — ' . $row['reason'] . "\n";
@@ -35,7 +39,8 @@ if ($removeUnused) {
 }
 echo 'Modela: ' . $report['total_before'] . ' → ' . $report['total_after'] . "\n";
 if ($apply) {
-    echo 'Obrisano: ' . $report['removed'] . ', skinuta veza sa oglasa: ' . $report['ads_unlinked'] . "\n";
+    echo 'Obrisano: ' . $report['removed'] . ', novih čistih modela: ' . $report['fixed_models']
+        . ', oglasa prebačeno: ' . $report['ads_relinked'] . ', skinuta veza: ' . $report['ads_unlinked'] . "\n";
 } else {
     echo "Pregled. Pokreni sa --apply da obrišeš.\n";
 }

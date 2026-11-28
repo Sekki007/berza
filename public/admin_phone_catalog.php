@@ -88,8 +88,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             setFlash('danger', 'Čišćenje nije uspelo: ' . (string)($res['error'] ?? 'greška'));
         } else {
             setFlash('success', 'Obrisano modela: ' . (int)$res['removed']
-                . ' (smeće ' . count($res['junk']) . ', bez oglasa ' . count($res['unused']) . ').'
-                . ' Skinuta veza sa ' . (int)$res['ads_unlinked'] . ' oglasa. Ostalo modela: ' . (int)$res['total_after'] . '.');
+                . ' (ispravljeno ' . count($res['fixed']) . ', smeće ' . count($res['junk']) . ', bez oglasa ' . count($res['unused']) . ').'
+                . ' Oglasa prebačeno na čist model: ' . (int)$res['ads_relinked']
+                . ', skinuta veza: ' . (int)$res['ads_unlinked'] . '. Ostalo modela: ' . (int)$res['total_after'] . '.');
         }
         header('Location: /admin_phone_catalog.php#cleanup');
         exit;
@@ -157,15 +158,23 @@ require __DIR__ . '/partials/layout-start.php';
             <p style="margin:0 0 12px;color:var(--text-muted);font-size:14px;line-height:1.45;">
                 Javna lista <code>/katalog</code> sada podrazumevano prikazuje samo modele sa aktivnim oglasima.
                 Ovde možeš i da obrišeš <strong>smeće</strong> (loše upisani modeli iz oglasa: „Telefon“, „128GB“, samo „iPhone“, opis umesto modela…)
-                i modele <strong>bez ijednog oglasa</strong>. Modeli sa proizvođačkim specifikacijama se ne brišu.
+                i modele <strong>bez ijednog oglasa</strong>. Prljavi nazivi pravih telefona („S25 12/256gb Dual Sim Novo“) se spajaju u čist model („Galaxy S25“). Briše se svaki model bez povezanog oglasa.
                 Oglasi ostaju isti, skida im se samo veza sa obrisanim modelom.
             </p>
             <div style="display:flex;flex-wrap:wrap;gap:10px 16px;margin-bottom:12px;font-size:13px;color:var(--text-muted);">
+                <span>Ispravlja se: <strong style="color:var(--text);"><?= count($cleanupPlan['fixed']) ?></strong></span>
                 <span>Smeće: <strong style="color:var(--text);"><?= count($cleanupPlan['junk']) ?></strong></span>
                 <span>Bez oglasa: <strong style="color:var(--text);"><?= count($cleanupPlan['unused']) ?></strong></span>
                 <span>Posle čišćenja: <strong style="color:var(--text);"><?= (int)$cleanupPlan['total_after'] ?></strong> od <?= (int)$cleanupPlan['total_before'] ?></span>
             </div>
-            <?php $cleanupRows = array_merge($cleanupPlan['junk'], $cleanupPlan['unused']); ?>
+            <?php
+            $cleanupRows = [];
+            foreach ($cleanupPlan['fixed'] as $row) {
+                $row['reason'] = '→ ' . $row['brand'] . ' ' . $row['fix_to'];
+                $cleanupRows[] = $row;
+            }
+            $cleanupRows = array_merge($cleanupRows, $cleanupPlan['junk'], $cleanupPlan['unused']);
+            ?>
             <?php if ($cleanupRows !== []): ?>
                 <div style="overflow:auto;max-height:300px;border:1px solid var(--border);border-radius:10px;margin-bottom:12px;">
                     <table class="table" style="margin:0;font-size:13px;">

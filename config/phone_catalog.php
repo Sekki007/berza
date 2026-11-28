@@ -433,6 +433,8 @@ function phoneCatalogFindBySlug(string $brandSlug, string $modelSlug): ?array
 function phoneCatalogFold(string $value): string
 {
     $value = mb_strtolower(trim($value));
+    // „S25+“ = „S25 Plus“, da se ne pomeša sa „S25“.
+    $value = str_replace('+', ' plus ', $value);
     $value = strtr($value, [
         'š' => 's', 'đ' => 'dj', 'č' => 'c', 'ć' => 'c', 'ž' => 'z',
         'á' => 'a', 'à' => 'a', 'ä' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ö' => 'o', 'ú' => 'u', 'ü' => 'u',
@@ -1719,6 +1721,9 @@ function phoneCatalogCollectAdModelGroups(?array $ads = null): array
         $key = phoneCatalogFold($brand) . '|' . phoneCatalogFold($model);
         if (!isset($groups[$key])) {
             $name = phoneCatalogModelNameWithoutBrand($brand, $model);
+            if (function_exists('phoneCatalogCleanModelName')) {
+                $name = phoneCatalogCleanModelName($brand, $model) ?? $name;
+            }
             $name = trim($name) !== '' ? trim($name) : $model;
             $brandSlug = phoneCatalogBrandSlugFromName($brand);
             $slug = phoneCatalogModelSlugFromName($name);
@@ -1918,12 +1923,14 @@ function phoneCatalogAddModelsFromAds(array $keys = [], bool $apply = false, boo
             continue;
         }
 
-        $aliases = array_values(array_unique(array_filter([
-            (string)$group['name'],
-            (string)$group['model'],
-            (string)$group['brand'] . ' ' . (string)$group['name'],
-            (string)$group['brand'] . ' ' . (string)$group['model'],
-        ])));
+        $aliases = function_exists('phoneCatalogAliasesFor')
+            ? phoneCatalogAliasesFor((string)$group['brand'], (string)$group['name'], (string)$group['model'])
+            : array_values(array_unique(array_filter([
+                (string)$group['name'],
+                (string)$group['model'],
+                (string)$group['brand'] . ' ' . (string)$group['name'],
+                (string)$group['brand'] . ' ' . (string)$group['model'],
+            ])));
 
         $deviceType = strtolower(trim((string)($group['device_type'] ?? 'phone')));
         if (!in_array($deviceType, ['phone', 'watch'], true)) {

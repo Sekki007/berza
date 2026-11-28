@@ -128,6 +128,7 @@ php tools/cleanup_phone_catalog.php --apply --junk-only
 Ili u adminu: **Katalog telefona → Čišćenje kataloga**.
 
 - **Smeće**: modeli iz loše upisanih oglasa — opšte reči („Telefon“, „Ostalo“), samo memorija („128GB“), samo serija bez broja („iPhone“, „Galaxy“), opis oglasa („Prodajem hitno…“), broj telefona/link, predugačak naziv, naziv jednak marki, ili stub koji AI ne prepoznaje. Takvi modeli se više i ne prave iz novih oglasa.
-- **Bez oglasa**: model nema nijedan oglas (ni aktivan, ni prodat). `--junk-only` ih preskače.
-- Modeli sa proizvođačkim (`manufacturer`) ili licenciranim izvorom se ne brišu.
+- **Ispravka**: pravi telefon sa prljavim nazivom („S25 12/256gb Dual Sim Novo Navy“, „Iphone 17 Pro 256gb Plavi Sim free“) se briše, a njegovi oglasi prelaze na čist model („Galaxy S25“, „iPhone 17 Pro“). Isto čišćenje naziva važi i pri objavi novog oglasa.
+- **Bez oglasa**: svaki model bez ijednog oglasa (ni aktivan, ni prodat), uključujući i one sa proizvođačkim specifikacijama. `--junk-only` ih preskače.
+- Oglasi kojima je veza skinuta (`cleanup`) ponovo se povezuju sa `php tools/ai_fill_phone_specs.php --apply`.
 - Oglasi se ne menjaju, osim što se oglasu obrisanog modela skida veza (`phone_model_link.method = cleanup`).

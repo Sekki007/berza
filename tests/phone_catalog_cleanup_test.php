@@ -91,17 +91,42 @@ foreach ($ads as &$ad) {
 unset($ad);
 writeJsonFile('ads.json', $ads);
 
+// Prljav model iz uvoza: pravi telefon, loš naziv.
+$raw = phoneCatalogLoadRawDocument();
+$raw['models'][] = [
+    'id' => 'samsung-s25-12-256gb-dual-sim-novo-navy', 'brand' => 'Samsung', 'brand_slug' => 'samsung',
+    'name' => 'S25 12/256gb Dual Sim Novo Navy', 'slug' => 's25-12-256gb-dual-sim-novo-navy',
+    'source_ids' => ['site-ads'], 'aliases' => ['s25 12/256gb dual sim novo navy'],
+];
+phoneCatalogWriteBundle(phoneCatalogNormalizeBundle($raw));
+$dirtyAdId = $junkAdId + 1;
+$ads = readJsonFile('ads.json');
+$ads[] = [
+    'id' => $dirtyAdId, 'title' => 'Samsung S25 12/256gb Dual Sim Novo Navy', 'brand' => 'Samsung', 'model' => 'S25 12/256gb Dual Sim Novo Navy',
+    'ad_type' => 'telefon', 'category' => 'telefoni', 'category_group' => 'phones', 'device_type' => 'phone',
+    'price' => 700, 'currency' => 'eur', 'price_type' => 'fixed', 'is_active' => 1, 'is_sold' => 0,
+    'listing_type' => 'sell', 'created_at' => date('Y-m-d H:i:s'), 'created_by' => 1,
+    'phone_model_id' => 'samsung-s25-12-256gb-dual-sim-novo-navy',
+];
+writeJsonFile('ads.json', $ads);
+phoneCatalogResetCache();
+
 $plan = phoneCatalogCleanup(false, true);
 $junkIds = array_column($plan['junk'], 'id');
 $unusedIds = array_column($plan['unused'], 'id');
 check(in_array('samsung-telefon', $junkIds, true), 'pregled: smeće-model je na listi');
 check(in_array('apple-iphone-11', $unusedIds, true), 'pregled: model bez oglasa je na listi');
-check(!in_array('apple-iphone-15', array_merge($junkIds, $unusedIds), true), 'model sa proizvođačkim specifikacijama se ne briše');
+check(!in_array('apple-iphone-15', array_merge($junkIds, $unusedIds), true), 'model sa oglasima ostaje');
+$fixedRows = array_column($plan['fixed'], 'fix_to', 'id');
+check(($fixedRows['samsung-s25-12-256gb-dual-sim-novo-navy'] ?? '') === 'Galaxy S25', 'pregled: prljav naziv se pretvara u „Galaxy S25“');
 check(phoneCatalogModel('samsung-telefon') !== null, 'pregled ništa ne briše');
 
 $done = phoneCatalogCleanup(true, true);
 phoneCatalogResetCache();
-check(!empty($done['ok']) && $done['removed'] === count($junkIds) + count($unusedIds), 'apply briše smeće i modele bez oglasa');
+check(!empty($done['ok']) && $done['removed'] === count($junkIds) + count($unusedIds) + count($plan['fixed']), 'apply briše smeće, prljave i modele bez oglasa');
+$dirtyAd = getAdById($dirtyAdId);
+check(($dirtyAd['phone_model_id'] ?? '') === 'samsung-galaxy-s25' && phoneCatalogModel('samsung-galaxy-s25')['name'] === 'Galaxy S25', 'oglas prljavog modela je prebačen na čist „Galaxy S25“');
+check(phoneCatalogModel('samsung-s25-12-256gb-dual-sim-novo-navy') === null, 'prljav model je obrisan');
 check(phoneCatalogModel('samsung-telefon') === null && phoneCatalogModel('apple-iphone-11') === null, 'obrisani modeli više nisu u katalogu');
 check(phoneCatalogModel('apple-iphone-15') !== null, 'iPhone 15 ostaje');
 $junkAd = getAdById($junkAdId);

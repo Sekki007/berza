@@ -534,10 +534,22 @@ function phoneCatalogAutoLinkAd(array $ad): ?string
     }
 
     $match = phoneCatalogMatchAd($ad);
-    if (($match['status'] ?? '') === 'unmatched') {
-        $key = phoneCatalogFold($brand) . '|' . phoneCatalogFold($modelRaw);
-        phoneCatalogAddModelsFromAds([$key], true, false);
-        phoneCatalogResetCache();
+    if (($match['status'] ?? '') === 'unmatched' && function_exists('phoneCatalogCleanModelName')) {
+        // „S25 12/256gb Dual Sim Novo“ → model „Galaxy S25“ (napravi ga ili mu dodaj alias).
+        $clean = phoneCatalogCleanModelName($brand, $modelRaw);
+        if ($clean === null) {
+            return null;
+        }
+        $raw = phoneCatalogLoadRawDocument();
+        $device = strtolower(trim((string)($ad['device_type'] ?? ''))) ?: 'phone';
+        if (phoneCatalogEnsureModelInRaw($raw, $brand, $clean, $modelRaw, $device) === null) {
+            return null;
+        }
+        $normalized = phoneCatalogNormalizeBundle($raw);
+        if (empty($normalized['ok'])) {
+            return null;
+        }
+        phoneCatalogWriteBundle($normalized);
         $match = phoneCatalogMatchAd($ad);
     }
     if (($match['status'] ?? '') !== 'linked' || empty($match['model_id'])) {
@@ -624,11 +636,11 @@ function phoneCatalogAiBackfill(int $limit = 10, bool $apply = false, bool $forc
                 continue;
             }
             $method = is_array($ad['phone_model_link'] ?? null) ? (string)($ad['phone_model_link']['method'] ?? '') : '';
-            if (!in_array($method, ['', 'manual'], true)) {
+            // 'cleanup' = veza skinuta pri čišćenju (prljav naziv) — sada se pravi čist model.
+            if (!in_array($method, ['', 'manual', 'cleanup'], true)) {
                 continue;
             }
-            $match = phoneCatalogMatchAd($ad);
-            if (($match['status'] ?? '') === 'linked' && phoneCatalogAiPatchAdLink((int)$ad['id'], $match, 'auto')) {
+            if (phoneCatalogAutoLinkAd($ad) !== null) {
                 $report['ads_linked']++;
             }
         }
