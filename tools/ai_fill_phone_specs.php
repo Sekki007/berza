@@ -11,7 +11,7 @@ declare(strict_types=1);
  *   php tools/ai_fill_phone_specs.php --apply --limit=500
  *   php tools/ai_fill_phone_specs.php --apply --force # ponovo i za AI modele
  *
- * Traži OPENAI_API_KEY u .env. Postojeće specifikacije se ne diraju.
+ * Traži OpenAI ključ (admin → Katalog telefona → AI, ili OPENAI_API_KEY u .env). Postojeće specifikacije se ne diraju.
  */
 
 define('KT_SKIP_BACKGROUND', true);
@@ -28,7 +28,7 @@ foreach ($argv as $arg) {
 }
 
 if ($apply && !phoneCatalogAiEnabled()) {
-    fwrite(STDERR, "AI nije uključen: dodaj OPENAI_API_KEY u .env (i PHONE_CATALOG_AI_ENABLED nije false).\n");
+    fwrite(STDERR, "AI nije uključen: unesi OpenAI ključ u admin → Katalog telefona → AI specifikacije (ili OPENAI_API_KEY u .env) i uključi AI.\n");
     exit(1);
 }
 

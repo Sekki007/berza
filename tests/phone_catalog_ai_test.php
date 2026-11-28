@@ -21,6 +21,7 @@ $restorePaths = [
     $dataDir . '/ads.json',
     $dataDir . '/phone_models.json',
     $dataDir . '/phone_catalog_ai.json',
+    $dataDir . '/ai_settings.json',
 ];
 $restore = [];
 foreach ($restorePaths as $path) {
@@ -147,6 +148,16 @@ $code = '$_SERVER["REQUEST_METHOD"]="GET";$_SERVER["HTTP_HOST"]="localhost";$_SE
     . 'require ' . var_export($root . '/router.php', true) . ';';
 $html = (string)shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1');
 check(str_contains($html, 'generisan veštačkom inteligencijom') && str_contains($html, 'Snapdragon 8s Gen 3'), 'stranica modela prikazuje AI specifikacije sa napomenom');
+
+// Podešavanja iz admin panela.
+phoneCatalogAiSaveSettings(['api_key' => 'sk-test-1234567890abcd', 'model' => 'gpt-4o-mini', 'enabled' => true, 'daily_limit' => 77]);
+check(phoneCatalogAiApiKey() === 'sk-test-1234567890abcd' && phoneCatalogAiKeySource() === 'admin', 'ključ iz admin panela se koristi');
+check(phoneCatalogAiMaskedKey() === 'sk-…abcd' && !str_contains(phoneCatalogAiMaskedKey(), '1234567890'), 'ključ se prikazuje samo maskiran');
+check(phoneCatalogAiEnabled() && phoneCatalogAiDailyLimit() === 77, 'uključeno i limit iz admina');
+phoneCatalogAiSaveSettings(['api_key' => '', 'model' => 'gpt-4o-mini', 'enabled' => false, 'daily_limit' => 77]);
+check(phoneCatalogAiApiKey() === 'sk-test-1234567890abcd' && !phoneCatalogAiEnabled(), 'prazno polje zadržava ključ; isključeno gasi AI');
+phoneCatalogAiSaveSettings(['clear_key' => true, 'model' => 'bad model!', 'enabled' => true]);
+check(phoneCatalogAiKeySource() !== 'admin' && phoneCatalogAiModelName() === 'gpt-4o-mini', 'brisanje ključa radi; neispravan model se ne upisuje');
 
 if ($failed > 0) {
     echo "\n{$failed} provera nije prošlo.\n";

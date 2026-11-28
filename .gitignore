@@ -29,3 +29,5 @@ Thumbs.db
 /data/ga_stats_cache.json
 /data/ga_realtime_cache.json
 /data/push_tokens.json
+/data/ai_settings.json
+/data/phone_catalog_ai.json

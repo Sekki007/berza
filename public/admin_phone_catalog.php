@@ -96,6 +96,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    if ($action === 'ai_settings') {
+        phoneCatalogAiSaveSettings([
+            'api_key' => (string)($_POST['api_key'] ?? ''),
+            'clear_key' => !empty($_POST['clear_key']),
+            'model' => (string)($_POST['model'] ?? ''),
+            'enabled' => !empty($_POST['enabled']),
+            'daily_limit' => (int)($_POST['daily_limit'] ?? 50),
+        ]);
+        $msg = 'AI podešavanja su sačuvana.';
+        if (phoneCatalogAiApiKey() !== '') {
+            $test = phoneCatalogAiTestConnection();
+            $msg .= ' ' . $test['message'];
+            setFlash($test['ok'] ? 'success' : 'danger', $msg);
+        } else {
+            setFlash('success', $msg . ' Ključ nije unet.');
+        }
+        header('Location: /admin_phone_catalog.php#ai-specs');
+        exit;
+    }
+
+    if ($action === 'ai_test') {
+        $test = phoneCatalogAiTestConnection();
+        setFlash($test['ok'] ? 'success' : 'danger', $test['message']);
+        header('Location: /admin_phone_catalog.php#ai-specs');
+        exit;
+    }
+
     if ($action === 'ai_fill') {
         @set_time_limit(300);
         $limit = max(1, min(25, (int)($_POST['limit'] ?? 10)));
@@ -214,10 +241,51 @@ require __DIR__ . '/partials/layout-start.php';
                 Na stranici modela piše da su podaci generisani AI.
             </p>
             <div style="display:flex;flex-wrap:wrap;gap:10px 16px;margin-bottom:12px;font-size:13px;color:var(--text-muted);">
-                <span>Status: <strong style="color:var(--text);"><?= phoneCatalogAiEnabled() ? 'uključeno (' . h(phoneCatalogAiModelName()) . ')' : 'isključeno — dodaj OPENAI_API_KEY u .env' ?></strong></span>
+                <span>Status: <strong style="color:var(--text);"><?= phoneCatalogAiEnabled() ? 'uključeno (' . h(phoneCatalogAiModelName()) . ')' : 'isključeno' ?></strong></span>
                 <span>Modela bez spekova: <strong style="color:var(--text);"><?= (int)($currentCount - $withSpecs) ?></strong></span>
                 <span>AI poziva danas: <strong style="color:var(--text);"><?= (int)phoneCatalogAiCallsToday() ?> / <?= (int)phoneCatalogAiDailyLimit() ?></strong></span>
             </div>
+            <?php
+            $aiStored = phoneCatalogAiStoredSettings();
+            $aiKeySource = phoneCatalogAiKeySource();
+            $aiEnabledChecked = array_key_exists('enabled', $aiStored) ? !empty($aiStored['enabled']) : true;
+            ?>
+            <form method="post" action="/admin_phone_catalog.php" autocomplete="off" style="border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px;display:grid;gap:10px;max-width:560px;">
+                <?= csrfField() ?>
+                <input type="hidden" name="action" value="ai_settings">
+                <strong style="font-size:14px;">ChatGPT API veza</strong>
+                <label style="display:grid;gap:4px;font-size:13px;">
+                    OpenAI API ključ
+                    <input type="password" name="api_key" value="" placeholder="<?= $aiKeySource !== '' ? h(phoneCatalogAiMaskedKey()) . ' — ostavi prazno da zadržiš' : 'sk-...' ?>" autocomplete="new-password" spellcheck="false">
+                    <span style="color:var(--text-muted);font-size:12px;">
+                        <?php if ($aiKeySource === 'admin'): ?>Ključ je sačuvan u admin panelu (<?= h(phoneCatalogAiMaskedKey()) ?>).
+                        <?php elseif ($aiKeySource === 'env'): ?>Trenutno se koristi ključ iz .env (<?= h(phoneCatalogAiMaskedKey()) ?>). Ključ unet ovde ima prednost.
+                        <?php else: ?>Ključ napravi na platform.openai.com → API keys.<?php endif; ?>
+                    </span>
+                </label>
+                <?php if ($aiKeySource === 'admin'): ?>
+                    <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;">
+                        <input type="checkbox" name="clear_key" value="1"> obriši sačuvan ključ
+                    </label>
+                <?php endif; ?>
+                <label style="display:grid;gap:4px;font-size:13px;">
+                    Model
+                    <input name="model" value="<?= h(phoneCatalogAiModelName()) ?>" placeholder="gpt-4o-mini" spellcheck="false">
+                </label>
+                <label style="display:grid;gap:4px;font-size:13px;">
+                    Dnevni limit poziva
+                    <input type="number" name="daily_limit" min="0" max="5000" value="<?= (int)phoneCatalogAiDailyLimit() ?>">
+                </label>
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;">
+                    <input type="checkbox" name="enabled" value="1" <?= $aiEnabledChecked ? 'checked' : '' ?>> AI specifikacije uključene (i automatski pri objavi oglasa)
+                </label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="submit" class="btn" style="background:var(--kp-green);color:#fff;">Sačuvaj i testiraj</button>
+                    <?php if ($aiKeySource !== ''): ?>
+                        <button type="submit" class="btn" formaction="/admin_phone_catalog.php" name="action" value="ai_test">Samo testiraj vezu</button>
+                    <?php endif; ?>
+                </div>
+            </form>
             <?php if (phoneCatalogAiEnabled()): ?>
                 <form method="post" action="/admin_phone_catalog.php" onsubmit="return confirm('Dodati modele iz oglasa, povezati oglase i popuniti specifikacije preko AI?');">
                     <?= csrfField() ?>

@@ -15,37 +15,172 @@ declare(strict_types=1);
  * Postojeće (proizvođačke, ručne) specifikacije se nikad ne prepisuju: AI puni samo
  * modele bez ijedne specifikacije (osim uz --force, gde menja samo AI redove).
  *
- * .env:
+ * Podešavanje: admin → Katalog telefona → AI specifikacije (ključ, model,
+ * limit), ili .env kao rezerva:
  *   OPENAI_API_KEY=sk-...
  *   OPENAI_MODEL=gpt-4o-mini
  *   PHONE_CATALOG_AI_ENABLED=true
  *   PHONE_CATALOG_AI_DAILY_LIMIT=50
  */
 
+function phoneCatalogAiSettingsFilename(): string
+{
+    return 'ai_settings.json';
+}
+
+/**
+ * Podešavanja iz admin panela (imaju prednost nad .env).
+ *
+ * @return array{api_key?:string,model?:string,enabled?:bool,daily_limit?:int,updated_at?:string}
+ */
+function phoneCatalogAiStoredSettings(bool $reload = false): array
+{
+    static $cache = null;
+    if ($reload) {
+        $cache = null;
+    }
+    if (is_array($cache)) {
+        return $cache;
+    }
+    $cache = function_exists('readJsonFile') ? readJsonFile(phoneCatalogAiSettingsFilename()) : [];
+    return $cache;
+}
+
+/** @param array<string,mixed> $input */
+function phoneCatalogAiSaveSettings(array $input): void
+{
+    $current = phoneCatalogAiStoredSettings(true);
+    $next = $current;
+    if (!empty($input['clear_key'])) {
+        unset($next['api_key']);
+    } else {
+        $key = trim((string)($input['api_key'] ?? ''));
+        if ($key !== '') {
+            $next['api_key'] = $key;
+        }
+    }
+    $model = trim((string)($input['model'] ?? ''));
+    if ($model !== '' && preg_match('/^[A-Za-z0-9._:-]{2,80}$/', $model) === 1) {
+        $next['model'] = $model;
+    }
+    $next['enabled'] = !empty($input['enabled']);
+    if (isset($input['daily_limit'])) {
+        $next['daily_limit'] = max(0, min(5000, (int)$input['daily_limit']));
+    }
+    $next['updated_at'] = date('Y-m-d H:i:s');
+    writeJsonFile(phoneCatalogAiSettingsFilename(), $next);
+    phoneCatalogAiStoredSettings(true);
+}
+
+function phoneCatalogAiEnv(string $key, string $default = ''): string
+{
+    return trim((string)(function_exists('envValue') ? envValue($key, $default) : (getenv($key) ?: $default)));
+}
+
+/** Odakle je ključ: 'admin', 'env' ili ''. */
+function phoneCatalogAiKeySource(): string
+{
+    if (trim((string)(phoneCatalogAiStoredSettings()['api_key'] ?? '')) !== '') {
+        return 'admin';
+    }
+    return phoneCatalogAiEnv('OPENAI_API_KEY') !== '' ? 'env' : '';
+}
+
 function phoneCatalogAiApiKey(): string
 {
-    return trim((string)(function_exists('envValue') ? envValue('OPENAI_API_KEY', '') : getenv('OPENAI_API_KEY')));
+    $stored = trim((string)(phoneCatalogAiStoredSettings()['api_key'] ?? ''));
+    return $stored !== '' ? $stored : phoneCatalogAiEnv('OPENAI_API_KEY');
+}
+
+/** „sk-…abcd“ za prikaz, nikad ceo ključ. */
+function phoneCatalogAiMaskedKey(): string
+{
+    $key = phoneCatalogAiApiKey();
+    if ($key === '') {
+        return '';
+    }
+    return mb_substr($key, 0, 3) . '…' . mb_substr($key, -4);
 }
 
 function phoneCatalogAiModelName(): string
 {
-    $model = trim((string)(function_exists('envValue') ? envValue('OPENAI_MODEL', '') : getenv('OPENAI_MODEL')));
+    $stored = trim((string)(phoneCatalogAiStoredSettings()['model'] ?? ''));
+    if ($stored !== '') {
+        return $stored;
+    }
+    $model = phoneCatalogAiEnv('OPENAI_MODEL');
     return $model !== '' ? $model : 'gpt-4o-mini';
 }
 
 function phoneCatalogAiEnabled(): bool
 {
-    $flag = strtolower(trim((string)(function_exists('envValue') ? envValue('PHONE_CATALOG_AI_ENABLED', 'true') : 'true')));
-    if (in_array($flag, ['0', 'false', 'no', 'off'], true)) {
-        return false;
+    $stored = phoneCatalogAiStoredSettings();
+    if (array_key_exists('enabled', $stored)) {
+        if (empty($stored['enabled'])) {
+            return false;
+        }
+    } else {
+        $flag = strtolower(phoneCatalogAiEnv('PHONE_CATALOG_AI_ENABLED', 'true'));
+        if (in_array($flag, ['0', 'false', 'no', 'off'], true)) {
+            return false;
+        }
     }
     return phoneCatalogAiApiKey() !== '';
 }
 
 function phoneCatalogAiDailyLimit(): int
 {
-    $raw = (int)(function_exists('envValue') ? envValue('PHONE_CATALOG_AI_DAILY_LIMIT', '50') : 50);
-    return max(0, $raw);
+    $stored = phoneCatalogAiStoredSettings();
+    if (isset($stored['daily_limit'])) {
+        return max(0, (int)$stored['daily_limit']);
+    }
+    return max(0, (int)phoneCatalogAiEnv('PHONE_CATALOG_AI_DAILY_LIMIT', '50'));
+}
+
+/**
+ * Proveri ključ i model jednim jeftinim pozivom (bez generisanja teksta).
+ *
+ * @return array{ok:bool,message:string}
+ */
+function phoneCatalogAiTestConnection(): array
+{
+    $key = phoneCatalogAiApiKey();
+    if ($key === '') {
+        return ['ok' => false, 'message' => 'Nema API ključa.'];
+    }
+    if (!function_exists('curl_init')) {
+        return ['ok' => false, 'message' => 'PHP curl nije dostupan.'];
+    }
+    $model = phoneCatalogAiModelName();
+    $ch = curl_init('https://api.openai.com/v1/models/' . rawurlencode($model));
+    if ($ch === false) {
+        return ['ok' => false, 'message' => 'curl_init nije uspeo.'];
+    }
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_TIMEOUT => 20,
+        CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $key],
+    ]);
+    $response = curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $error = curl_error($ch);
+    curl_close($ch);
+    if ($response === false) {
+        return ['ok' => false, 'message' => 'Mreža: ' . $error];
+    }
+    if ($status === 200) {
+        return ['ok' => true, 'message' => 'Veza radi. Model ' . $model . ' je dostupan.'];
+    }
+    $decoded = json_decode((string)$response, true);
+    $msg = is_array($decoded) ? (string)($decoded['error']['message'] ?? '') : '';
+    if ($status === 401) {
+        return ['ok' => false, 'message' => 'Ključ nije ispravan (401).'];
+    }
+    if ($status === 404) {
+        return ['ok' => false, 'message' => 'Model „' . $model . '“ ne postoji ili nije dostupan ovom nalogu (404).'];
+    }
+    return ['ok' => false, 'message' => 'OpenAI HTTP ' . $status . ($msg !== '' ? ': ' . mb_substr($msg, 0, 200) : '')];
 }
 
 function phoneCatalogAiLogFilename(): string
@@ -189,7 +324,7 @@ function phoneCatalogAiRequest(string $brand, string $name): array
 {
     $apiKey = phoneCatalogAiApiKey();
     if ($apiKey === '') {
-        return ['ok' => false, 'error' => 'Nema OPENAI_API_KEY u .env.'];
+        return ['ok' => false, 'error' => 'Nema OpenAI ključa (admin → Katalog telefona → AI ili .env).'];
     }
     if (!function_exists('curl_init')) {
         return ['ok' => false, 'error' => 'PHP curl nije dostupan.'];

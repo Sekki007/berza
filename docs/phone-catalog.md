@@ -65,8 +65,10 @@ Redosled punjenja: (1) stubovi sa oglasa (automatski pri objavi), (2) AI (OpenAI
 Kad se objavi ili izmeni oglas telefona (web forma i mobilni API), posle slanja odgovora korisniku (`fastcgi_finish_request`):
 
 1. Oglas se poveže sa modelom iz kataloga. Ako modela nema, pravi se stub iz `brand` + `model` oglasa (`site-ads`) i oglas dobija `phone_model_link.method = auto`.
-2. Ako model nema nijednu specifikaciju, a `OPENAI_API_KEY` je u `.env`, specifikacije se traže od OpenAI (`OPENAI_MODEL`, podrazumevano `gpt-4o-mini`) kroz structured output (JSON šema).
+2. Ako model nema nijednu specifikaciju, a OpenAI ključ je podešen (admin → **Katalog telefona → AI specifikacije → ChatGPT API veza**, ili `OPENAI_API_KEY` u `.env` kao rezerva), specifikacije se traže od OpenAI (`OPENAI_MODEL`, podrazumevano `gpt-4o-mini`) kroz structured output (JSON šema).
 3. AI redovi dobijaju izvor `ai-{model_id}` sa `kind: ai`. Stranica modela prikazuje napomenu da su podaci generisani AI i da mogu imati greške.
+
+Ključ, model, dnevni limit i uključeno/isključeno se podešavaju u adminu (dugme „Sačuvaj i testiraj“ proverava ključ). Čuvaju se u dokumentu `ai_settings.json` (baza ili `data/`, nije u git-u), imaju prednost nad `.env` i ključ se u adminu prikazuje samo maskiran.
 
 Pravila:
 
