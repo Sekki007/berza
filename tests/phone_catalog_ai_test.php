@@ -149,6 +149,38 @@ $code = '$_SERVER["REQUEST_METHOD"]="GET";$_SERVER["HTTP_HOST"]="localhost";$_SE
 $html = (string)shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1');
 check(str_contains($html, 'generisan veštačkom inteligencijom') && str_contains($html, 'Snapdragon 8s Gen 3'), 'stranica modela prikazuje AI specifikacije sa napomenom');
 
+// Odgovor Responses API-ja sa pretragom weba.
+$sample = ['output' => [
+    ['type' => 'web_search_call', 'status' => 'completed'],
+    ['type' => 'message', 'content' => [[
+        'type' => 'output_text',
+        'text' => json_encode(['known' => true, 'official_name' => 'Samsung Galaxy S26', 'release_year' => '2026', 'specs' => [], 'highlights' => [], 'storage_options' => [], 'colors' => []]),
+        'annotations' => [
+            ['type' => 'url_citation', 'url' => 'https://www.samsung.com/rs/smartphones/galaxy-s26/'],
+            ['type' => 'url_citation', 'url' => 'http://nesiguran.example/'],
+        ],
+    ]]],
+]];
+$parsed = phoneCatalogAiParseResponsesOutput($sample);
+check(!empty($parsed['ok']) && ($parsed['data']['official_name'] ?? '') === 'Samsung Galaxy S26' && !empty($parsed['web']), 'pretraga weba: JSON iz odgovora se čita');
+check(($parsed['citations'] ?? []) === ['https://www.samsung.com/rs/smartphones/galaxy-s26/'], 'pretraga weba: čuvaju se samo https izvori');
+check(empty(phoneCatalogAiParseResponsesOutput(['output' => [['type' => 'message', 'content' => [['type' => 'refusal', 'refusal' => 'ne']]]]])['ok']), 'odbijen odgovor nije uspeh');
+
+// Izvori pretrage se upisuju uz model.
+$webFake = static fn(string $b, string $n): array => ['ok' => true, 'web' => true, 'citations' => ['https://www.apple.com/iphone-13/specs/'], 'data' => [
+    'known' => true, 'official_name' => 'iPhone 13', 'release_year' => '2021',
+    'specs' => [['group' => 'Ekran', 'label' => 'Dijagonala', 'value' => '6,1 inča'], ['group' => 'Performanse', 'label' => 'Čipset', 'value' => 'A15 Bionic'], ['group' => 'Baterija i punjenje', 'label' => 'Kapacitet', 'value' => '3240 mAh']],
+    'highlights' => [], 'storage_options' => ['128GB'], 'colors' => [],
+]];
+$web13 = phoneCatalogAiEnrichModel('apple-iphone-13', false, $webFake);
+phoneCatalogResetCache();
+$src13 = array_values(array_filter(phoneCatalogSourcesForModel(phoneCatalogModel('apple-iphone-13')), static fn($s) => $s['kind'] === 'ai'));
+check(($web13['status'] ?? '') === 'ok' && ($src13[0]['url'] ?? '') === 'https://www.apple.com/iphone-13/specs/' && str_contains($src13[0]['note'] ?? '', 'apple.com') && str_contains($src13[0]['publisher'] ?? '', 'pretraga weba'), 'izvor modela je link iz pretrage weba');
+
+// Ponovo pitaj nepoznate.
+check(count(phoneCatalogAiUnknownModels()) >= 1, 'spisak nepoznatih modela');
+check(phoneCatalogAiResetUnknown() >= 1 && phoneCatalogAiShouldTry('apple-iphone-12') === true, 'posle resetovanja nepoznat model se ponovo pita');
+
 // Podešavanja iz admin panela.
 phoneCatalogAiSaveSettings(['api_key' => 'sk-test-1234567890abcd', 'model' => 'gpt-4o-mini', 'enabled' => true, 'daily_limit' => 77]);
 check(phoneCatalogAiApiKey() === 'sk-test-1234567890abcd' && phoneCatalogAiKeySource() === 'admin', 'ključ iz admin panela se koristi');
@@ -158,6 +190,9 @@ phoneCatalogAiSaveSettings(['api_key' => '', 'model' => 'gpt-4o-mini', 'enabled'
 check(phoneCatalogAiApiKey() === 'sk-test-1234567890abcd' && !phoneCatalogAiEnabled(), 'prazno polje zadržava ključ; isključeno gasi AI');
 phoneCatalogAiSaveSettings(['clear_key' => true, 'model' => 'bad model!', 'enabled' => true]);
 check(phoneCatalogAiKeySource() !== 'admin' && phoneCatalogAiModelName() === 'gpt-4o-mini', 'brisanje ključa radi; neispravan model se ne upisuje');
+check(phoneCatalogAiWebSearchEnabled() === true, 'pretraga weba je podrazumevano uključena');
+phoneCatalogAiSaveSettings(['enabled' => true, 'web_search' => false]);
+check(phoneCatalogAiWebSearchEnabled() === false, 'pretraga weba se gasi iz admina');
 
 if ($failed > 0) {
     echo "\n{$failed} provera nije prošlo.\n";

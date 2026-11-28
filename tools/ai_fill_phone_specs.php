@@ -10,6 +10,7 @@ declare(strict_types=1);
  *   php tools/ai_fill_phone_specs.php --apply         # do 25 modela
  *   php tools/ai_fill_phone_specs.php --apply --limit=500
  *   php tools/ai_fill_phone_specs.php --apply --force # ponovo i za AI modele
+ *   php tools/ai_fill_phone_specs.php --apply --retry-unknown --limit=500  # ponovo nepoznate
  *
  * Traži OpenAI ključ (admin → Katalog telefona → AI, ili OPENAI_API_KEY u .env). Postojeće specifikacije se ne diraju.
  */
@@ -19,6 +20,7 @@ define('KT_SKIP_BACKGROUND', true);
 require_once dirname(__DIR__) . '/config/bootstrap.php';
 
 $apply = in_array('--apply', $argv, true);
+$retryUnknown = in_array('--retry-unknown', $argv, true);
 $force = in_array('--force', $argv, true);
 $limit = 25;
 foreach ($argv as $arg) {
@@ -32,7 +34,10 @@ if ($apply && !phoneCatalogAiEnabled()) {
     exit(1);
 }
 
-echo 'AI model: ' . phoneCatalogAiModelName() . ($apply ? '' : ' (pregled, bez --apply)') . "\n";
+if ($apply && $retryUnknown) {
+    echo 'Ponovo se pitaju nepoznati: ' . phoneCatalogAiResetUnknown() . "\n";
+}
+echo 'AI model: ' . phoneCatalogAiModelName() . (phoneCatalogAiWebSearchEnabled() ? ' + pretraga weba' : ' (bez pretrage weba)') . ($apply ? '' : ' (pregled, bez --apply)') . "\n";
 $report = phoneCatalogAiBackfill($limit, $apply, $force);
 
 if (!$apply) {

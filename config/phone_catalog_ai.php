@@ -64,6 +64,9 @@ function phoneCatalogAiSaveSettings(array $input): void
         $next['model'] = $model;
     }
     $next['enabled'] = !empty($input['enabled']);
+    if (array_key_exists('web_search', $input)) {
+        $next['web_search'] = !empty($input['web_search']);
+    }
     if (isset($input['daily_limit'])) {
         $next['daily_limit'] = max(0, min(5000, (int)$input['daily_limit']));
     }
@@ -126,6 +129,17 @@ function phoneCatalogAiEnabled(): bool
         }
     }
     return phoneCatalogAiApiKey() !== '';
+}
+
+/** Pretraga interneta pre odgovora (za telefone novije od znanja modela). Podrazumevano uključena. */
+function phoneCatalogAiWebSearchEnabled(): bool
+{
+    $stored = phoneCatalogAiStoredSettings();
+    if (array_key_exists('web_search', $stored)) {
+        return !empty($stored['web_search']);
+    }
+    $flag = strtolower(phoneCatalogAiEnv('PHONE_CATALOG_AI_WEB_SEARCH', 'true'));
+    return !in_array($flag, ['0', 'false', 'no', 'off'], true);
 }
 
 function phoneCatalogAiDailyLimit(): int
@@ -322,6 +336,9 @@ function phoneCatalogAiPrompt(string $brand, string $name): string
  */
 function phoneCatalogAiRequest(string $brand, string $name): array
 {
+    if (phoneCatalogAiWebSearchEnabled()) {
+        return phoneCatalogAiRequestWeb($brand, $name);
+    }
     $apiKey = phoneCatalogAiApiKey();
     if ($apiKey === '') {
         return ['ok' => false, 'error' => 'Nema OpenAI ključa (admin → Katalog telefona → AI ili .env).'];
@@ -389,6 +406,138 @@ function phoneCatalogAiRequest(string $brand, string $name): array
         return ['ok' => false, 'error' => $refusal !== '' ? 'OpenAI odbio: ' . $refusal : 'OpenAI nije vratio ispravan JSON.'];
     }
     return ['ok' => true, 'data' => $data];
+}
+
+function phoneCatalogAiWebPrompt(string $brand, string $name): string
+{
+    return phoneCatalogAiPrompt($brand, $name) . "\n\n"
+        . "Pre odgovora PRETRAŽI INTERNET za ovaj model, jer može biti noviji od tvog znanja. "
+        . "Koristi prvenstveno zvaničnu stranicu proizvođača, zatim pouzdane tehničke sajtove. "
+        . "Ako ni posle pretrage ne nađeš ovaj tačan model, vrati known=false. "
+        . "Naziv iz oglasa može biti skraćen (npr. \"S25\" = \"Galaxy S25\", \"13T\" = \"Xiaomi 13T\"); u official_name upiši pun zvaničan naziv.";
+}
+
+/**
+ * OpenAI Responses API sa alatom za pretragu weba + JSON šema.
+ *
+ * @return array{ok:bool,data?:array<string,mixed>,citations?:list<string>,web?:bool,error?:string}
+ */
+function phoneCatalogAiRequestWeb(string $brand, string $name): array
+{
+    $apiKey = phoneCatalogAiApiKey();
+    if ($apiKey === '') {
+        return ['ok' => false, 'error' => 'Nema OpenAI ključa (admin → Katalog telefona → AI ili .env).'];
+    }
+    if (!function_exists('curl_init')) {
+        return ['ok' => false, 'error' => 'PHP curl nije dostupan.'];
+    }
+    $model = phoneCatalogAiModelName();
+    $base = [
+        'model' => $model,
+        'input' => [
+            ['role' => 'system', 'content' => 'Ti si precizna baza tehničkih specifikacija mobilnih telefona. Podatke proveravaš pretragom interneta. Odgovaraš isključivo JSON-om po šemi.'],
+            ['role' => 'user', 'content' => phoneCatalogAiWebPrompt($brand, $name)],
+        ],
+        'text' => [
+            'format' => [
+                'type' => 'json_schema',
+                'name' => 'phone_specs',
+                'strict' => true,
+                'schema' => phoneCatalogAiSchema(),
+            ],
+        ],
+    ];
+
+    $lastError = '';
+    // Novije ime alata je web_search; stariji nalozi/modeli imaju web_search_preview.
+    foreach (['web_search', 'web_search_preview'] as $tool) {
+        $body = $base;
+        $body['tools'] = [['type' => $tool]];
+        $res = phoneCatalogAiPostJson('https://api.openai.com/v1/responses', $body, $apiKey, 120);
+        if (!$res['ok']) {
+            $lastError = $res['error'];
+            if ($res['status'] === 400 && stripos($res['error'], 'tool') !== false) {
+                continue;
+            }
+            return ['ok' => false, 'error' => $lastError];
+        }
+        return phoneCatalogAiParseResponsesOutput((array)($res['json'] ?? []));
+    }
+    return ['ok' => false, 'error' => $lastError !== '' ? $lastError : 'Pretraga weba nije dostupna za ovaj model.'];
+}
+
+
+/**
+ * Izvuci JSON i linkove izvora iz odgovora Responses API-ja.
+ *
+ * @param array<string,mixed> $json
+ * @return array{ok:bool,data?:array<string,mixed>,citations?:list<string>,web?:bool,error?:string}
+ */
+function phoneCatalogAiParseResponsesOutput(array $json): array
+{
+    $res = ['json' => $json];
+    $text = '';
+    $citations = [];
+    foreach ((array)($res['json']['output'] ?? []) as $item) {
+        if (!is_array($item) || ($item['type'] ?? '') !== 'message') {
+            continue;
+        }
+        foreach ((array)($item['content'] ?? []) as $part) {
+            if (!is_array($part)) {
+                continue;
+            }
+            if (($part['type'] ?? '') === 'refusal') {
+                return ['ok' => false, 'error' => 'OpenAI odbio: ' . mb_substr((string)($part['refusal'] ?? ''), 0, 200)];
+            }
+            if (($part['type'] ?? '') === 'output_text') {
+                $text .= (string)($part['text'] ?? '');
+                foreach ((array)($part['annotations'] ?? []) as $ann) {
+                    $url = is_array($ann) ? (string)($ann['url'] ?? '') : '';
+                    if (str_starts_with($url, 'https://') && !in_array($url, $citations, true)) {
+                        $citations[] = $url;
+                    }
+                }
+            }
+        }
+    }
+    $data = json_decode($text, true);
+    if (!is_array($data) && preg_match('/\{.*\}/su', $text, $m) === 1) {
+        $data = json_decode($m[0], true);
+    }
+    if (!is_array($data)) {
+        return ['ok' => false, 'error' => 'OpenAI (pretraga) nije vratio ispravan JSON.'];
+    }
+    return ['ok' => true, 'data' => $data, 'citations' => array_slice($citations, 0, 8), 'web' => true];
+}
+
+/** @return array{ok:bool,status:int,json?:array<string,mixed>,error:string} */
+function phoneCatalogAiPostJson(string $url, array $body, string $apiKey, int $timeout): array
+{
+    $ch = curl_init($url);
+    if ($ch === false) {
+        return ['ok' => false, 'status' => 0, 'error' => 'curl_init nije uspeo.'];
+    }
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_TIMEOUT => $timeout,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . $apiKey],
+        CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE),
+    ]);
+    $response = curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $curlError = curl_error($ch);
+    curl_close($ch);
+    if ($response === false) {
+        return ['ok' => false, 'status' => 0, 'error' => 'OpenAI mreža: ' . $curlError];
+    }
+    $json = json_decode((string)$response, true);
+    if ($status < 200 || $status >= 300) {
+        $msg = is_array($json) ? (string)($json['error']['message'] ?? '') : '';
+        return ['ok' => false, 'status' => $status, 'error' => 'OpenAI HTTP ' . $status . ($msg !== '' ? ': ' . mb_substr($msg, 0, 240) : '')];
+    }
+    return ['ok' => true, 'status' => $status, 'json' => is_array($json) ? $json : [], 'error' => ''];
 }
 
 function phoneCatalogAiClean(string $value, int $max): string
@@ -536,18 +685,26 @@ function phoneCatalogAiEnrichModel(string $modelId, bool $force = false, ?callab
         return ['ok' => false, 'status' => 'failed', 'error' => $error];
     }
 
+    $web = !empty($result['web']);
     $rows = phoneCatalogAiBuildRows($result['data'], $sourceId);
     if ($rows === null) {
-        phoneCatalogAiRecord($modelId, ['status' => 'unknown', 'error' => 'AI ne prepoznaje model.'], true);
+        phoneCatalogAiRecord($modelId, [
+            'status' => 'unknown',
+            'error' => $web ? 'AI ne nalazi model ni pretragom weba.' : 'AI ne prepoznaje model (bez pretrage weba).',
+            'web' => $web,
+            'label' => (string)$model['brand'] . ' ' . (string)$model['name'],
+        ], true);
         return ['ok' => true, 'status' => 'unknown'];
     }
+    $rows['citations'] = array_values(array_filter((array)($result['citations'] ?? []), 'is_string'));
+    $rows['web'] = $web;
 
     $write = phoneCatalogAiWriteRows($modelId, $rows);
     if (empty($write['ok'])) {
         phoneCatalogAiRecord($modelId, ['status' => 'failed', 'error' => (string)($write['error'] ?? '')], true);
         return ['ok' => false, 'status' => 'failed', 'error' => (string)($write['error'] ?? '')];
     }
-    phoneCatalogAiRecord($modelId, ['status' => 'ok', 'specs' => count($rows['specs']), 'model' => phoneCatalogAiModelName()], true);
+    phoneCatalogAiRecord($modelId, ['status' => 'ok', 'specs' => count($rows['specs']), 'model' => phoneCatalogAiModelName(), 'web' => $web], true);
     return ['ok' => true, 'status' => 'ok', 'specs' => count($rows['specs'])];
 }
 
@@ -602,14 +759,27 @@ function phoneCatalogAiWriteRows(string $modelId, array $rows): array
         (array)($raw['sources'] ?? []),
         static fn($s): bool => is_array($s) && (string)($s['id'] ?? '') !== $sourceId
     ));
+    $citations = array_values(array_filter((array)($rows['citations'] ?? []), static fn($u): bool => is_string($u) && str_starts_with($u, 'https://')));
+    $hosts = [];
+    foreach ($citations as $url) {
+        $host = (string)parse_url($url, PHP_URL_HOST);
+        $host = preg_replace('/^www\./', '', $host) ?? $host;
+        if ($host !== '' && !in_array($host, $hosts, true)) {
+            $hosts[] = $host;
+        }
+    }
+    $note = 'Automatski generisano veštačkom inteligencijom, nije ručno provereno. Moguće su greške — proveri kod prodavca pre kupovine.';
+    if ($hosts !== []) {
+        $note .= ' Pretraženi izvori: ' . implode(', ', array_slice($hosts, 0, 5)) . '.';
+    }
     $raw['sources'][] = [
         'id' => $sourceId,
         'kind' => 'ai',
-        'publisher' => 'OpenAI (' . phoneCatalogAiModelName() . ')',
+        'publisher' => 'OpenAI (' . phoneCatalogAiModelName() . (!empty($rows['web']) ? ' + pretraga weba' : '') . ')',
         'title' => 'AI specifikacije: ' . $label,
-        'url' => 'https://platform.openai.com/docs/models',
+        'url' => $citations[0] ?? 'https://platform.openai.com/docs/models',
         'retrieved_at' => date('Y-m-d'),
-        'note' => 'Automatski generisano veštačkom inteligencijom, nije ručno provereno. Moguće su greške — proveri kod prodavca pre kupovine.',
+        'note' => $note,
     ];
 
     $normalized = phoneCatalogNormalizeBundle($raw);
@@ -909,4 +1079,50 @@ function phoneCatalogAiStartBackgroundFill(int $limit): bool
         phoneCatalogAiSaveJob($job);
     });
     return true;
+}
+
+/**
+ * Modeli koje AI nije prepoznao (iz evidencije).
+ *
+ * @return list<array{id:string,label:string,at:string,web:bool,error:string}>
+ */
+function phoneCatalogAiUnknownModels(): array
+{
+    $out = [];
+    foreach (phoneCatalogAiLoadLog()['models'] as $id => $entry) {
+        if (!is_array($entry) || !in_array((string)($entry['status'] ?? ''), ['unknown', 'failed'], true)) {
+            continue;
+        }
+        $model = phoneCatalogModel((string)$id);
+        if ($model === null || $model['specs'] !== []) {
+            continue;
+        }
+        $out[] = [
+            'id' => (string)$id,
+            'label' => $model['brand'] . ' ' . $model['name'],
+            'at' => (string)($entry['at'] ?? ''),
+            'web' => !empty($entry['web']),
+            'status' => (string)($entry['status'] ?? ''),
+            'error' => (string)($entry['error'] ?? ''),
+        ];
+    }
+    usort($out, static fn(array $a, array $b): int => strcmp($b['at'], $a['at']));
+    return $out;
+}
+
+/** Zaboravi „ne zna“ i greške, da se ti modeli ponovo pitaju. Vraća broj. */
+function phoneCatalogAiResetUnknown(): int
+{
+    $log = phoneCatalogAiLoadLog();
+    $n = 0;
+    foreach ($log['models'] as $id => $entry) {
+        if (is_array($entry) && in_array((string)($entry['status'] ?? ''), ['unknown', 'failed'], true)) {
+            unset($log['models'][$id]);
+            $n++;
+        }
+    }
+    if ($n > 0) {
+        writeJsonFile(phoneCatalogAiLogFilename(), $log);
+    }
+    return $n;
 }

@@ -70,6 +70,10 @@ Kad se objavi ili izmeni oglas telefona (web forma i mobilni API), posle slanja 
 
 Ključ, model, dnevni limit i uključeno/isključeno se podešavaju u adminu (dugme „Sačuvaj i testiraj“ proverava ključ). Čuvaju se u dokumentu `ai_settings.json` (baza ili `data/`, nije u git-u), imaju prednost nad `.env` i ključ se u adminu prikazuje samo maskiran.
 
+**Pretraga weba** (podrazumevano uključena, admin → „Pretraga interneta pre odgovora“): poziv ide na OpenAI Responses API sa alatom `web_search` (rezerva `web_search_preview`) i JSON šemom. Model pre odgovora pretraži internet, pa zna i telefone novije od svog znanja (iPhone 17, Galaxy S26…). Linkovi koje je koristio upisuju se u izvor modela (prvi link je URL izvora, domeni u napomeni). Bez pretrage weba, `gpt-4o-mini` ne zna modele posle 2023.
+
+Modeli koje AI nije prepoznao vide se u adminu („AI nije prepoznao“) sa dugmetom **Pitaj ponovo nepoznate**; CLI: `php tools/ai_fill_phone_specs.php --apply --retry-unknown --limit=500`. Čišćenje kataloga više ne briše model samo zato što ga AI ne zna.
+
 Pravila:
 
 - Postojeće (proizvođačke i ručne) specifikacije se **nikad** ne prepisuju; AI puni samo modele bez specifikacija.

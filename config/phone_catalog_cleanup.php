@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Čišćenje kataloga telefona.
  *
  *  - smeće: modeli nastali iz loše upisanih oglasa („Telefon“, „Ostalo“,
- *    „128GB“, „Prodajem hitno…“, samo „iPhone“, model koji AI ne prepoznaje…)
+ *    „128GB“, „Prodajem hitno…“, samo „iPhone“…)
  *  - nekorišćeni: modeli bez ijednog oglasa na sajtu
  *
  * Briše se svaki model bez ijednog povezanog oglasa. Kao smeće se ne
@@ -327,7 +327,6 @@ function phoneCatalogCleanup(bool $apply = false, bool $removeUnused = true): ar
     }
 
     $usage = phoneCatalogAdUsageByModel();
-    $aiLog = function_exists('phoneCatalogAiLoadLog') ? phoneCatalogAiLoadLog()['models'] : [];
     $remove = [];
     foreach ($bundle['models'] as $id => $model) {
         $kinds = [];
@@ -335,7 +334,6 @@ function phoneCatalogCleanup(bool $apply = false, bool $removeUnused = true): ar
             $kinds[] = (string)($bundle['sources'][$sid]['kind'] ?? '');
         }
         $curated = in_array('manufacturer', $kinds, true) || in_array('licensed', $kinds, true);
-        $onlySiteStub = $model['source_ids'] === [phoneCatalogSiteSourceId()];
         $used = $usage[$id] ?? ['all' => 0, 'active' => 0];
         $row = [
             'id' => $id,
@@ -346,9 +344,6 @@ function phoneCatalogCleanup(bool $apply = false, bool $removeUnused = true): ar
         ];
 
         $reason = $curated ? null : phoneCatalogModelLooksJunk((string)$model['brand'], (string)$model['name']);
-        if ($reason === null && $onlySiteStub && (string)($aiLog[$id]['status'] ?? '') === 'unknown') {
-            $reason = 'AI ne prepoznaje model';
-        }
         if ($reason !== null) {
             $row['reason'] = $reason;
             $row['fix_to'] = phoneCatalogCleanModelName((string)$model['brand'], (string)$model['name']);

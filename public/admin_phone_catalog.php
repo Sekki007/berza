@@ -102,6 +102,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'clear_key' => !empty($_POST['clear_key']),
             'model' => (string)($_POST['model'] ?? ''),
             'enabled' => !empty($_POST['enabled']),
+            'web_search' => !empty($_POST['web_search']),
             'daily_limit' => (int)($_POST['daily_limit'] ?? 50),
         ]);
         $msg = 'AI podešavanja su sačuvana.';
@@ -111,6 +112,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             setFlash($test['ok'] ? 'success' : 'danger', $msg);
         } else {
             setFlash('success', $msg . ' Ključ nije unet.');
+        }
+        header('Location: /admin_phone_catalog.php#ai-specs');
+        exit;
+    }
+
+    if ($action === 'ai_retry_unknown') {
+        $n = phoneCatalogAiResetUnknown();
+        $limit = max(1, min(1000, (int)($_POST['limit'] ?? 50)));
+        if (phoneCatalogAiStartBackgroundFill($limit)) {
+            setFlash('success', 'Ponovo se pitaju nepoznati modeli (' . $n . ')' . (phoneCatalogAiWebSearchEnabled() ? ', sa pretragom weba' : '') . '. Radi u pozadini.');
+        } else {
+            setFlash('danger', 'Popunjavanje već radi. Sačekaj da se završi.');
         }
         header('Location: /admin_phone_catalog.php#ai-specs');
         exit;
@@ -273,6 +286,10 @@ require __DIR__ . '/partials/layout-start.php';
                 <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;">
                     <input type="checkbox" name="enabled" value="1" <?= $aiEnabledChecked ? 'checked' : '' ?>> AI specifikacije uključene (i automatski pri objavi oglasa)
                 </label>
+                <label style="display:inline-flex;align-items:flex-start;gap:6px;font-size:13px;">
+                    <input type="checkbox" name="web_search" value="1" <?= phoneCatalogAiWebSearchEnabled() ? 'checked' : '' ?>>
+                    <span>Pretraga interneta pre odgovora <span style="color:var(--text-muted);">(preporuka — bez nje AI ne zna telefone novije od svog znanja, npr. iPhone 17, Galaxy S26; svaki poziv je malo skuplji)</span></span>
+                </label>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
                     <button type="submit" class="btn" style="background:var(--kp-green);color:#fff;">Sačuvaj i testiraj</button>
                     <?php if ($aiKeySource !== ''): ?>
@@ -324,6 +341,35 @@ require __DIR__ . '/partials/layout-start.php';
                     <button type="submit" class="btn" style="background:var(--kp-green);color:#fff;">Popuni specifikacije (AI)</button>
                 </form>
                 <p style="margin:8px 0 0;font-size:12px;color:var(--text-muted);">Za sve odjednom: <code>php tools/ai_fill_phone_specs.php --apply --limit=500</code></p>
+            <?php endif; ?>
+            <?php $aiUnknown = phoneCatalogAiUnknownModels(); ?>
+            <?php if ($aiUnknown !== []): ?>
+                <details style="margin-top:12px;">
+                    <summary style="cursor:pointer;font-size:14px;"><strong>AI nije prepoznao: <?= count($aiUnknown) ?> modela</strong></summary>
+                    <div style="overflow:auto;max-height:300px;border:1px solid var(--border);border-radius:10px;margin:8px 0;">
+                        <table class="table" style="margin:0;font-size:13px;">
+                            <thead><tr><th>Model</th><th>Kada</th><th>Pretraga weba</th><th>Razlog</th></tr></thead>
+                            <tbody>
+                                <?php foreach (array_slice($aiUnknown, 0, 300) as $row): ?>
+                                    <tr>
+                                        <td><?= h($row['label']) ?> <code style="font-size:11px;"><?= h($row['id']) ?></code></td>
+                                        <td><?= h($row['at']) ?></td>
+                                        <td><?= $row['web'] ? 'da' : 'ne' ?></td>
+                                        <td><?= h($row['error']) ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                    <?php if (phoneCatalogAiEnabled() && !$aiJobRunning): ?>
+                        <form method="post" action="/admin_phone_catalog.php" onsubmit="return confirm('Ponovo pitati AI za ove modele<?= phoneCatalogAiWebSearchEnabled() ? ' (sa pretragom weba)' : '' ?>?');">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="action" value="ai_retry_unknown">
+                            <input type="hidden" name="limit" value="<?= min(1000, max(10, count($aiUnknown) + 20)) ?>">
+                            <button type="submit" class="btn" style="background:var(--kp-green);color:#fff;">Pitaj ponovo nepoznate<?= phoneCatalogAiWebSearchEnabled() ? ' (sa pretragom weba)' : '' ?></button>
+                        </form>
+                    <?php endif; ?>
+                </details>
             <?php endif; ?>
         </div>
 
