@@ -95,15 +95,10 @@ $unreadNotifications = $user ? getUnreadNotificationCount((int)$user['id']) : 0;
                 <?php if ($viberFollow !== ''): ?>
                     <a href="<?= h($viberFollow) ?>" target="_blank" rel="noopener noreferrer">Viber</a>
                 <?php endif; ?>
+                <a href="/procena" style="font-weight:bold;">Proveri vrednost telefona</a>
                 <a href="/servisi">Firme</a>
-                <a href="/vodici">Vodiči</a>
                 <a href="/provera-imei">Provera IMEI</a>
-                <a href="/kako-radi">Kako radi</a>
-                <?php if (!empty($site['enable_favorites'])): ?><a href="/favorites.php">Omiljeni</a><?php endif; ?>
                 <?php if ($user): ?>
-                    <?php if (!empty($site['enable_messages'])): ?>
-                        <a class="nav-with-badge" href="/poruke.php">Poruke<?= renderUnreadBadge($unreadMessages) ?></a>
-                    <?php endif; ?>
                     <a class="nav-with-badge" href="/nalog.php?tab=obavestenja">Obaveštenja<?= renderUnreadBadge($unreadNotifications) ?></a>
                     <a href="/logout.php">Odjava</a>
                 <?php else: ?>
