@@ -148,33 +148,33 @@ require __DIR__ . '/layout-start.php';
         </aside>
     </header>
 
-    <div class="pcat-model-main">
-        <?php if (count($priceSeries) >= 2): ?>
-            <section class="form-card" aria-labelledby="pcat-history-title" style="margin:14px 0;">
-                <h2 id="pcat-history-title" style="font-size:18px;margin:0 0 4px;">Koliko vredi <?= h($label) ?> polovan — cena kroz vreme</h2>
-                <?php if ($priceSummary !== null): ?>
-                    <p style="margin:0 0 10px;font-size:16px;">
-                        <strong><?= h($priceSummary['text']) ?></strong>
-                    </p>
-                <?php endif; ?>
-                <?= priceHistoryChartSvg($priceSeries, 'Srednja tražena cena za ' . $label . ' po mesecima') ?>
-                <details style="margin-top:8px;font-size:14px;">
-                    <summary style="cursor:pointer;">Tabela po mesecima</summary>
-                    <table class="table" style="margin-top:6px;">
-                        <thead><tr><th>Mesec</th><th style="text-align:right;">Srednja cena</th><th style="text-align:right;">Oglasa</th></tr></thead>
-                        <tbody>
-                            <?php foreach (array_reverse($priceSeries) as $pt): ?>
-                                <tr><td><?= h($pt['label']) ?></td><td style="text-align:right;"><?= h(priceEstimateFormatEur((int)$pt['median'])) ?></td><td style="text-align:right;"><?= (int)$pt['n'] ?></td></tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </details>
-                <p style="margin:8px 0 0;font-size:12px;color:var(--text-muted);">Srednja tražena cena u oglasima na <?= h(seoSiteName()) ?>, sve memorije i stanja, bez „po dogovoru“ i „za delove“. Stvarne prodajne cene su obično nešto niže.
-                    <?php if ((int)$stats['fixed'] > 0): ?><a href="<?= h('/procena?model=' . rawurlencode((string)$model['id'])) ?>">Proceni svoj telefon →</a><?php endif; ?>
+    <?php if (count($priceSeries) >= 2): ?>
+        <section class="form-card" aria-labelledby="pcat-history-title" style="margin:18px 0 0;">
+            <h2 id="pcat-history-title" style="font-size:18px;margin:0 0 4px;">Koliko vredi <?= h($label) ?> polovan — cena kroz vreme</h2>
+            <?php if ($priceSummary !== null): ?>
+                <p style="margin:0 0 10px;font-size:16px;">
+                    <strong><?= h($priceSummary['text']) ?></strong>
                 </p>
-            </section>
-        <?php endif; ?>
+            <?php endif; ?>
+            <?= priceHistoryChartSvg($priceSeries, 'Srednja tražena cena za ' . $label . ' po mesecima') ?>
+            <details style="margin-top:8px;font-size:14px;">
+                <summary style="cursor:pointer;">Tabela po mesecima</summary>
+                <table class="table" style="margin-top:6px;">
+                    <thead><tr><th>Mesec</th><th style="text-align:right;">Srednja cena</th><th style="text-align:right;">Oglasa</th></tr></thead>
+                    <tbody>
+                        <?php foreach (array_reverse($priceSeries) as $pt): ?>
+                            <tr><td><?= h($pt['label']) ?></td><td style="text-align:right;"><?= h(priceEstimateFormatEur((int)$pt['median'])) ?></td><td style="text-align:right;"><?= (int)$pt['n'] ?></td></tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </details>
+            <p style="margin:8px 0 0;font-size:12px;color:var(--text-muted);">Srednja tražena cena u oglasima na <?= h(seoSiteName()) ?>, sve memorije i stanja, bez „po dogovoru“ i „za delove“. Stvarne prodajne cene su obično nešto niže.
+                <?php if ((int)$stats['fixed'] > 0): ?><a href="<?= h('/procena?model=' . rawurlencode((string)$model['id'])) ?>">Proceni svoj telefon →</a><?php endif; ?>
+            </p>
+        </section>
+    <?php endif; ?>
 
+    <div class="pcat-model-main">
         <section class="pcat-ads" aria-labelledby="pcat-ads-title">
             <div class="pcat-results-bar">
                 <h2 id="pcat-ads-title">Aktivni oglasi<?php if ($stats['active'] > 0): ?> <span><?= (int)$stats['active'] ?></span><?php endif; ?></h2>
