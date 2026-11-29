@@ -447,6 +447,71 @@ function igBotMaybeRefreshToken(bool $force = false): array
     return ['ok' => true];
 }
 
+function igBotWebhookLogFilename(): string
+{
+    return 'instagram_webhook_log.json';
+}
+
+/**
+ * Dijagnostika: zapiši osnovno o svakom webhook zahtevu (poslednjih 50).
+ * Nikad ne upisuje token, app secret ni ceo payload; tekst poruke najviše 80 znakova.
+ *
+ * @param array<string,mixed> $row
+ */
+function igBotLogWebhook(array $row): void
+{
+    $log = readJsonFile(igBotWebhookLogFilename());
+    $log = array_values(array_filter(is_array($log) ? $log : [], 'is_array'));
+    $log[] = array_merge(['at' => date('Y-m-d H:i:s')], $row);
+    writeJsonFile(igBotWebhookLogFilename(), array_slice($log, -50));
+}
+
+/**
+ * Bezbedan sažetak payload-a za log: object, ID-jevi naloga, ključevi u entry, broj događaja, početak teksta.
+ *
+ * @param array<string,mixed>|null $payload
+ * @return array<string,mixed>
+ */
+function igBotPayloadSummary(?array $payload, array $events): array
+{
+    $entryIds = [];
+    $entryKeys = [];
+    $changeFields = [];
+    foreach ((array)($payload['entry'] ?? []) as $entry) {
+        if (!is_array($entry)) {
+            continue;
+        }
+        if (isset($entry['id'])) {
+            $entryIds[] = (string)$entry['id'];
+        }
+        foreach (array_keys($entry) as $k) {
+            if (!in_array($k, ['id', 'time'], true)) {
+                $entryKeys[(string)$k] = true;
+            }
+        }
+        foreach ((array)($entry['changes'] ?? []) as $change) {
+            if (is_array($change) && isset($change['field'])) {
+                $changeFields[(string)$change['field']] = true;
+            }
+        }
+    }
+    return [
+        'object' => is_array($payload) ? (string)($payload['object'] ?? '') : '(nije JSON)',
+        'entry_ids' => array_slice(array_values(array_unique($entryIds)), 0, 5),
+        'entry_keys' => array_keys($entryKeys),
+        'change_fields' => array_keys($changeFields),
+        'events' => count($events),
+        'text' => $events !== [] ? mb_substr((string)$events[0]['text'], 0, 80) : '',
+    ];
+}
+
+/** @return list<array<string,mixed>> najnoviji prvi */
+function igBotWebhookLog(): array
+{
+    $log = readJsonFile(igBotWebhookLogFilename());
+    return array_reverse(array_values(array_filter(is_array($log) ? $log : [], 'is_array')));
+}
+
 function igBotReleaseHandoff(string $sender): void
 {
     $doc = igBotConversations();

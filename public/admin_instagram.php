@@ -119,6 +119,43 @@ require __DIR__ . '/partials/layout-start.php';
             <?php endif; ?>
         </form>
 
+        <?php $whLog = igBotWebhookLog(); ?>
+        <div class="form-card" id="webhook-log" style="padding:16px;margin-bottom:14px;">
+            <h3 style="margin:0 0 8px;font-size:16px;">Poslednji webhook zahtevi (dijagnostika)</h3>
+            <?php if ($whLog === []): ?>
+                <p style="margin:0;color:var(--text-muted);font-size:14px;">Meta još nije poslala nijedan zahtev na ovu adresu. Proveri Callback URL i da je u Meta aplikaciji uključeno polje <strong>messages</strong>.</p>
+            <?php else: ?>
+                <div style="overflow:auto;">
+                    <table class="table" style="font-size:12px;margin:0;">
+                        <thead><tr><th>Vreme</th><th>Vrsta</th><th>Potpis</th><th>object</th><th>Nalog (entry id)</th><th>Ključevi</th><th>Događaja</th><th>Tekst (80)</th></tr></thead>
+                        <tbody>
+                            <?php foreach ($whLog as $w): ?>
+                                <tr>
+                                    <td style="white-space:nowrap;"><?= h((string)($w['at'] ?? '')) ?></td>
+                                    <td><?= h((string)($w['method'] ?? '')) ?><?= isset($w['body_length']) ? ' · ' . (int)$w['body_length'] . ' B' : '' ?></td>
+                                    <td>
+                                        <?php if (($w['method'] ?? '') === 'GET'): ?>
+                                            verify token <?= !empty($w['verify_token_ok']) ? '<strong style="color:#2d7a3e;">OK</strong>' : '<strong style="color:#b71c1c;">NE</strong>' ?>
+                                        <?php else: ?>
+                                            <?= empty($w['signature_present']) ? '<strong style="color:#b71c1c;">nema zaglavlja</strong>' : (!empty($w['signature_ok']) ? '<strong style="color:#2d7a3e;">OK</strong>' : '<strong style="color:#b71c1c;">ne poklapa se</strong>') ?>
+                                            <?= empty($w['secret_set']) ? '<br><span style="color:#b71c1c;">app secret nije unet</span>' : '' ?>
+                                            <?= isset($w['bot_ready']) && empty($w['bot_ready']) ? '<br><span style="color:#b71c1c;">bot nije spreman</span>' : '' ?>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td><?= h((string)($w['object'] ?? '')) ?></td>
+                                    <td><?= h(implode(', ', (array)($w['entry_ids'] ?? []))) ?></td>
+                                    <td><?= h(implode(', ', array_merge((array)($w['entry_keys'] ?? []), array_map(static fn($f) => 'changes:' . $f, (array)($w['change_fields'] ?? []))))) ?></td>
+                                    <td><?= isset($w['events']) ? (int)$w['events'] : '' ?></td>
+                                    <td><?= h((string)($w['text'] ?? '')) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+                <p style="margin:8px 0 0;font-size:12px;color:var(--text-muted);">Potpis „ne poklapa se“ = u adminu je pogrešan app secret (za Facebook/Unified login koristi se App Secret iz App settings → Basic). Događaja 0 uz ključ „changes“ ili bez „messaging“ = Meta šalje drugačiji oblik poruke.</p>
+            <?php endif; ?>
+        </div>
+
         <div class="form-card" id="razgovori" style="padding:16px;">
             <h3 style="margin:0 0 8px;font-size:16px;">Poslednji razgovori</h3>
             <?php if ($threads === []): ?>

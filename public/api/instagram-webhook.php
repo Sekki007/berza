@@ -21,7 +21,9 @@ if ($method === 'GET') {
     $mode = (string)($_GET['hub_mode'] ?? '');
     $token = (string)($_GET['hub_verify_token'] ?? '');
     $challenge = (string)($_GET['hub_challenge'] ?? '');
-    if ($mode === 'subscribe' && $token !== '' && hash_equals((string)igBotSettings()['verify_token'], $token)) {
+    $tokenOk = $token !== '' && hash_equals((string)igBotSettings()['verify_token'], $token);
+    igBotLogWebhook(['method' => 'GET', 'mode' => mb_substr($mode, 0, 20), 'verify_token_ok' => $tokenOk]);
+    if ($mode === 'subscribe' && $tokenOk) {
         header('Content-Type: text/plain; charset=utf-8');
         echo preg_replace('/[^A-Za-z0-9_-]/', '', $challenge);
         exit;
@@ -37,14 +39,24 @@ if ($method !== 'POST') {
 }
 
 $raw = (string)file_get_contents('php://input');
-if (!igBotVerifySignature($raw, (string)($_SERVER['HTTP_X_HUB_SIGNATURE_256'] ?? ''))) {
+$sigHeader = (string)($_SERVER['HTTP_X_HUB_SIGNATURE_256'] ?? '');
+$sigOk = igBotVerifySignature($raw, $sigHeader);
+$payload = json_decode($raw, true);
+$events = is_array($payload) ? igBotParseEvents($payload) : [];
+igBotLogWebhook(array_merge([
+    'method' => 'POST',
+    'body_length' => strlen($raw),
+    'signature_present' => $sigHeader !== '',
+    'signature_ok' => $sigOk,
+    'secret_set' => trim((string)igBotSettings()['app_secret']) !== '',
+    'bot_ready' => igBotReady(),
+], igBotPayloadSummary(is_array($payload) ? $payload : null, $events)));
+
+if (!$sigOk) {
     http_response_code(403);
     echo 'Bad signature';
     exit;
 }
-
-$payload = json_decode($raw, true);
-$events = is_array($payload) ? igBotParseEvents($payload) : [];
 
 // Meta očekuje brz odgovor; obrada (AI + slanje) ide posle.
 http_response_code(200);

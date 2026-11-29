@@ -34,3 +34,4 @@ Thumbs.db
 /data/phone_price_history.json
 /data/instagram_bot.json
 /data/instagram_conversations.json
+/data/instagram_webhook_log.json

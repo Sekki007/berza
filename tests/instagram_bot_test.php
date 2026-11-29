@@ -16,7 +16,7 @@ $_SERVER['HTTPS'] = '';
 
 $dataDir = dirname(__DIR__) . '/data';
 $restore = [];
-foreach (['instagram_bot.json', 'instagram_conversations.json'] as $f) {
+foreach (['instagram_bot.json', 'instagram_conversations.json', 'instagram_webhook_log.json'] as $f) {
     $restore[$dataDir . '/' . $f] = is_file($dataDir . '/' . $f) ? (string)file_get_contents($dataDir . '/' . $f) : null;
 }
 register_shutdown_function(static function () use ($restore): void {
@@ -107,6 +107,23 @@ $badAi = static fn(array $b): array => ['ok' => false, 'error' => 'HTTP 500'];
 igBotSaveSettings(['enabled' => '1', 'handoff_keywords' => 'čovek', 'daily_limit' => 50, 'api_base' => 'https://graph.instagram.com/v21.0']);
 $r5 = igBotHandleMessage('U7', 'pitanje', 'm8', $badAi, $fakeSend);
 check($r5['status'] === 'handoff' && str_contains((string)$r5['reply'], 'kolegi'), 'AI greška → ljubazna poruka i prosleđivanje (bez izmišljanja)');
+
+// Dijagnostički log webhook-a: bez tajni, najviše 50 unosa, tekst do 80 znakova.
+writeJsonFile('instagram_webhook_log.json', []);
+$long = str_repeat('a', 200);
+$sumP = ['object' => 'instagram', 'entry' => [['id' => '17841400000000000', 'time' => 1, 'messaging' => [['sender' => ['id' => 'U5'], 'message' => ['mid' => 'z', 'text' => $long]]]]]];
+$summary = igBotPayloadSummary($sumP, igBotParseEvents($sumP));
+check($summary['object'] === 'instagram' && $summary['entry_ids'] === ['17841400000000000'] && $summary['entry_keys'] === ['messaging'] && $summary['events'] === 1 && mb_strlen($summary['text']) === 80, 'sažetak: object, ID naloga, ključevi, broj događaja, tekst skraćen na 80');
+$chg = igBotPayloadSummary(['object' => 'instagram', 'entry' => [['id' => '1', 'changes' => [['field' => 'messages', 'value' => []]]]]], []);
+check($chg['entry_keys'] === ['changes'] && $chg['change_fields'] === ['messages'] && $chg['events'] === 0, 'sažetak prepoznaje oblik „changes“');
+check(igBotPayloadSummary(null, [])['object'] === '(nije JSON)', 'ne-JSON telo');
+for ($i = 0; $i < 60; $i++) {
+    igBotLogWebhook(['method' => 'POST', 'signature_ok' => false, 'n' => $i] + $summary);
+}
+$wlog = igBotWebhookLog();
+check(count($wlog) === 50 && $wlog[0]['n'] === 59, 'log čuva poslednjih 50, najnoviji prvi');
+$rawLog = (string)file_get_contents(dirname(__DIR__) . '/data/instagram_webhook_log.json');
+check(!str_contains($rawLog, 'IGAAtesttoken') && !str_contains($rawLog, 'secret123') && !str_contains($rawLog, $long), 'log ne sadrži token, secret ni ceo tekst');
 
 if ($failed > 0) {
     echo "\n{$failed} provera nije prošlo.\n";
