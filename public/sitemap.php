@@ -90,6 +90,10 @@ foreach (getPublishedGuides() as $guide) {
 }
 
 foreach (directoryCityStats() as $cityRow) {
+    if (function_exists('firmDirectoryCityIndexable') && function_exists('firmListingsForCity')
+        && !firmDirectoryCityIndexable(count(listDirectoryServices($cityRow['city'])), count(firmListingsForCity($cityRow['city'])))) {
+        continue;
+    }
     $addUrl([
         'loc' => absoluteUrl($cityRow['url']),
         'priority' => '0.8',

@@ -31,3 +31,5 @@ Thumbs.db
 /data/push_tokens.json
 /data/ai_settings.json
 /data/phone_catalog_ai.json
+/data/firm_listings.json
+/data/firm_import_state.json

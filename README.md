@@ -39,6 +39,15 @@ php tools/ai_fill_phone_specs.php --apply --limit=500
 php tools/cleanup_phone_catalog.php --apply
 ```
 
+## Imenik firmi
+
+Servisi i prodavnice iz OpenStreetMap-a (grad po grad, uz odobrenje u adminu): [docs/firm-directory.md](./docs/firm-directory.md).
+
+```bash
+php tools/import_firms_city.php --next --apply
+php tests/firm_listings_test.php
+```
+
 ## Pravno
 
 Politika privatnosti (produkcija): `/privatnost`

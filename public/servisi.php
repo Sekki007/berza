@@ -168,6 +168,9 @@ if ($cityParam !== '') {
             }
         }
     }
+    if ($cityName === null && function_exists('firmListingFindCity')) {
+        $cityName = firmListingFindCity($cityParam);
+    }
     if ($cityName === null) {
         http_response_code(404);
         $pageTitle = 'Grad nije pronađen — KupiTelefon';
@@ -180,7 +183,11 @@ if ($cityParam !== '') {
     directoryEnforceCanonicalUrl(directoryCityUrl($cityName, $kindFilter));
 
     $services = listDirectoryServices($cityName, $kindFilter);
-    $seo = seoDirectoryCityMeta($cityName, count($services), $kindFilter);
+    $cityListings = function_exists('firmListingsForCity') ? firmListingsForCity($cityName, $kindFilter) : [];
+    $seo = seoDirectoryCityMeta($cityName, count($services) + count($cityListings), $kindFilter);
+    if (function_exists('firmDirectoryCityIndexable') && !firmDirectoryCityIndexable(count($services), count($cityListings))) {
+        $robotsMeta = 'noindex,follow';
+    }
     $pageTitle = $seo['title'];
     $pageDescription = $seo['description'];
     $canonicalUrl = absoluteUrl(directoryCityUrl($cityName, $kindFilter));
@@ -214,7 +221,8 @@ if ($cityParam !== '') {
 
             <header class="dir-hub-head form-card">
                 <h1><?= h($cityHeading) ?></h1>
-                <p><?= h($cityIntro) ?><?= count($services) > 0 ? ' ' . count($services) . ' ' . (count($services) === 1 ? 'firma' : 'firmi') . '.' : '' ?></p>
+                <?php $cityTotal = count($services) + count($cityListings); ?>
+                <p><?= h($cityIntro) ?><?= $cityTotal > 0 ? ' ' . $cityTotal . ' ' . ($cityTotal === 1 ? 'firma' : 'firmi') . '.' : '' ?></p>
                 <nav class="dir-kind-tabs" aria-label="Tip firme">
                     <?php foreach ($dirKindTabs as $tipKey => $tipLabel): ?>
                         <a class="dir-kind-tab <?= $kindFilter === $tipKey ? 'is-active' : '' ?>" href="<?= h(directoryCityUrl($cityName, $tipKey)) ?>"><?= h($tipLabel) ?></a>
@@ -223,11 +231,12 @@ if ($cityParam !== '') {
                 <p style="margin-top:10px;"><a href="<?= h(directoryHubUrl($kindFilter)) ?>">← Svi gradovi / pretraga</a></p>
             </header>
 
-            <?php if ($services === []): ?>
+            <?php if ($services === [] && $cityListings === []): ?>
                 <div class="form-card">
                     <p class="dir-empty">Još nema verifikovanih firmi za <?= h($cityName) ?> u ovom filteru. Pogledaj <a href="<?= h(directoryHubUrl()) ?>">druge gradove</a> ili <a href="/index.php?type=servis&amp;location=<?= h(rawurlencode($cityName)) ?>">oglase</a>.</p>
                 </div>
-            <?php else: ?>
+            <?php elseif ($services !== []): ?>
+                <?php if ($cityListings !== []): ?><h2 class="dir-section-title">Verifikovane firme</h2><?php endif; ?>
                 <div class="dir-card-grid dir-card-grid-lg">
                     <?php foreach ($services as $svc): ?>
                         <?php
@@ -259,6 +268,56 @@ if ($cityParam !== '') {
                         </a>
                     <?php endforeach; ?>
                 </div>
+            <?php endif; ?>
+
+            <?php if ($cityListings !== []): ?>
+                <?php $hasOsm = false; ?>
+                <section class="dir-section">
+                    <h2 class="dir-section-title"><?= $services !== [] ? 'Ostale firme u gradu ' . h($cityName) : 'Firme u gradu ' . h($cityName) ?></h2>
+                    <p class="form-hint" style="margin:0 0 10px;">Podaci iz javnih izvora, nisu potvrđeni od strane firme. Proveri radno vreme telefonom pre dolaska.</p>
+                    <div class="dir-card-grid dir-card-grid-lg">
+                        <?php foreach ($cityListings as $fl): ?>
+                            <?php
+                            if (($fl['source'] ?? '') === 'osm') {
+                                $hasOsm = true;
+                            }
+                            $flPhone = trim((string)($fl['phone'] ?? ''));
+                            $flMap = firmListingMapUrl($fl);
+                            ?>
+                            <div class="dir-card dir-card-lg dir-card-unverified" id="firma-<?= (int)$fl['id'] ?>">
+                                <?= renderShopAvatarHtml(null, mb_strtoupper(mb_substr((string)$fl['name'], 0, 1)), 'dir-card-avatar') ?>
+                                <div class="dir-card-body">
+                                    <strong><?= h((string)$fl['name']) ?></strong>
+                                    <span class="dir-card-kind"><?= h(firmListingKindLabel((string)$fl['kind'])) ?> · <span style="color:var(--text-muted);">nepotvrđeno</span></span>
+                                    <?php if (trim((string)($fl['address'] ?? '')) !== ''): ?>
+                                        <span class="dir-card-phone"><?= h((string)$fl['address']) ?></span>
+                                    <?php endif; ?>
+                                    <?php if ($flPhone !== ''): ?>
+                                        <span class="dir-card-phone"><a href="tel:<?= h(preg_replace('/[^\d+]/', '', $flPhone) ?? $flPhone) ?>"><?= h($flPhone) ?></a></span>
+                                    <?php endif; ?>
+                                    <?php if (trim((string)($fl['opening_hours'] ?? '')) !== ''): ?>
+                                        <span class="dir-card-phone"><?= h((string)$fl['opening_hours']) ?></span>
+                                    <?php endif; ?>
+                                    <span class="dir-card-phone" style="display:flex;flex-wrap:wrap;gap:4px 10px;">
+                                        <?php if (trim((string)($fl['website'] ?? '')) !== ''): ?>
+                                            <a href="<?= h((string)$fl['website']) ?>" rel="nofollow noopener ugc" target="_blank">Sajt</a>
+                                        <?php endif; ?>
+                                        <?php if ($flMap !== ''): ?>
+                                            <a href="<?= h($flMap) ?>" rel="nofollow noopener" target="_blank">Mapa</a>
+                                        <?php endif; ?>
+                                    </span>
+                                    <span class="dir-card-phone" style="font-size:12px;display:flex;flex-wrap:wrap;gap:4px 10px;">
+                                        <a href="/firma_zahtev.php?id=<?= (int)$fl['id'] ?>&amp;tip=preuzmi" rel="nofollow">Vaša firma? Preuzmite profil</a>
+                                        <a href="/firma_zahtev.php?id=<?= (int)$fl['id'] ?>&amp;tip=ukloni" rel="nofollow" style="color:var(--text-muted);">Netačno / ukloni</a>
+                                    </span>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php if ($hasOsm): ?>
+                        <p class="form-hint" style="margin-top:8px;font-size:12px;">Deo podataka: © <a href="https://www.openstreetmap.org/copyright" rel="noopener" target="_blank">OpenStreetMap</a> saradnici, licenca ODbL.</p>
+                    <?php endif; ?>
+                </section>
             <?php endif; ?>
         </main>
     </div>

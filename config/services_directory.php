@@ -266,6 +266,20 @@ function directoryCityStats(string $kindFilter = ''): array
         }
         $counts[$city] = ($counts[$city] ?? 0) + 1;
     }
+    // Firme iz javnog imenika (OpenStreetMap / ručno), samo odobrene.
+    if (function_exists('firmListingCityCounts')) {
+        foreach (firmListingCityCounts($kindFilter) as $city => $n) {
+            $match = null;
+            foreach (array_keys($counts) as $known) {
+                if (citySlug($known) === citySlug($city)) {
+                    $match = $known;
+                    break;
+                }
+            }
+            $key = $match ?? $city;
+            $counts[$key] = ($counts[$key] ?? 0) + $n;
+        }
+    }
 
     $stats = [];
     foreach (directoryCities() as $city) {
