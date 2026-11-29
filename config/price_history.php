@@ -194,6 +194,13 @@ function priceHistorySeries(string $modelId, int $months = 12, ?array $doc = nul
         $out[$month] = ['median' => (int)$row[0], 'n' => (int)$row[3], 'src' => 'daily'];
     }
     ksort($out);
+    // Mesec sa jednim oglasom je šum (jedan prodavac ne pravi cenu): ne crtaj ga,
+    // osim ako bi ostala manje od 2 tačke. Poslednji (današnji) mesec ostaje uvek.
+    $lastMonth = array_key_last($out);
+    $solid = array_filter($out, static fn($row, $month) => $row['n'] >= 2 || $month === $lastMonth, ARRAY_FILTER_USE_BOTH);
+    if (count($solid) >= 2) {
+        $out = $solid;
+    }
     $out = array_slice($out, -$months, null, true);
     $names = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'avg', 'sep', 'okt', 'nov', 'dec'];
     $series = [];
@@ -253,15 +260,13 @@ function priceHistorySummary(array $series): ?array
  *
  * @param list<array{month:string,label:string,median:int,n:int,src:string}> $series
  */
-function priceHistoryChartSvg(array $series, string $title): string
+function priceHistoryChartSvg(array $series, string $title, int $w = 460, int $h = 210): string
 {
     $n = count($series);
     if ($n < 2) {
         return '';
     }
     // Uži viewBox: na telefonu se manje smanjuje, pa natpisi ostaju čitljivi.
-    $w = 460;
-    $h = 210;
     $padL = 58;
     $padR = 14;
     $padT = 16;
@@ -275,7 +280,7 @@ function priceHistoryChartSvg(array $series, string $title): string
     $x = static fn(int $i): float => $padL + ($w - $padL - $padR) * ($n === 1 ? 0.5 : $i / ($n - 1));
     $y = static fn(float $v): float => $padT + ($h - $padT - $padB) * (1 - ($v - $lo) / max(1, $hi - $lo));
 
-    $out = '<svg viewBox="0 0 ' . $w . ' ' . $h . '" width="100%" role="img" aria-label="' . h($title) . '" style="display:block;width:100%;max-width:640px;height:auto;">';
+    $out = '<svg viewBox="0 0 ' . $w . ' ' . $h . '" width="100%" role="img" aria-label="' . h($title) . '" style="display:block;width:100%;height:auto;">';
     // Mreža i vrednosti na osi.
     foreach ([0, 0.5, 1] as $t) {
         $v = $lo + ($hi - $lo) * $t;
@@ -290,7 +295,7 @@ function priceHistoryChartSvg(array $series, string $title): string
     $area = 'M' . round($x(0), 1) . ',' . ($h - $padB) . ' L' . implode(' L', $points) . ' L' . round($x($n - 1), 1) . ',' . ($h - $padB) . ' Z';
     $out .= '<path d="' . $area . '" fill="#2d7a3e" fill-opacity="0.08"/>';
     $out .= '<polyline points="' . implode(' ', $points) . '" fill="none" stroke="#2d7a3e" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
-    $step = max(1, (int)ceil($n / 4));
+    $step = max(1, (int)ceil($n / max(3, (int)floor($w / 110))));
     foreach ($series as $i => $p) {
         $cx = round($x($i), 1);
         $cy = round($y((float)$p['median']), 1);

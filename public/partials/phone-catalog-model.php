@@ -149,30 +149,58 @@ require __DIR__ . '/layout-start.php';
     </header>
 
     <?php if (count($priceSeries) >= 2): ?>
-        <section class="form-card" aria-labelledby="pcat-history-title" style="margin:18px 0 0;">
-            <h2 id="pcat-history-title" style="font-size:18px;margin:0 0 4px;">Koliko vredi <?= h($label) ?> polovan — cena kroz vreme</h2>
-            <?php if ($priceSummary !== null): ?>
-                <p style="margin:0 0 10px;font-size:16px;">
-                    <strong><?= h($priceSummary['text']) ?></strong>
-                </p>
-            <?php endif; ?>
-            <?= priceHistoryChartSvg($priceSeries, 'Srednja tražena cena za ' . $label . ' po mesecima') ?>
-            <details style="margin-top:8px;font-size:14px;">
-                <summary style="cursor:pointer;">Tabela po mesecima</summary>
-                <table class="table" style="margin-top:6px;">
-                    <thead><tr><th>Mesec</th><th style="text-align:right;">Srednja cena</th><th style="text-align:right;">Oglasa</th></tr></thead>
-                    <tbody>
-                        <?php foreach (array_reverse($priceSeries) as $pt): ?>
-                            <tr><td><?= h($pt['label']) ?></td><td style="text-align:right;"><?= h(priceEstimateFormatEur((int)$pt['median'])) ?></td><td style="text-align:right;"><?= (int)$pt['n'] ?></td></tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </details>
-            <p style="margin:8px 0 0;font-size:12px;color:var(--text-muted);">Srednja tražena cena u oglasima na <?= h(seoSiteName()) ?>, sve memorije i stanja, bez „po dogovoru“ i „za delove“. Stvarne prodajne cene su obično nešto niže.
-                <?php if ((int)$stats['fixed'] > 0): ?><a href="<?= h('/procena?model=' . rawurlencode((string)$model['id'])) ?>">Proceni svoj telefon →</a><?php endif; ?>
-            </p>
-        </section>
-    <?php endif; ?>
+    <?php
+    $phNow = (int)end($priceSeries)['median'];
+    $phPct = $priceSummary['pct'] ?? 0;
+    $phChartTitle = 'Srednja tražena cena za ' . $label . ' po mesecima';
+    ?>
+    <style>
+        .ph-card{display:flex;flex-wrap:wrap;gap:20px 28px;align-items:stretch}
+        .ph-side{flex:1 1 240px;max-width:340px;display:flex;flex-direction:column;gap:8px}
+        .ph-chart{flex:999 1 420px;min-width:0}
+        .ph-narrow{display:none}
+        @media (max-width:700px){.ph-wide{display:none}.ph-narrow{display:block}.ph-side{max-width:none}}
+    </style>
+    <section class="form-card" aria-labelledby="pcat-history-title" style="margin:18px 0 0;">
+        <div class="ph-card">
+            <div class="ph-side">
+                <h2 id="pcat-history-title" style="font-size:18px;margin:0;line-height:1.3;">Koliko vredi <?= h($label) ?> polovan?</h2>
+                <span style="font-size:13px;color:var(--text-muted);">Srednja cena u oglasima danas</span>
+                <strong style="font-size:34px;line-height:1.1;color:var(--price);"><?= h(priceEstimateFormatEur($phNow)) ?></strong>
+                <?php if ($priceSummary !== null): ?>
+                    <span style="align-self:flex-start;font-size:14px;font-weight:bold;padding:4px 10px;border-radius:14px;background:#f1f1f1;color:#333;">
+                        <?= $phPct < 0 ? '↓' : ($phPct > 0 ? '↑' : '→') ?> <?= $phPct === 0 ? 'bez promene' : (($phPct > 0 ? '+' : '−') . abs($phPct) . '%') ?> za <?= (int)$priceSummary['months_back'] === 1 ? 'mesec dana' : (int)$priceSummary['months_back'] . ' meseca' ?>
+                    </span>
+                    <?php
+                    $phMonthNames = ['jan' => 'januaru', 'feb' => 'februaru', 'mar' => 'martu', 'apr' => 'aprilu', 'maj' => 'maju', 'jun' => 'junu', 'jul' => 'julu', 'avg' => 'avgustu', 'sep' => 'septembru', 'okt' => 'oktobru', 'nov' => 'novembru', 'dec' => 'decembru'];
+                    [$phMon, $phYear] = array_pad(explode(' ', (string)$priceSummary['then_label']), 2, '');
+                    ?>
+                    <span style="font-size:14px;">U <?= h(($phMonthNames[$phMon] ?? $phMon) . ' ' . $phYear) ?>: <strong><?= h(priceEstimateFormatEur((int)$priceSummary['then'])) ?></strong></span>
+                <?php endif; ?>
+                <?php if ((int)$stats['fixed'] > 0): ?>
+                    <span style="font-size:14px;color:var(--text-muted);"><?= (float)$stats['min'] === (float)$stats['max'] ? 'Danas ' . h(phoneCatalogFormatEur((float)$stats['min'])) : 'Danas od ' . h(phoneCatalogFormatEur((float)$stats['min'])) . ' do ' . h(phoneCatalogFormatEur((float)$stats['max'])) ?> · <?= (int)$stats['fixed'] ?> <?= (int)$stats['fixed'] === 1 ? 'oglas' : 'oglasa' ?></span>
+                    <a href="<?= h('/procena?model=' . rawurlencode((string)$model['id'])) ?>" style="margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--kp-green-dark);color:#fff;font-weight:bold;text-decoration:none;">Proceni svoj telefon</a>
+                <?php endif; ?>
+            </div>
+            <div class="ph-chart">
+                <div class="ph-wide"><?= priceHistoryChartSvg($priceSeries, $phChartTitle, 760, 260) ?></div>
+                <div class="ph-narrow"><?= priceHistoryChartSvg($priceSeries, $phChartTitle, 380, 210) ?></div>
+                <details style="margin-top:6px;font-size:14px;">
+                    <summary style="cursor:pointer;">Tabela po mesecima</summary>
+                    <table class="table" style="margin-top:6px;">
+                        <thead><tr><th>Mesec</th><th style="text-align:right;">Srednja cena</th><th style="text-align:right;">Oglasa</th></tr></thead>
+                        <tbody>
+                            <?php foreach (array_reverse($priceSeries) as $pt): ?>
+                                <tr><td><?= h($pt['label']) ?></td><td style="text-align:right;"><?= h(priceEstimateFormatEur((int)$pt['median'])) ?></td><td style="text-align:right;"><?= (int)$pt['n'] ?></td></tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </details>
+                <p style="margin:6px 0 0;font-size:12px;color:var(--text-muted);">Srednja tražena cena u oglasima na <?= h(seoSiteName()) ?>, sve memorije i stanja, bez „po dogovoru“, „za delove“ i meseci sa samo jednim oglasom. Stvarne prodajne cene su obično nešto niže.</p>
+            </div>
+        </div>
+    </section>
+<?php endif; ?>
 
     <div class="pcat-model-main">
         <section class="pcat-ads" aria-labelledby="pcat-ads-title">
@@ -310,7 +338,7 @@ require __DIR__ . '/layout-start.php';
                 ?>
                 <?php if ($aiSpecSources !== []): ?>
                     <p class="pcat-ai-note" style="background:#fff8e1;border:1px solid #f0d58a;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.45;">
-                        <?= $aiOnlySpecs ? 'Specifikacije su' : 'Deo specifikacija je' ?> automatski generisan veštačkom inteligencijom i nije ručno proveren. Moguće su greške — proveri sa prodavcem pre kupovine.
+                        <?= $aiOnlySpecs ? 'Specifikacije su' : 'Deo specifikacija je' ?> <?= $aiOnlySpecs ? 'automatski generisane veštačkom inteligencijom i nisu ručno proverene' : 'automatski generisan veštačkom inteligencijom i nije ručno proveren' ?>. Moguće su greške — proveri sa prodavcem pre kupovine.
                     </p>
                 <?php endif; ?>
                 <?php foreach ($specGroups as $group => $rows): ?>
