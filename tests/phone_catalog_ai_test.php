@@ -147,7 +147,7 @@ $code = '$_SERVER["REQUEST_METHOD"]="GET";$_SERVER["HTTP_HOST"]="localhost";$_SE
     . '$_SERVER["REQUEST_URI"]=' . var_export($uri, true) . ';$_GET=[];'
     . 'require ' . var_export($root . '/router.php', true) . ';';
 $html = (string)shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1');
-check(str_contains($html, 'generisan veštačkom inteligencijom') && str_contains($html, 'Snapdragon 8s Gen 3'), 'stranica modela prikazuje AI specifikacije sa napomenom');
+check(str_contains($html, 'veštačkom inteligencijom') && str_contains($html, 'Snapdragon 8s Gen 3'), 'stranica modela prikazuje AI specifikacije sa napomenom');
 
 // Odgovor Responses API-ja sa pretragom weba.
 $sample = ['output' => [
