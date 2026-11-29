@@ -29,8 +29,16 @@ if (!isset($conditions[$in['condition']])) {
 if (!isset($bands[$in['battery']])) {
     $in['battery'] = 'unknown';
 }
-$submitted = isset($_GET['proceni']) && $in['model'] !== '';
+$typed = trim(mb_substr((string)($_GET['q'] ?? ''), 0, 80));
+if ($in['model'] === '' && $typed !== '') {
+    // Ukucano bez klika na predlog: nađi model po nazivu.
+    $in['model'] = priceEstimateResolveQuery($typed, $modelOptions);
+}
+$submitted = isset($_GET['proceni']) && ($in['model'] !== '' || $typed !== '');
 $result = $submitted ? priceEstimate($in, $offersByModel[$in['model']] ?? []) : null;
+if ($result !== null && empty($result['ok']) && ($result['reason'] ?? '') === 'model' && $typed !== '') {
+    $result['message'] = 'Nismo našli „' . $typed . '“ među telefonima sa oglasima. Probaj kraće (npr. „iPhone 13“, „S23“) ili izaberi iz predloga.';
+}
 
 // Memorije po modelu (za izbor u formi).
 $storageMap = [];
@@ -151,21 +159,16 @@ require __DIR__ . '/partials/layout-start.php';
                 <p style="margin:0;">Procena još nije dostupna — nema oglasa povezanih sa katalogom.</p>
             <?php else: ?>
             <div style="display:grid;gap:6px;">
-                <label for="pr-model"><strong>1. Model</strong></label>
-                <select id="pr-model" name="model" required data-pr-model style="min-height:44px;font-size:16px;">
-                    <option value="">Izaberi telefon…</option>
-                    <?php $lastBrand = null; ?>
-                    <?php foreach ($modelOptions as $opt): ?>
-                        <?php if ($opt['brand'] !== $lastBrand): ?>
-                            <?php if ($lastBrand !== null): ?></optgroup><?php endif; ?>
-                            <optgroup label="<?= h($opt['brand']) ?>">
-                            <?php $lastBrand = $opt['brand']; ?>
-                        <?php endif; ?>
-                        <option value="<?= h($opt['id']) ?>" <?= $opt['id'] === $in['model'] ? 'selected' : '' ?>><?= h($opt['brand'] . ' ' . $opt['name']) ?> (<?= (int)$opt['count'] ?>)</option>
-                    <?php endforeach; ?>
-                    <?php if ($lastBrand !== null): ?></optgroup><?php endif; ?>
-                </select>
-                <span style="font-size:12px;color:var(--text-muted);">U zagradi je broj oglasa iz kojih računamo. Nema tvog modela? Za njega još nema oglasa.</span>
+                <label for="pr-q"><strong>1. Model</strong></label>
+                <div style="position:relative;">
+                    <input id="pr-q" name="q" type="search" value="<?= h($selectedLabel !== '' ? $selectedLabel : $typed) ?>" placeholder="Kucaj model, npr. iPhone 13 ili S23" autocomplete="off" spellcheck="false"
+                        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pr-suggest" data-pr-q
+                        style="width:100%;box-sizing:border-box;min-height:48px;padding:0 12px;font-size:16px;border:2px solid var(--kp-green-dark);border-radius:10px;font-family:inherit;">
+                    <input type="hidden" name="model" value="<?= h($in['model']) ?>" data-pr-model>
+                    <div id="pr-suggest" role="listbox" data-pr-suggest hidden
+                        style="position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.12);max-height:320px;overflow:auto;"></div>
+                </div>
+                <span style="font-size:12px;color:var(--text-muted);">Predlažemo samo telefone za koje imamo oglase (broj oglasa piše desno). Nema tvog modela? Za njega još nema oglasa.</span>
             </div>
 
             <div style="display:grid;gap:6px;">
@@ -227,18 +230,108 @@ require __DIR__ . '/partials/layout-start.php';
             <button type="submit" style="min-height:48px;font-size:16px;font-weight:bold;border:none;border-radius:10px;background:var(--kp-green-dark);color:#fff;cursor:pointer;font-family:inherit;">Proceni vrednost</button>
             <?php endif; ?>
         </form>
-        <script type="application/json" id="pr-storages"><?= json_encode($storageMap, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
+        <?php
+        $suggestData = [];
+        foreach ($modelOptions as $opt) {
+            $suggestData[] = ['id' => $opt['id'], 'label' => $opt['brand'] . ' ' . $opt['name'], 'count' => $opt['count'], 'storages' => $storageMap[$opt['id']] ?? []];
+        }
+        ?>
+        <script type="application/json" id="pr-models"><?= json_encode($suggestData, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
         <script>
         (function () {
-            var model = document.querySelector('[data-pr-model]');
+            var q = document.querySelector('[data-pr-q]');
+            var hidden = document.querySelector('[data-pr-model]');
+            var box = document.querySelector('[data-pr-suggest]');
             var storage = document.querySelector('[data-pr-storage]');
-            var map = {};
-            try { map = JSON.parse(document.getElementById('pr-storages').textContent || '{}'); } catch (e) {}
-            if (!model || !storage) return;
-            model.addEventListener('change', function () {
-                var list = map[model.value] || [];
+            var models = [];
+            try { models = JSON.parse(document.getElementById('pr-models').textContent || '[]'); } catch (e) {}
+            if (!q || !hidden || !box) return;
+            var fold = function (t) {
+                return String(t || '').toLowerCase()
+                    .replace(/š/g, 's').replace(/đ/g, 'dj').replace(/[čć]/g, 'c').replace(/ž/g, 'z')
+                    .replace(/\+/g, ' plus ')
+                    .replace(/(iphone|pixel|galaxy)(\d)/g, '$1 $2')
+                    .replace(/[^a-z0-9]+/g, ' ').trim();
+            };
+            models.forEach(function (m) { m.key = fold(m.label); m.key2 = m.key.replace(/^(apple|samsung|xiaomi|google|huawei|honor|motorola|oneplus|nokia|oppo|realme|vivo) /, '').replace(/^(iphone|galaxy) /, ''); });
+            var active = -1;
+            var shown = [];
+            var setStorages = function (list) {
+                if (!storage) return;
+                var keep = storage.value;
                 while (storage.options.length > 1) storage.remove(1);
-                list.forEach(function (s) { var o = document.createElement('option'); o.value = s; o.textContent = s; storage.appendChild(o); });
+                (list || []).forEach(function (s) { var o = document.createElement('option'); o.value = s; o.textContent = s; if (s === keep) o.selected = true; storage.appendChild(o); });
+            };
+            var close = function () { box.hidden = true; q.setAttribute('aria-expanded', 'false'); active = -1; };
+            var pick = function (m) {
+                q.value = m.label;
+                hidden.value = m.id;
+                setStorages(m.storages);
+                close();
+            };
+            var score = function (m, words, query) {
+                for (var i = 0; i < words.length; i++) {
+                    if (m.key.indexOf(words[i]) === -1) return -1;
+                }
+                var s = m.count;
+                if (m.key === query || m.key2 === query) s += 1000;
+                if (m.key2.indexOf(query) === 0) s += 500;
+                if (m.key.indexOf(query) === 0) s += 400;
+                return s;
+            };
+            var render = function () {
+                var query = fold(q.value);
+                hidden.value = '';
+                box.innerHTML = '';
+                if (query.length < 1) { close(); return; }
+                var words = query.split(' ');
+                shown = models.map(function (m) { return { m: m, s: score(m, words, query) }; })
+                    .filter(function (x) { return x.s >= 0; })
+                    .sort(function (a, b) { return b.s - a.s || a.m.label.localeCompare(b.m.label); })
+                    .slice(0, 8).map(function (x) { return x.m; });
+                if (!shown.length) {
+                    var none = document.createElement('div');
+                    none.textContent = 'Nema oglasa za taj model';
+                    none.style.cssText = 'padding:12px;color:#666;font-size:14px;';
+                    box.appendChild(none);
+                } else {
+                    shown.forEach(function (m, i) {
+                        var opt = document.createElement('button');
+                        opt.type = 'button';
+                        opt.setAttribute('role', 'option');
+                        opt.id = 'pr-opt-' + i;
+                        opt.style.cssText = 'display:flex;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:8px 12px;border:none;border-bottom:1px solid #eee;background:#fff;font:inherit;font-size:15px;text-align:left;cursor:pointer;color:#333;';
+                        var name = document.createElement('span');
+                        name.textContent = m.label;
+                        var cnt = document.createElement('span');
+                        cnt.textContent = m.count + (m.count === 1 ? ' oglas' : ' oglasa');
+                        cnt.style.cssText = 'color:#666;font-size:13px;white-space:nowrap;';
+                        opt.appendChild(name);
+                        opt.appendChild(cnt);
+                        opt.addEventListener('mousedown', function (e) { e.preventDefault(); pick(m); });
+                        box.appendChild(opt);
+                    });
+                }
+                active = -1;
+                box.hidden = false;
+                q.setAttribute('aria-expanded', 'true');
+            };
+            var highlight = function () {
+                Array.prototype.forEach.call(box.querySelectorAll('[role=option]'), function (el, i) {
+                    el.style.background = i === active ? '#eaf5ec' : '#fff';
+                    el.setAttribute('aria-selected', i === active ? 'true' : 'false');
+                });
+                if (active >= 0) q.setAttribute('aria-activedescendant', 'pr-opt-' + active); else q.removeAttribute('aria-activedescendant');
+            };
+            q.addEventListener('input', render);
+            q.addEventListener('focus', function () { if (q.value && !hidden.value) render(); });
+            q.addEventListener('blur', function () { setTimeout(close, 120); });
+            q.addEventListener('keydown', function (e) {
+                if (box.hidden || !shown.length) return;
+                if (e.key === 'ArrowDown') { active = Math.min(active + 1, shown.length - 1); highlight(); e.preventDefault(); }
+                else if (e.key === 'ArrowUp') { active = Math.max(active - 1, 0); highlight(); e.preventDefault(); }
+                else if (e.key === 'Enter') { pick(shown[active >= 0 ? active : 0]); e.preventDefault(); }
+                else if (e.key === 'Escape') { close(); }
             });
             <?php if ($result !== null): ?>
             var r = document.getElementById('rezultat');

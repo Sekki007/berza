@@ -86,6 +86,20 @@ check(empty(priceEstimate(['model' => 'nepostoji'], $offers)['ok']), 'nepoznat m
 
 check(phoneCatalogStorageBytes('64GB') < phoneCatalogStorageBytes('256GB') && phoneCatalogStorageBytes('256GB') < phoneCatalogStorageBytes('1TB'), 'memorije se sortiraju 64GB < 256GB < 1TB');
 
+// Kucanje naziva umesto biranja iz liste.
+$opts = [
+    ['id' => 'apple-iphone-15', 'brand' => 'Apple', 'name' => 'iPhone 15', 'count' => 9],
+    ['id' => 'apple-iphone-15-pro', 'brand' => 'Apple', 'name' => 'iPhone 15 Pro', 'count' => 4],
+    ['id' => 'apple-iphone-15-pro-max', 'brand' => 'Apple', 'name' => 'iPhone 15 Pro Max', 'count' => 7],
+    ['id' => 'samsung-galaxy-s23', 'brand' => 'Samsung', 'name' => 'Galaxy S23', 'count' => 3],
+    ['id' => 'samsung-galaxy-s23-ultra', 'brand' => 'Samsung', 'name' => 'Galaxy S23 Ultra', 'count' => 5],
+];
+check(priceEstimateResolveQuery('iphone15', $opts) === 'apple-iphone-15', '„iphone15“ → iPhone 15');
+check(priceEstimateResolveQuery('15 pro', $opts) === 'apple-iphone-15-pro', '„15 pro“ → iPhone 15 Pro (ne Pro Max)');
+check(priceEstimateResolveQuery('15 pro max', $opts) === 'apple-iphone-15-pro-max', '„15 pro max“ → iPhone 15 Pro Max');
+check(priceEstimateResolveQuery('S23', $opts) === 'samsung-galaxy-s23' && priceEstimateResolveQuery('s23 ultra', $opts) === 'samsung-galaxy-s23-ultra', '„S23“ i „s23 ultra“');
+check(priceEstimateResolveQuery('nokia 3310', $opts) === '', 'nepostojeći model → prazno');
+
 // Stranica radi i bez parametara i sa njima.
 $root = dirname(__DIR__);
 $render = static function (array $get) use ($root): string {

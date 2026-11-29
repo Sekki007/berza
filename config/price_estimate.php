@@ -246,6 +246,44 @@ function priceEstimate(array $input, ?array $offers = null): array
     ];
 }
 
+/**
+ * Ukucan naziv („15 pro“, „iphone13“, „S23 Ultra“) → id modela sa oglasima. Prazno ako nema.
+ *
+ * @param list<array{id:string,brand:string,name:string,count:int}> $options
+ */
+function priceEstimateResolveQuery(string $query, array $options): string
+{
+    $q = phoneCatalogFold($query);
+    if ($q === '') {
+        return '';
+    }
+    $words = explode(' ', $q);
+    $best = '';
+    $bestScore = PHP_INT_MIN;
+    foreach ($options as $opt) {
+        $key = phoneCatalogFold($opt['brand'] . ' ' . $opt['name']);
+        $short = function_exists('phoneCatalogModelKey') ? phoneCatalogModelKey($opt['brand'], $opt['name']) : phoneCatalogFold($opt['name']);
+        $keyWords = explode(' ', $key);
+        $all = true;
+        foreach ($words as $w) {
+            if (!in_array($w, $keyWords, true)) {
+                $all = false;
+                break;
+            }
+        }
+        if (!$all) {
+            continue;
+        }
+        // Tačan pogodak pobeđuje; inače kraći naziv (iPhone 15 pre iPhone 15 Pro), pa više oglasa.
+        $score = ($key === $q || $short === $q ? 100000 : 0) - count($keyWords) * 100 + (int)$opt['count'];
+        if ($score > $bestScore) {
+            $bestScore = $score;
+            $best = (string)$opt['id'];
+        }
+    }
+    return $best;
+}
+
 /** Za sortiranje memorija: „64GB“ < „256GB“ < „1TB“. */
 function phoneCatalogStorageBytes(string $storage): int
 {
