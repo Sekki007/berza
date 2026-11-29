@@ -1527,7 +1527,7 @@ function phoneCatalogIndexMeta(): array
     ];
 }
 
-function phoneCatalogModelMeta(array $model, array $stats): array
+function phoneCatalogModelMeta(array $model, array $stats, ?array $priceSummary = null): array
 {
     $name = function_exists('seoSiteName') ? seoSiteName() : 'KupiTelefon';
     $label = $model['brand'] . ' ' . $model['name'];
@@ -1542,13 +1542,19 @@ function phoneCatalogModelMeta(array $model, array $stats): array
     } else {
         $description = $label . ': ' . $activeLabel . ' na ' . $name . '. Nema fiksne cene, oglasi su po dogovoru.';
     }
+    if ($priceSummary !== null) {
+        $description = 'Koliko vredi ' . $label . ' polovan: ' . lcfirst((string)$priceSummary['text']) . '. ' . $description;
+    }
     if ($model['specs'] === []) {
         $description .= ' Specifikacije za ovaj model nisu unete.';
     } else {
-        $description .= ' Specifikacije su iz navedenog proizvođačkog izvora.';
+        $description .= ' Specifikacije sa navedenim izvorom.';
     }
+    $isPhone = !function_exists('phoneCatalogModelIsPhone') || phoneCatalogModelIsPhone($model);
     return [
-        'title' => $label . ' — katalog telefona — ' . $name,
+        'title' => $isPhone && (int)($stats['fixed'] ?? 0) > 0
+            ? 'Koliko vredi ' . $label . ' polovan? Cene i oglasi u Srbiji | ' . $name
+            : $label . ' — katalog telefona — ' . $name,
         'description' => function_exists('seoTruncate') ? seoTruncate($description, 180) : $description,
     ];
 }

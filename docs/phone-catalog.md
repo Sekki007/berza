@@ -160,3 +160,19 @@ Procenti su u funkcijama `priceEstimateConditions()`, `priceEstimateBatteryBands
 ```bash
 php tests/price_estimate_test.php
 ```
+
+## Istorija cena (`config/price_history.php`)
+
+Stranica modela prikazuje grafik „Koliko vredi … polovan — cena kroz vreme“ i rečenicu tipa „Pre 3 meseca 655 €, danas 575 € (−12%)“. Naslov stranice postaje „Koliko vredi {model} polovan? Cene i oglasi u Srbiji“ kad model ima oglase sa cenom.
+
+- **Dnevni snimak** aktivnih oglasa po modelu (medijana, min, max, broj) u dokumentu `phone_price_history.json`. Pravi se pri prvom otvaranju stranice modela tog dana ili cronom.
+- **Popuna unazad**: medijana cena oglasa po mesecu objave, iz svih oglasa u bazi (i prodatih). Radi se automatski jednom, ili ručno.
+- Samo fiksne cene, bez „po dogovoru“, „za delove“ i „kupujem“; ekstremne cene se odbacuju kad ima 5+ oglasa. Sve memorije i stanja zajedno.
+
+```bash
+php tools/snapshot_prices.php --backfill
+php tools/snapshot_prices.php
+php tests/price_history_test.php
+```
+
+Cron: `7 3 * * * cd /var/www/berza && php tools/snapshot_prices.php >> /tmp/price_history.log 2>&1` (kao `www-data`).
