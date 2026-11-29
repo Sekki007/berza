@@ -742,6 +742,19 @@ function igBotPollConversations(?callable $fetch = null, ?callable $ai = null, ?
         return ['ok' => false, 'error' => 'Conversations API nije vratio JSON.'] + $report;
     }
 
+    $report['conversations'] = [];
+    foreach ((array)($json['data'] ?? []) as $c) {
+        $msgs = array_values(array_filter((array)($c['messages']['data'] ?? []), 'is_array'));
+        $first = $msgs[0] ?? null;
+        $report['conversations'][] = [
+            'messages' => count($msgs),
+            'newest_at' => is_array($first) ? (string)($first['created_time'] ?? '') : '',
+            'newest_from' => is_array($first) ? (((string)($first['from']['id'] ?? '') === $igId) ? 'mi (nalog)' : 'korisnik …' . substr((string)($first['from']['id'] ?? ''), -5)) : '',
+            'newest_seen' => is_array($first) && in_array((string)($first['id'] ?? ''), igBotConversations()['seen'], true),
+        ];
+    }
+    $report['raw_keys'] = array_keys($json);
+
     $state = readJsonFile(igBotPollStateFilename());
     $baseline = empty($state['initialized_at']);
     $since = $baseline ? time() : (strtotime((string)$state['initialized_at']) ?: time());
