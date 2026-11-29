@@ -1642,7 +1642,6 @@ require_once __DIR__ . '/phone_catalog_ai.php';
 require_once __DIR__ . '/phone_catalog_cleanup.php';
 require_once __DIR__ . '/price_estimate.php';
 require_once __DIR__ . '/price_history.php';
-require_once __DIR__ . '/instagram_bot.php';
 require_once __DIR__ . '/kp_import.php';
 require_once __DIR__ . '/ads_cleanup.php';
 require_once __DIR__ . '/services_directory.php';
