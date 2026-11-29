@@ -21,6 +21,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: ' . $self);
         exit;
     }
+    if ($action === 'find_account') {
+        $r = igBotFetchAssignedAccounts();
+        if (!empty($r['ok']) && !empty($r['ids'])) {
+            igBotSaveSettings(array_merge(igBotSettings(), ['ig_account_id' => $r['ids'][0]]));
+            setFlash('success', 'ID Instagram naloga: ' . implode(', ', $r['ids']) . (count($r['ids']) > 1 ? ' (upisan prvi; promeni ako treba)' : ' (upisan)') . '.');
+        } else {
+            setFlash('danger', 'Nije pronađen ID naloga: ' . (string)($r['error'] ?? 'prazna lista'));
+        }
+        header('Location: ' . $self);
+        exit;
+    }
+    if ($action === 'subscribe') {
+        $r = igBotSubscribeAccount();
+        setFlash(!empty($r['ok']) ? 'success' : 'danger', !empty($r['ok']) ? 'Instagram nalog je pretplaćen na poruke (messages). Pošalji test DM.' : 'Pretplata nije uspela: ' . (string)$r['error']);
+        header('Location: ' . $self);
+        exit;
+    }
     if ($action === 'release') {
         igBotReleaseHandoff((string)($_POST['sender'] ?? ''));
         setFlash('success', 'Bot ponovo odgovara u tom razgovoru.');
@@ -66,7 +83,15 @@ require __DIR__ . '/partials/layout-start.php';
             <h3 style="margin:0 0 8px;font-size:16px;">Podaci za Meta aplikaciju (Webhooks)</h3>
             <p style="margin:0 0 6px;font-size:14px;">Callback URL: <code><?= h($webhookUrl) ?></code></p>
             <p style="margin:0 0 6px;font-size:14px;">Verify token: <code><?= h((string)$s['verify_token']) ?></code></p>
-            <p style="margin:0;font-size:13px;color:var(--text-muted);">U Meta aplikaciji uključi pretplatu na polje <strong>messages</strong>. Uputstvo korak po korak: <code>docs/instagram-bot.md</code>.</p>
+            <p style="margin:0 0 6px;font-size:14px;">Režim: <strong><?= igBotApiMode() === 'facebook' ? 'Unified / Facebook login (graph.facebook.com, token EAA…)' : 'Instagram login (graph.instagram.com, token IGAA…)' ?></strong> · API: <code><?= h(igBotApiBase()) ?></code></p>
+            <p style="margin:0 0 6px;font-size:14px;">ID Instagram naloga: <code><?= h((string)($s['ig_account_id'] ?? '') !== '' ? (string)$s['ig_account_id'] : '— još nije poznat') ?></code></p>
+            <p style="margin:0;font-size:13px;color:var(--text-muted);">U Meta aplikaciji uključi pretplatu na polje <strong>messages</strong>. Kod Unified login-a nalog se mora i posebno pretplatiti (dugme ispod). Uputstvo: <code>docs/instagram-bot.md</code>.</p>
+            <?php if (igBotApiMode() === 'facebook' && trim((string)$s['access_token']) !== ''): ?>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+                    <form method="post"><?= csrfField() ?><input type="hidden" name="action" value="find_account"><button class="btn">Pronađi ID naloga</button></form>
+                    <form method="post"><?= csrfField() ?><input type="hidden" name="action" value="subscribe"><button class="btn" style="background:var(--kp-green-dark);color:#fff;">Pretplati nalog na poruke</button></form>
+                </div>
+            <?php endif; ?>
         </div>
 
         <form method="post" class="form-card" autocomplete="off" style="padding:16px;margin-bottom:14px;display:grid;gap:10px;max-width:720px;">
@@ -75,15 +100,18 @@ require __DIR__ . '/partials/layout-start.php';
             <h3 style="margin:0;font-size:16px;">Podešavanja</h3>
             <label style="display:inline-flex;gap:6px;align-items:center;font-size:14px;"><input type="checkbox" name="enabled" value="1" <?= !empty($s['enabled']) ? 'checked' : '' ?>> Bot uključen</label>
             <label style="display:grid;gap:4px;font-size:13px;">Instagram access token
-                <input type="password" name="access_token" placeholder="<?= $s['access_token'] !== '' ? h(igBotMask((string)$s['access_token'])) . ' — ostavi prazno da zadržiš' : 'IGAA…' ?>" autocomplete="new-password" spellcheck="false">
+                <input type="password" name="access_token" placeholder="<?= $s['access_token'] !== '' ? h(igBotMask((string)$s['access_token'])) . ' — ostavi prazno da zadržiš' : 'EAA… (Unified login) ili IGAA… (Instagram login)' ?>" autocomplete="new-password" spellcheck="false">
             </label>
             <?php if ($s['access_token'] !== ''): ?><label style="font-size:13px;"><input type="checkbox" name="clear_access_token" value="1"> obriši token</label><?php endif; ?>
-            <label style="display:grid;gap:4px;font-size:13px;">App secret (Instagram app secret)
+            <label style="display:grid;gap:4px;font-size:13px;">App secret — za Unified/Facebook login: App settings → Basic → App secret; za Instagram login: Instagram app secret
                 <input type="password" name="app_secret" placeholder="<?= $s['app_secret'] !== '' ? h(igBotMask((string)$s['app_secret'])) . ' — ostavi prazno da zadržiš' : '' ?>" autocomplete="new-password" spellcheck="false">
             </label>
             <?php if ($s['app_secret'] !== ''): ?><label style="font-size:13px;"><input type="checkbox" name="clear_app_secret" value="1"> obriši app secret</label><?php endif; ?>
-            <label style="display:grid;gap:4px;font-size:13px;">API adresa
+            <label style="display:grid;gap:4px;font-size:13px;">API adresa (token EAA… automatski koristi https://graph.facebook.com/v27.0)
                 <input name="api_base" value="<?= h((string)$s['api_base']) ?>" spellcheck="false">
+            </label>
+            <label style="display:grid;gap:4px;font-size:13px;">ID Instagram naloga (upisuje se sam iz prve poruke; za Unified login potreban za slanje)
+                <input name="ig_account_id" value="<?= h((string)($s['ig_account_id'] ?? '')) ?>" inputmode="numeric" spellcheck="false">
             </label>
             <label style="display:grid;gap:4px;font-size:13px;">Dodatna uputstva za bota (ton, česta pitanja, šta da ne radi)
                 <textarea name="instructions" rows="5" placeholder="npr. TOP isticanje košta 300 dinara nedeljno. Radno vreme podrške: 9–17h radnim danima."><?= h((string)$s['instructions']) ?></textarea>

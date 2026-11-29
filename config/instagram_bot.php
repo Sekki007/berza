@@ -41,7 +41,8 @@ function igBotSettings(bool $reload = false): array
         'access_token' => '',
         'app_secret' => '',
         'verify_token' => '',
-        'api_base' => 'https://graph.instagram.com/v21.0',
+        'api_base' => 'https://graph.instagram.com/v27.0',
+        'ig_account_id' => '',
         'instructions' => '',
         'handoff_keywords' => 'čovek, covek, operater, agent, admin, reklamacija, prevara, prevaren, policija, advokat, žalba, zalba',
         'daily_limit' => 300,
@@ -72,6 +73,10 @@ function igBotSaveSettings(array $input): void
     $base = rtrim(trim((string)($input['api_base'] ?? '')), '/');
     if (preg_match('#^https://graph\.(instagram|facebook)\.com/v\d+\.\d+$#', $base) === 1) {
         $s['api_base'] = $base;
+    }
+    $igId = preg_replace('/\D/', '', (string)($input['ig_account_id'] ?? '')) ?? '';
+    if (array_key_exists('ig_account_id', $input)) {
+        $s['ig_account_id'] = $igId;
     }
     $s['instructions'] = mb_substr(trim((string)($input['instructions'] ?? '')), 0, 3000);
     $s['handoff_keywords'] = mb_substr(trim((string)($input['handoff_keywords'] ?? '')), 0, 600);
@@ -325,15 +330,182 @@ function igBotGenerateReply(string $text, array $history = [], ?callable $ai = n
     return ['ok' => true, 'reply' => mb_substr($reply, 0, 950), 'handoff' => !empty($data['handoff'])];
 }
 
+/**
+ * Režim API-ja:
+ *  - 'instagram' — Instagram API sa Instagram prijavom: graph.instagram.com, Instagram User token (IGAA…),
+ *                  Authorization: Bearer, POST /<IG_ID>/messages ili /me/messages.
+ *  - 'facebook'  — Instagram API sa Unified Login (ili Facebook Login): graph.facebook.com, token EAA…
+ *                  (Business Integration System User / Page token), ID Instagram naloga u putanji,
+ *                  token kao access_token parametar. /me ovde NIJE Instagram nalog.
+ * Token EAA… uz graph.instagram.com adresu automatski prelazi na graph.facebook.com.
+ */
+function igBotApiMode(): string
+{
+    $s = igBotSettings();
+    $token = trim((string)$s['access_token']);
+    if (str_contains((string)$s['api_base'], 'graph.facebook.com') || str_starts_with($token, 'EAA')) {
+        return 'facebook';
+    }
+    return 'instagram';
+}
+
+function igBotApiBase(): string
+{
+    $base = rtrim((string)igBotSettings()['api_base'], '/');
+    if (igBotApiMode() === 'facebook' && !str_contains($base, 'graph.facebook.com')) {
+        return 'https://graph.facebook.com/v27.0';
+    }
+    return $base;
+}
+
+/**
+ * Sastavi zahtev za slanje (bez slanja), da bi se mogao testirati.
+ *
+ * @return array{ok:bool,url?:string,body?:array<string,mixed>,bearer?:string,error?:string}
+ */
+function igBotBuildSendRequest(string $recipientId, string $text): array
+{
+    $s = igBotSettings();
+    $token = trim((string)$s['access_token']);
+    $igId = trim((string)($s['ig_account_id'] ?? ''));
+    $body = ['recipient' => ['id' => $recipientId], 'message' => ['text' => mb_strcut($text, 0, 1000, 'UTF-8')]];
+    if (igBotApiMode() === 'facebook') {
+        if ($igId === '') {
+            return ['ok' => false, 'error' => 'Nepoznat ID Instagram naloga: sačekaj prvu poruku (upisuje se sam) ili ga unesi u adminu.'];
+        }
+        return ['ok' => true, 'url' => igBotApiBase() . '/' . rawurlencode($igId) . '/messages?' . http_build_query(['access_token' => $token]), 'body' => $body, 'bearer' => ''];
+    }
+    $path = $igId !== '' ? '/' . rawurlencode($igId) . '/messages' : '/me/messages';
+    return ['ok' => true, 'url' => igBotApiBase() . $path, 'body' => $body, 'bearer' => $token];
+}
+
+/**
+ * POST JSON na Graph API. Token se nikad ne vraća u poruci greške.
+ *
+ * @return array{ok:bool,status:int,json?:array<string,mixed>,error:string}
+ */
+function igBotGraphPost(string $url, array $body, string $bearer = '', ?string $formBody = null): array
+{
+    if (!function_exists('curl_init')) {
+        return ['ok' => false, 'status' => 0, 'error' => 'PHP curl nije dostupan.'];
+    }
+    $ch = curl_init($url);
+    if ($ch === false) {
+        return ['ok' => false, 'status' => 0, 'error' => 'curl_init nije uspeo.'];
+    }
+    $headers = [$formBody !== null ? 'Content-Type: application/x-www-form-urlencoded' : 'Content-Type: application/json'];
+    if ($bearer !== '') {
+        $headers[] = 'Authorization: Bearer ' . $bearer;
+    }
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_TIMEOUT => 20,
+        CURLOPT_HTTPHEADER => $headers,
+        CURLOPT_POSTFIELDS => $formBody ?? json_encode($body, JSON_UNESCAPED_UNICODE),
+    ]);
+    $resp = curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = curl_error($ch);
+    curl_close($ch);
+    if ($resp === false) {
+        return ['ok' => false, 'status' => 0, 'error' => 'Mreža: ' . $err];
+    }
+    $json = json_decode((string)$resp, true);
+    if ($status < 200 || $status >= 300) {
+        $msg = is_array($json) ? (string)($json['error']['message'] ?? '') : '';
+        $code = is_array($json) ? (string)($json['error']['code'] ?? '') : '';
+        return ['ok' => false, 'status' => $status, 'error' => 'Instagram HTTP ' . $status . ($code !== '' ? ' (kod ' . $code . ')' : '') . ($msg !== '' ? ': ' . mb_substr($msg, 0, 240) : '')];
+    }
+    return ['ok' => true, 'status' => $status, 'json' => is_array($json) ? $json : [], 'error' => ''];
+}
+
 /** Pošalji tekst preko Instagram Send API-ja. @return array{ok:bool,error?:string} */
 function igBotSend(string $recipientId, string $text): array
 {
-    $s = igBotSettings();
-    $res = phoneCatalogAiPostJson(rtrim((string)$s['api_base'], '/') . '/me/messages', [
-        'recipient' => ['id' => $recipientId],
-        'message' => ['text' => mb_substr($text, 0, 1000)],
-    ], trim((string)$s['access_token']), 20);
-    return $res['ok'] ? ['ok' => true] : ['ok' => false, 'error' => str_replace('OpenAI', 'Instagram', (string)$res['error'])];
+    $req = igBotBuildSendRequest($recipientId, $text);
+    if (empty($req['ok'])) {
+        return ['ok' => false, 'error' => (string)$req['error']];
+    }
+    $res = igBotGraphPost((string)$req['url'], (array)$req['body'], (string)$req['bearer']);
+    return $res['ok'] ? ['ok' => true] : ['ok' => false, 'error' => $res['error']];
+}
+
+/** Zapamti ID Instagram naloga iz webhook-a (entry.id), ako ga još nema. */
+function igBotRememberAccountId(array $payload): void
+{
+    $id = '';
+    foreach ((array)($payload['entry'] ?? []) as $entry) {
+        if (is_array($entry) && preg_match('/^\d{5,30}$/', (string)($entry['id'] ?? '')) === 1) {
+            $id = (string)$entry['id'];
+            break;
+        }
+    }
+    if ($id === '' || trim((string)(igBotSettings()['ig_account_id'] ?? '')) === $id) {
+        return;
+    }
+    $doc = readJsonFile(igBotSettingsFilename());
+    $doc['ig_account_id'] = $id;
+    writeJsonFile(igBotSettingsFilename(), $doc);
+    igBotSettings(true);
+}
+
+/**
+ * Unified Login: Instagram nalozi dodeljeni tokenu (GET /me/assigned_instagram_accounts).
+ *
+ * @return array{ok:bool,ids?:list<string>,error?:string}
+ */
+function igBotFetchAssignedAccounts(): array
+{
+    if (igBotApiMode() !== 'facebook' || !function_exists('curl_init')) {
+        return ['ok' => false, 'error' => 'Samo za Unified/Facebook token (EAA…).'];
+    }
+    $ch = curl_init(igBotApiBase() . '/me/assigned_instagram_accounts?' . http_build_query(['access_token' => trim((string)igBotSettings()['access_token'])]));
+    if ($ch === false) {
+        return ['ok' => false, 'error' => 'curl_init nije uspeo.'];
+    }
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 10]);
+    $resp = curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    $json = is_string($resp) ? json_decode($resp, true) : null;
+    if ($status !== 200 || !is_array($json)) {
+        $msg = is_array($json) ? (string)($json['error']['message'] ?? '') : '';
+        return ['ok' => false, 'error' => 'HTTP ' . $status . ($msg !== '' ? ': ' . mb_substr($msg, 0, 200) : '')];
+    }
+    $ids = [];
+    foreach ((array)($json['data'] ?? []) as $row) {
+        if (is_array($row) && isset($row['id'])) {
+            $ids[] = (string)$row['id'];
+        }
+    }
+    return ['ok' => true, 'ids' => $ids];
+}
+
+/**
+ * Unified Login: pretplati Instagram nalog na webhook polje „messages“
+ * (POST /<INSTAGRAM_ACCOUNT_ID>/subscribed_apps). Bez ovoga Meta ne šalje poruke.
+ *
+ * @return array{ok:bool,error?:string}
+ */
+function igBotSubscribeAccount(): array
+{
+    $igId = trim((string)(igBotSettings()['ig_account_id'] ?? ''));
+    if (igBotApiMode() !== 'facebook') {
+        return ['ok' => false, 'error' => 'Pretplata naloga ovim putem važi za Unified/Facebook token (EAA…).'];
+    }
+    if ($igId === '') {
+        return ['ok' => false, 'error' => 'Prvo unesi ID Instagram naloga (ili klikni „Pronađi ID naloga“).'];
+    }
+    $res = igBotGraphPost(igBotApiBase() . '/' . rawurlencode($igId) . '/subscribed_apps', [], '', http_build_query([
+        'subscribed_fields' => 'messages',
+        'access_token' => trim((string)igBotSettings()['access_token']),
+    ]));
+    if (!$res['ok']) {
+        return ['ok' => false, 'error' => $res['error']];
+    }
+    return !empty($res['json']['success']) ? ['ok' => true] : ['ok' => false, 'error' => 'Meta nije potvrdila pretplatu.'];
 }
 
 function igBotNotifyAdmin(string $senderId, string $text, string $why): void
@@ -412,7 +584,8 @@ function igBotMaybeRefreshToken(bool $force = false): array
 {
     $s = igBotSettings();
     $token = trim((string)$s['access_token']);
-    if ($token === '' || !str_contains((string)$s['api_base'], 'graph.instagram.com')) {
+    // Produženje važi samo za Instagram login token (IGAA…); Unified/Facebook token (EAA…) se ne dira.
+    if ($token === '' || igBotApiMode() !== 'instagram' || !str_starts_with($token, 'IGAA')) {
         return ['ok' => false, 'skipped' => true];
     }
     $last = strtotime((string)($s['token_refreshed_at'] ?? $s['updated_at'] ?? '')) ?: 0;

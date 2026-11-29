@@ -9,23 +9,31 @@ Kod: `config/instagram_bot.php`, `public/api/instagram-webhook.php`, admin `publ
 1. Instagram aplikacija → Podešavanja → **Tip naloga** → prebaci na **Profesionalni (Business)**.
 2. Podešavanja → **Poruke i odgovori na priče** → **Kontrole poruka** → uključi **Dozvoli pristup porukama** (povezani alati).
 
-## 2. Meta aplikacija
+## 2. Meta aplikacija (Instagram API with Unified Login)
 
-Nazivi u Meta panelu se povremeno menjaju; traži slične.
+Meta dokumentacija navodi **Instagram API with Unified Login** kao preporučeno podešavanje za nove integracije (nove funkcije izlaze samo za njega), a u novoj aplikaciji panel može da nudi samo **API setup with Unified login**. Prema dokumentaciji (Instagram Platform, Unified Login, verzija v27.0):
 
-1. https://developers.facebook.com → **My Apps → Create app**. Namena: upravljanje porukama na Instagramu (Business).
-2. U aplikaciji dodaj proizvod **Instagram** → **API setup with Instagram login**.
-3. **Generate access tokens** → dodaj svoj Instagram nalog → kopiraj **token** (počinje sa `IGAA…`).
-4. Na istoj stranici (ili App settings) nađi **Instagram app secret** → kopiraj.
-5. **Configure webhooks**:
-   - Callback URL i Verify token: prepiši iz Admin → Instagram bot.
-   - Klikni **Verify and save** (sajt mora biti već ažuriran na serveru).
-   - Uključi (subscribe) polje **messages**.
-6. Dok je aplikacija u **Development** režimu, bot odgovara samo nalozima koji imaju ulogu u aplikaciji (dodaj svoj lični nalog kao Instagram tester i probaj).
+- API je na `graph.facebook.com`, token je **Business Integration System User Access Token** (u panelu „System-user access token (SUAT)“, počinje sa `EAA…`).
+- Zahtevi koriste **ID Instagram naloga** u putanji; `/me` sa ovim tokenom vraća sistemskog korisnika, ne Instagram nalog. ID naloga: `GET /me/assigned_instagram_accounts`.
+- Dozvole: `instagram_basic` i `instagram_manage_messages`.
+- Webhook potpis (`X-Hub-Signature-256`) se računa sa **App Secret** iz **App settings → Basic** (ne „Instagram app secret“).
+- Posle podešavanja webhook-a u panelu, **svaki Instagram nalog mora da se pretplati** na aplikaciju: `POST /<INSTAGRAM_ACCOUNT_ID>/subscribed_apps` sa `subscribed_fields=messages`. Bez toga Meta ne šalje poruke (admin pokazuje „Razgovora 0“ i prazan log).
+- Rok važenja tokena zavisi od konfiguracije (vidi se u pregledu konfiguracije u panelu); bot ga ne produžava sam.
+
+Koraci:
+
+1. https://developers.facebook.com → aplikacija → **API setup with Unified login**.
+2. **Create new configuration** (podrazumevana uključuje `instagram_basic` i `instagram_manage_messages`) → sačuvaj.
+3. **Generate access tokens** → **Add account** → pozovi svoj Instagram Business nalog kao **Instagram Tester**; prihvati poziv na webu: Instagram → Settings → Website permissions → Apps and websites → Tester Invites. Zatim **Generate token** i kopiraj token (prikazuje se samo jednom).
+4. **App settings → Basic** → kopiraj **App secret**.
+5. **Configure webhooks** (na tabu Unified login): Callback URL i Verify token iz admina → **Verify and save** → izaberi polje **messages**.
+6. Admin → Instagram bot: nalepi token i App secret → **Pronađi ID naloga** → **Pretplati nalog na poruke**.
+
+Za starije aplikacije sa „API setup with Instagram login“ i tokenom `IGAA…` bot i dalje radi (graph.instagram.com, Bearer, automatsko produženje tokena).
 
 ## 3. Admin → Instagram bot
 
-1. Nalepi token i app secret, ostavi API adresu `https://graph.instagram.com/v21.0`.
+1. Nalepi token i App secret. Za token `EAA…` bot sam koristi `https://graph.facebook.com/v27.0`; za `IGAA…` ostavi `https://graph.instagram.com/v27.0`.
 2. Upiši dodatna uputstva (cene TOP isticanja, radno vreme podrške…).
 3. **Probaj bota** – vidiš odgovor i podatke sa sajta koje je dobio, bez slanja na Instagram.
 4. Uključi **Bot uključen** i sačuvaj.
@@ -48,7 +56,8 @@ Da bi bot odgovarao svima (ne samo testerima):
 - Ne traži lozinke, kodove ni uplate. Ne obećava otkup ni kupovinu.
 - Prosleđuje tebi (Telegram admina) na ključne reči (čovek, operater, reklamacija, prevara…) ili kada AI proceni. „Vrati botu“ u adminu ponovo uključuje bota u tom razgovoru.
 - Dnevni limit AI odgovora (podešava se).
-- Token se sam produžava (svakih 20 dana, važi ~60 dana).
+- Instagram login token (`IGAA…`) se sam produžava (svakih 20 dana). Unified token (`EAA…`) se ne produžava automatski.
+- Dijagnostika: admin → „Poslednji webhook zahtevi“ (poslednjih 50: potpis OK/ne, object, ID naloga, broj događaja, prvih 80 znakova; bez tokena i tajni).
 - Ista poruka koju Meta pošalje dvaput ne dobija dva odgovora.
 
 ## Testovi

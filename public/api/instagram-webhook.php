@@ -57,6 +57,9 @@ if (!$sigOk) {
     echo 'Bad signature';
     exit;
 }
+if (is_array($payload)) {
+    igBotRememberAccountId($payload);
+}
 
 // Meta očekuje brz odgovor; obrada (AI + slanje) ide posle.
 http_response_code(200);

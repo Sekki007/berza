@@ -108,6 +108,28 @@ igBotSaveSettings(['enabled' => '1', 'handoff_keywords' => 'čovek', 'daily_limi
 $r5 = igBotHandleMessage('U7', 'pitanje', 'm8', $badAi, $fakeSend);
 check($r5['status'] === 'handoff' && str_contains((string)$r5['reply'], 'kolegi'), 'AI greška → ljubazna poruka i prosleđivanje (bez izmišljanja)');
 
+// Režimi slanja: Instagram login (IGAA, graph.instagram.com) i Unified/Facebook (EAA, graph.facebook.com).
+igBotSaveSettings(['enabled' => '1', 'access_token' => 'IGAAinsttoken9999', 'api_base' => 'https://graph.instagram.com/v27.0', 'ig_account_id' => '', 'handoff_keywords' => 'čovek', 'daily_limit' => 50]);
+$req = igBotBuildSendRequest('IGSID1', 'zdravo');
+check(igBotApiMode() === 'instagram' && $req['url'] === 'https://graph.instagram.com/v27.0/me/messages' && $req['bearer'] === 'IGAAinsttoken9999' && $req['body'] === ['recipient' => ['id' => 'IGSID1'], 'message' => ['text' => 'zdravo']], 'Instagram login: graph.instagram.com/me/messages + Bearer');
+igBotSaveSettings(['enabled' => '1', 'api_base' => 'https://graph.instagram.com/v27.0', 'ig_account_id' => '1784140000', 'handoff_keywords' => 'čovek', 'daily_limit' => 50]);
+check(igBotBuildSendRequest('IGSID1', 'x')['url'] === 'https://graph.instagram.com/v27.0/1784140000/messages', 'Instagram login sa poznatim ID-jem: /<IG_ID>/messages');
+check(igBotMaybeRefreshToken(true)['skipped'] ?? false ? false : true, 'IGAA token: produženje se pokušava (mreža može da odbije)');
+
+igBotSaveSettings(['enabled' => '1', 'access_token' => 'EAAQunifiedtoken77', 'api_base' => 'https://graph.instagram.com/v21.0', 'ig_account_id' => '', 'handoff_keywords' => 'čovek', 'daily_limit' => 50]);
+check(igBotApiMode() === 'facebook' && igBotApiBase() === 'https://graph.facebook.com/v27.0', 'EAA token automatski prelazi na graph.facebook.com/v27.0');
+$noId = igBotBuildSendRequest('IGSID1', 'x');
+check(empty($noId['ok']) && str_contains((string)$noId['error'], 'ID Instagram naloga'), 'Unified bez ID-ja naloga: jasna greška, ne šalje na /me');
+igBotRememberAccountId(['object' => 'instagram', 'entry' => [['id' => '17841455555555555', 'messaging' => []]]]);
+check(igBotSettings()['ig_account_id'] === '17841455555555555', 'ID naloga se pamti iz entry.id webhook-a');
+$fb = igBotBuildSendRequest('IGSID2', 'ćao');
+check($fb['ok'] && $fb['url'] === 'https://graph.facebook.com/v27.0/17841455555555555/messages?access_token=EAAQunifiedtoken77' && $fb['bearer'] === '' && $fb['body']['recipient']['id'] === 'IGSID2', 'Unified: POST graph.facebook.com/v27.0/<IG_ID>/messages?access_token=…');
+check(igBotMaybeRefreshToken(true)['skipped'] === true, 'EAA token se ne produžava preko Instagram endpointa');
+$longText = str_repeat('š', 900);
+check(strlen((string)igBotBuildSendRequest('U', $longText)['body']['message']['text']) <= 1000, 'tekst poruke najviše 1000 bajtova (UTF-8)');
+igBotRememberAccountId(['entry' => [['id' => 'nije-broj']]]);
+check(igBotSettings()['ig_account_id'] === '17841455555555555', 'neispravan entry.id ne prepisuje sačuvani ID');
+
 // Dijagnostički log webhook-a: bez tajni, najviše 50 unosa, tekst do 80 znakova.
 writeJsonFile('instagram_webhook_log.json', []);
 $long = str_repeat('a', 200);
