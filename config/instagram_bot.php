@@ -122,7 +122,17 @@ function igBotParseEvents(array $payload): array
             continue;
         }
         $ownId = (string)($entry['id'] ?? '');
-        foreach ((array)($entry['messaging'] ?? []) as $ev) {
+        if ($ownId === '0') {
+            continue; // probni primer iz Meta panela (dugme „Test“), nije prava poruka
+        }
+        // Unified Login / Facebook Login for Business: entry.changes[{field, value}].
+        $events = (array)($entry['messaging'] ?? []);
+        foreach ((array)($entry['changes'] ?? []) as $change) {
+            if (is_array($change) && ($change['field'] ?? '') === 'messages' && is_array($change['value'] ?? null)) {
+                $events[] = $change['value'];
+            }
+        }
+        foreach ($events as $ev) {
             if (!is_array($ev) || !is_array($ev['message'] ?? null)) {
                 continue;
             }
@@ -683,6 +693,108 @@ function igBotWebhookLog(): array
 {
     $log = readJsonFile(igBotWebhookLogFilename());
     return array_reverse(array_values(array_filter(is_array($log) ? $log : [], 'is_array')));
+}
+
+function igBotPollStateFilename(): string
+{
+    return 'instagram_poll_state.json';
+}
+
+/**
+ * Rezerva kad webhook ne dostavlja poruke (Meta: „Temporary limitation for messaging webhooks“):
+ * Conversations API — GET /{ig-user-id}/conversations?fields=messages{id,created_time,from,to,message}
+ * na graph.facebook.com sa Unified tokenom. Prvo pokretanje samo zapamti postojeće poruke (bez odgovora).
+ * Odgovara samo na poruke korisnika posle kojih nalog još nije odgovorio.
+ *
+ * @param callable|null $fetch test zamena: fn(string $url): ?array (JSON)
+ * @return array{ok:bool,error?:string,baseline?:bool,checked:int,new:int,handled:int}
+ */
+function igBotPollConversations(?callable $fetch = null, ?callable $ai = null, ?callable $send = null): array
+{
+    $report = ['ok' => true, 'checked' => 0, 'new' => 0, 'handled' => 0];
+    $s = igBotSettings();
+    $igId = trim((string)($s['ig_account_id'] ?? ''));
+    if (igBotApiMode() !== 'facebook' || $igId === '') {
+        return ['ok' => false, 'error' => 'Za proveru razgovora treba Unified token (EAA…) i ID Instagram naloga.'] + $report;
+    }
+    if ($fetch === null && !igBotReady()) {
+        return ['ok' => false, 'error' => 'Bot nije spreman (uključen, token, secret, OpenAI).'] + $report;
+    }
+    $url = igBotApiBase() . '/' . rawurlencode($igId) . '/conversations?' . http_build_query([
+        'fields' => 'messages{id,created_time,from,to,message}',
+        'access_token' => trim((string)$s['access_token']),
+    ]);
+    if ($fetch !== null) {
+        $json = $fetch($url);
+    } else {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 10]);
+        $resp = curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        $json = is_string($resp) ? json_decode($resp, true) : null;
+        if ($code !== 200) {
+            $msg = is_array($json) ? (string)($json['error']['message'] ?? '') : '';
+            return ['ok' => false, 'error' => 'Conversations API HTTP ' . $code . ($msg !== '' ? ': ' . mb_substr($msg, 0, 200) : '')] + $report;
+        }
+    }
+    if (!is_array($json)) {
+        return ['ok' => false, 'error' => 'Conversations API nije vratio JSON.'] + $report;
+    }
+
+    $state = readJsonFile(igBotPollStateFilename());
+    $baseline = empty($state['initialized_at']);
+    $since = $baseline ? time() : (strtotime((string)$state['initialized_at']) ?: time());
+    $conv = igBotConversations();
+    $seen = array_flip($conv['seen']);
+    $todo = [];
+    foreach ((array)($json['data'] ?? []) as $c) {
+        $msgs = (array)($c['messages']['data'] ?? []);
+        // Najnovije prvo: uzmi poruke korisnika do prve poruke našeg naloga.
+        $pending = [];
+        foreach ($msgs as $m) {
+            if (!is_array($m)) {
+                continue;
+            }
+            $report['checked']++;
+            $from = (string)($m['from']['id'] ?? '');
+            if ($from === $igId || $from === '') {
+                break;
+            }
+            $pending[] = $m;
+        }
+        foreach (array_reverse($pending) as $m) {
+            $mid = (string)($m['id'] ?? '');
+            $at = strtotime((string)($m['created_time'] ?? '')) ?: 0;
+            if ($mid === '' || isset($seen[$mid]) || $baseline || $at < $since - 5) {
+                continue;
+            }
+            $todo[] = ['sender' => (string)$m['from']['id'], 'text' => mb_substr(trim((string)($m['message'] ?? '')) ?: '[korisnik je poslao sliku ili prilog]', 0, 1000), 'mid' => $mid];
+        }
+    }
+    if ($baseline) {
+        // Zapamti sve postojeće poruke da im ne odgovaramo naknadno.
+        foreach ((array)($json['data'] ?? []) as $c) {
+            foreach ((array)($c['messages']['data'] ?? []) as $m) {
+                if (is_array($m) && !empty($m['id'])) {
+                    $conv['seen'][] = (string)$m['id'];
+                }
+            }
+        }
+        igBotSaveConversations($conv);
+        writeJsonFile(igBotPollStateFilename(), ['initialized_at' => date('c'), 'last_run' => date('c')]);
+        return $report + ['baseline' => true];
+    }
+    $report['new'] = count($todo);
+    foreach ($todo as $ev) {
+        $r = igBotHandleMessage($ev['sender'], $ev['text'], $ev['mid'], $ai, $send);
+        if (($r['status'] ?? '') !== 'duplicate') {
+            $report['handled']++;
+        }
+    }
+    $state['last_run'] = date('c');
+    writeJsonFile(igBotPollStateFilename(), $state);
+    return $report;
 }
 
 function igBotReleaseHandoff(string $sender): void

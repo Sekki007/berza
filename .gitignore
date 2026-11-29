@@ -35,3 +35,4 @@ Thumbs.db
 /data/instagram_bot.json
 /data/instagram_conversations.json
 /data/instagram_webhook_log.json
+/data/instagram_poll_state.json

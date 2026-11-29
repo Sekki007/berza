@@ -16,7 +16,7 @@ $_SERVER['HTTPS'] = '';
 
 $dataDir = dirname(__DIR__) . '/data';
 $restore = [];
-foreach (['instagram_bot.json', 'instagram_conversations.json', 'instagram_webhook_log.json'] as $f) {
+foreach (['instagram_bot.json', 'instagram_conversations.json', 'instagram_webhook_log.json', 'instagram_poll_state.json'] as $f) {
     $restore[$dataDir . '/' . $f] = is_file($dataDir . '/' . $f) ? (string)file_get_contents($dataDir . '/' . $f) : null;
 }
 register_shutdown_function(static function () use ($restore): void {
@@ -129,6 +129,40 @@ $longText = str_repeat('š', 900);
 check(strlen((string)igBotBuildSendRequest('U', $longText)['body']['message']['text']) <= 1000, 'tekst poruke najviše 1000 bajtova (UTF-8)');
 igBotRememberAccountId(['entry' => [['id' => 'nije-broj']]]);
 check(igBotSettings()['ig_account_id'] === '17841455555555555', 'neispravan entry.id ne prepisuje sačuvani ID');
+
+// Unified Login: poruka u obliku entry.changes[{field: messages, value}]; probni primer (entry.id 0) se preskače.
+$chP = ['object' => 'instagram', 'entry' => [['id' => '17841455555555555', 'time' => 1, 'changes' => [['field' => 'messages', 'value' => ['sender' => ['id' => 'U77'], 'recipient' => ['id' => '17841455555555555'], 'timestamp' => '1', 'message' => ['mid' => 'mc1', 'text' => 'Ima li iPhone 15?']]]]]]];
+$chEv = igBotParseEvents($chP);
+check(count($chEv) === 1 && $chEv[0]['sender'] === 'U77' && $chEv[0]['text'] === 'Ima li iPhone 15?', 'poruka u obliku „changes“ se čita');
+$sample = ['object' => 'instagram', 'entry' => [['id' => '0', 'time' => 1, 'changes' => [['field' => 'messages', 'value' => ['sender' => ['id' => '12334'], 'recipient' => ['id' => '23245'], 'message' => ['mid' => 'random_mid', 'text' => 'random_text']]]]]]];
+check(igBotParseEvents($sample) === [], 'probni primer iz Meta panela (entry.id 0) ne dobija odgovor');
+
+// Rezerva: Conversations API (kad webhook ne stiže).
+writeJsonFile('instagram_poll_state.json', []);
+igBotSaveSettings(['enabled' => '1', 'access_token' => 'EAAQunifiedtoken77', 'api_base' => 'https://graph.facebook.com/v27.0', 'ig_account_id' => '17841455555555555', 'handoff_keywords' => 'čovek', 'daily_limit' => 50]);
+$now = gmdate('Y-m-d\\TH:i:s+0000');
+$convJson = static function (array $msgs): array {
+    return ['data' => [['id' => 'c1', 'messages' => ['data' => $msgs]]]];
+};
+$old = [['id' => 'old1', 'created_time' => '2026-01-01T10:00:00+0000', 'from' => ['id' => 'U50', 'username' => 'pera'], 'message' => 'stara poruka']];
+$polledUrl = '';
+$base = igBotPollConversations(static function (string $u) use (&$polledUrl, $convJson, $old) { $polledUrl = $u; return $convJson($old); }, $fakeAi, $fakeSend);
+check(!empty($base['baseline']) && str_contains($polledUrl, 'graph.facebook.com/v27.0/17841455555555555/conversations?fields=messages%7Bid%2Ccreated_time%2Cfrom%2Cto%2Cmessage%7D'), 'prvo pokretanje samo pamti (Conversations API, dokumentovan upit)');
+$sentBefore = count($sentTo);
+$new = [
+    ['id' => 'new1', 'created_time' => gmdate('Y-m-d\TH:i:s+0000', time() + 2), 'from' => ['id' => 'U50', 'username' => 'pera'], 'message' => 'Koliko vredi iPhone 15?'],
+    ['id' => 'old1', 'created_time' => '2026-01-01T10:00:00+0000', 'from' => ['id' => 'U50', 'username' => 'pera'], 'message' => 'stara poruka'],
+];
+$p2 = igBotPollConversations(static fn(string $u) => $convJson($new), $fakeAi, $fakeSend);
+check($p2['new'] === 1 && $p2['handled'] === 1 && count($sentTo) === $sentBefore + 1 && end($sentTo)[0] === 'U50', 'nova poruka dobija odgovor, stara ne');
+$p3 = igBotPollConversations(static fn(string $u) => $convJson($new), $fakeAi, $fakeSend);
+check($p3['new'] === 0 && count($sentTo) === $sentBefore + 1, 'ista poruka se ne obrađuje dvaput');
+$replied = [
+    ['id' => 'biz1', 'created_time' => gmdate('Y-m-d\TH:i:s+0000', time() + 5), 'from' => ['id' => '17841455555555555'], 'message' => 'odgovorio sam ručno'],
+    ['id' => 'new2', 'created_time' => gmdate('Y-m-d\TH:i:s+0000', time() + 3), 'from' => ['id' => 'U51'], 'message' => 'pitanje'],
+];
+$p4 = igBotPollConversations(static fn(string $u) => $convJson($replied), $fakeAi, $fakeSend);
+check($p4['new'] === 0, 'ako je nalog već odgovorio, bot ne odgovara');
 
 // Dijagnostički log webhook-a: bez tajni, najviše 50 unosa, tekst do 80 znakova.
 writeJsonFile('instagram_webhook_log.json', []);

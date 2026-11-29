@@ -55,7 +55,9 @@ foreach ($log as $w) {
         $problems[] = 'Potpis se ne poklapa: u adminu nije pravi App secret (Unified: App settings → Basic → App secret).';
     }
     if (!empty($w['signature_ok']) && (int)($w['events'] ?? 0) === 0) {
-        $problems[] = 'Stiže POST, ali bez poruke u obliku „messaging“ (ključevi: ' . implode(',', (array)($w['entry_keys'] ?? [])) . ').';
+        $problems[] = in_array('0', (array)($w['entry_ids'] ?? []), true)
+            ? 'Stigla je samo PROBNA poruka iz Meta panela (nalog=0). Prave poruke ne stižu: vidi „Temporary limitation for messaging webhooks“ (docs/instagram-bot.md) i uključi rezervnu proveru (tools/instagram_poll.php).'
+            : 'Stiže POST bez prepoznate poruke (ključevi: ' . implode(',', (array)($w['entry_keys'] ?? [])) . ').';
     }
 }
 if ($log !== [] && !$postSeen) {
@@ -126,6 +128,10 @@ if (in_array('--ai', $argv, true)) {
         $problems[] = 'AI ne odgovara: ' . ($g['error'] ?? '');
     }
 }
+
+echo "\n=== 6. Rezervna provera razgovora (Conversations API)\n";
+$poll = readJsonFile(igBotPollStateFilename());
+echo !empty($poll['initialized_at']) ? 'uključena od ' . $poll['initialized_at'] . ', poslednje pokretanje ' . ($poll['last_run'] ?? '?') . "\n" : "nije pokrenuta (cron: php tools/instagram_poll.php svaki minut)\n";
 
 echo "\n=== ZAKLJUČAK\n";
 if ($problems === []) {

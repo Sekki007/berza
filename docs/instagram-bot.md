@@ -18,6 +18,9 @@ Meta dokumentacija navodi **Instagram API with Unified Login** kao preporučeno 
 - Dozvole: `instagram_basic` i `instagram_manage_messages`.
 - Webhook potpis (`X-Hub-Signature-256`) se računa sa **App Secret** iz **App settings → Basic** (ne „Instagram app secret“).
 - Posle podešavanja webhook-a u panelu, **svaki Instagram nalog mora da se pretplati** na aplikaciju: `POST /<INSTAGRAM_ACCOUNT_ID>/subscribed_apps` sa `subscribed_fields=messages`. Bez toga Meta ne šalje poruke (admin pokazuje „Razgovora 0“ i prazan log).
+- **Privremeno ograničenje (Meta: „Temporary limitation for messaging webhooks“):** ako je Instagram nalog povezan sa Facebook stranicom, a pri povezivanju nije podeljena i ta stranica, aplikacija možda **neće dobijati poruke**. Uspešna pretplata i probna poruka iz panela to ne potvrđuju. Rešenje po dokumentaciji: posebna Unified konfiguracija koja traži i povezanu Facebook stranicu i dozvolu `pages_show_list` (prijava preko Facebook-a), pa ponovno povezivanje sa izborom i naloga i stranice i novi token. Do tada bot može da čita poruke preko **Conversations API-ja** (`tools/instagram_poll.php`, cron svaki minut).
+- Webhook poruke kod Unified Login-a stižu u obliku `entry[].changes[{field: "messages", value}]`; bot čita i taj i stari oblik `messaging`. Probni primer iz panela (`entry.id` = 0) se ne odgovara.
+- Prema dokumentaciji, aplikacija mora biti **Live** da bi dobijala obaveštenja za korisnike aplikacije.
 - Rok važenja tokena zavisi od konfiguracije (vidi se u pregledu konfiguracije u panelu); bot ga ne produžava sam.
 
 Koraci:
@@ -30,6 +33,16 @@ Koraci:
 6. Admin → Instagram bot: nalepi token i App secret → **Pronađi ID naloga** → **Pretplati nalog na poruke**.
 
 Za starije aplikacije sa „API setup with Instagram login“ i tokenom `IGAA…` bot i dalje radi (graph.instagram.com, Bearer, automatsko produženje tokena).
+
+### Rezervna provera poruka (kad webhook ne stiže)
+
+```bash
+sudo -u www-data php tools/instagram_poll.php
+crontab -u www-data -e
+# * * * * * cd /var/www/berza && php tools/instagram_poll.php >> /tmp/instagram_poll.log 2>&1
+```
+
+Prvo pokretanje samo zapamti postojeće poruke (ne odgovara na stare). Posle toga, svakog minuta: nove poruke korisnika, na koje nalog još nije odgovorio, dobijaju odgovor bota. Ista poruka se ne obrađuje dvaput, ni ako kasnije stigne i preko webhook-a.
 
 ## 3. Admin → Instagram bot
 
