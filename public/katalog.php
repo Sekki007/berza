@@ -341,6 +341,7 @@ require __DIR__ . '/partials/layout-start.php';
         <div>
             <h2>Prodaješ telefon?</h2>
             <p>Izaberi model iz kataloga. Brend i naziv se popune, a stanje, cena, grad, opis i fotografije ostaju tvoji.</p>
+            <p style="margin-top:6px;"><a href="/procena">Ne znaš koliko da tražiš? Proceni telefon →</a></p>
         </div>
         <a href="<?= isLoggedIn() ? '/postavi-oglas' : '/prijava?next=' . rawurlencode('/postavi-oglas') ?>">Postavite oglas</a>
     </aside>

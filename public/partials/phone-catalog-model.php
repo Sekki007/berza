@@ -136,6 +136,9 @@ require __DIR__ . '/layout-start.php';
                 <a class="pcat-btn" href="#pcat-ads-title">Pogledaj <?= (int)$stats['active'] ?> <?= $stats['active'] === 1 ? 'oglas' : 'oglasa' ?></a>
             <?php endif; ?>
             <a class="pcat-btn<?= $stats['active'] > 0 ? ' pcat-btn-ghost' : '' ?>" href="<?= h($postHref) ?>">Prodaj svoj <?= h($model['name']) ?></a>
+            <?php if ((int)$stats['fixed'] > 0): ?>
+                <p style="margin:8px 0 0;font-size:14px;"><a href="<?= h('/procena?model=' . rawurlencode((string)$model['id'])) ?>">Koliko vredi tvoj <?= h($model['name']) ?>? Proceni →</a></p>
+            <?php endif; ?>
             <p class="pcat-stats-note"><?= h(phoneCatalogPriceMethodology()) ?></p>
         </aside>
     </header>

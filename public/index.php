@@ -46,6 +46,10 @@ if (preg_match('#^/(postavi-oglas|dodaj-oglas)/?$#', $requestPath) === 1) {
     require __DIR__ . '/ad_form.php';
     exit;
 }
+if (preg_match('#^/procena/?$#', $requestPath) === 1) {
+    require __DIR__ . '/procena.php';
+    exit;
+}
 if (preg_match('#^/katalog/?$#', $requestPath) === 1 || $requestPath === '/katalog.php') {
     require __DIR__ . '/katalog.php';
     exit;

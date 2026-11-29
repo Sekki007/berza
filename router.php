@@ -106,6 +106,11 @@ if ($uri === '/sitemap.xml' || $uri === '/sitemap.php') {
     exit;
 }
 
+if ($uri === '/procena' || $uri === '/procena/') {
+    require __DIR__ . '/public/procena.php';
+    exit;
+}
+
 if ($uri === '/katalog' || $uri === '/katalog/' || $uri === '/katalog.php') {
     require __DIR__ . '/public/katalog.php';
     exit;

@@ -144,3 +144,19 @@ Ili u adminu: **Katalog telefona → Čišćenje kataloga**.
 - **Bez oglasa**: svaki model bez ijednog oglasa (ni aktivan, ni prodat), uključujući i one sa proizvođačkim specifikacijama. `--junk-only` ih preskače.
 - Oglasi kojima je veza skinuta (`cleanup`) ponovo se povezuju sa `php tools/ai_fill_phone_specs.php --apply`.
 - Oglasi se ne menjaju, osim što se oglasu obrisanog modela skida veza (`phone_model_link.method = cleanup`).
+
+## Procena vrednosti (`/procena`)
+
+Procena se računa **samo iz oglasa na sajtu** (`config/price_estimate.php`):
+
+1. Aktivni oglasi istog modela sa fiksnom cenom. Ne računaju se „po dogovoru“, prodati, „za delove/oštećeno“ i „kupujem“. Prvo ista memorija; ako je manje od 3 oglasa, sve memorije (niža pouzdanost).
+2. Cena svakog oglasa svodi se na „kao novo, baterija 95%+“ prema stanju i bateriji iz tog oglasa, odbacuju se ekstremne cene (pri 5+ oglasa), uzima se medijana.
+3. Primenjuje se stanje korisnika, baterija (90–94% −4%, 85–89% −9%, 80–84% −15%, ispod 80% −22%, ne znam −5%) i **odbici za oštećenja**: ekran −20%, staklo pozadi (kapak) −10%, Face ID/otisak −25%, kamera −15%, kućište −5%, neoriginalni deo −10%, voda −30%. Kutija +2%, račun/garancija +3%. Ukupni faktor oštećenja ne pada ispod 30%.
+4. Zaključan telefon (iCloud/Google) se ne procenjuje. Bez oglasa nema procene.
+5. Raspon: ±6% (8+ oglasa, visoka pouzdanost), ±9% (4–7, srednja), ±15% (1–3, niska); +4% kad se računa iz svih memorija.
+
+Procenti su u funkcijama `priceEstimateConditions()`, `priceEstimateBatteryBands()` i `priceEstimateAdjustments()`. Dugme „Postavi oglas za X €“ otvara formu sa modelom, memorijom i cenom (`/postavi-oglas?katalog=…&cena=…&memorija=…`).
+
+```bash
+php tests/price_estimate_test.php
+```

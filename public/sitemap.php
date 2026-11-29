@@ -36,6 +36,7 @@ $staticPages = [
     ['/postavi-oglas', '0.6', 'weekly'],
     ['/oglasi', '0.9', 'daily'],
     ['/katalog', '0.8', 'daily'],
+    ['/procena', '0.8', 'weekly'],
     ['/vodici', '0.7', 'weekly'],
     ['/servisi', '0.9', 'daily'],
     ['/provera-imei', '0.8', 'monthly'],
