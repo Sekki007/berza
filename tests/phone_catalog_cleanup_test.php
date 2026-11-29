@@ -172,6 +172,25 @@ check(($typed2['phone_model_id'] ?? '') === 'apple-iphone-17-pro-max', 'drugači
 $typed3 = phoneCatalogAssignmentFromPost(['phone_model_id' => ''], 'telefon', 'phone', '', 'Apple', '17 Pro');
 check(($typed3['phone_model_id'] ?? null) !== 'apple-iphone-17-pro-max', '„17 Pro“ se ne vezuje za „17 Pro Max“');
 
+// „Redmi Note 17 Pro“ ne sme pasti pod „iPhone 17 Pro“ preko opšteg naziva „17 pro“.
+$raw = phoneCatalogLoadRawDocument();
+$raw['models'][] = ['id' => 'apple-iphone-17-pro', 'brand' => 'Apple', 'brand_slug' => 'apple', 'name' => 'iPhone 17 Pro', 'slug' => 'iphone-17-pro', 'source_ids' => ['site-ads'], 'aliases' => ['iphone 17 pro', '17 pro']];
+phoneCatalogWriteBundle(phoneCatalogNormalizeBundle($raw));
+phoneCatalogResetCache();
+$redmi = array_merge($base, ['id' => $dirtyAdId + 10, 'title' => 'Xiaomi redmi note 17 pro 5g 6/256gb', 'brand' => 'Ostalo', 'model' => 'redmi note 17 pro 5g', 'price' => 300]);
+check((phoneCatalogMatchAd($redmi)['model_id'] ?? null) !== 'apple-iphone-17-pro', 'Redmi Note 17 Pro se ne vezuje za iPhone 17 Pro');
+$redmiApple = array_merge($redmi, ['brand' => 'Apple']);
+check((phoneCatalogMatchAd($redmiApple)['model_id'] ?? null) !== 'apple-iphone-17-pro', 'ni kad je prodavac greškom izabrao marku Apple');
+$iphoneShort = array_merge($base, ['id' => $dirtyAdId + 11, 'title' => 'Apple 17 Pro 256GB', 'brand' => 'Apple', 'model' => '17 Pro', 'price' => 1000]);
+check((phoneCatalogMatchAd($iphoneShort)['model_id'] ?? null) === 'apple-iphone-17-pro', '„Apple 17 Pro“ i dalje se prepoznaje');
+check(phoneCatalogAliasIsGeneric(['17', 'pro']) && !phoneCatalogAliasIsGeneric(['s25']) && !phoneCatalogAliasIsGeneric(['13t']), 'opšti naziv: „17 pro“ da, „s25“ i „13t“ ne');
+// Postojeća pogrešna veza se ispravlja.
+$ads = readJsonFile('ads.json');
+$ads[] = array_merge($redmi, ['phone_model_id' => 'apple-iphone-17-pro', 'phone_model_link' => ['method' => 'auto']]);
+writeJsonFile('ads.json', $ads);
+$re = phoneCatalogRecheckLinks(true);
+check($re['unlinked'] >= 1 && empty(getAdById($dirtyAdId + 10)['phone_model_id']), 'recheck skida pogrešnu vezu sa Xiaomi oglasa');
+
 if ($failed > 0) {
     echo "\n{$failed} provera nije prošlo.\n";
     exit(1);

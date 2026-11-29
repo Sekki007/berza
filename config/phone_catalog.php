@@ -572,6 +572,9 @@ function phoneCatalogMatchAd(array $ad): array
         return $none;
     }
 
+    // Tekst oglasa bez polja marke (ako je prodavac izabrao pogrešnu marku).
+    $textTokens = phoneCatalogTokens(phoneCatalogFold((string)($ad['model'] ?? '') . ' ' . (string)($ad['title'] ?? '')));
+
     $best = null;
     $bestLen = 0;
     $tie = false;
@@ -583,6 +586,11 @@ function phoneCatalogMatchAd(array $ad): array
         }
         foreach ($model['aliases'] as $aliasTokens) {
             if (!is_array($aliasTokens) || !phoneCatalogAliasMatches($aliasTokens, $haystack)) {
+                continue;
+            }
+            // Opšti naziv („17 pro“) važi samo ako tekst oglasa pominje marku ili seriju
+            // (iPhone/Apple), inače bi „Redmi Note 17 Pro“ pao pod „iPhone 17 Pro“.
+            if (phoneCatalogAliasIsGeneric($aliasTokens) && !phoneCatalogTextMentionsBrand($modelBrand, $textTokens)) {
                 continue;
             }
             $len = count($aliasTokens);
@@ -624,6 +632,100 @@ function phoneCatalogMatchAd(array $ad): array
         'alias' => $bestAlias,
         'reason' => 'tacan_naziv',
     ];
+}
+
+/** Naziv bez ijedne prepoznatljive reči: samo brojevi, memorija i pro/max/plus… */
+function phoneCatalogAliasIsGeneric(array $aliasTokens): bool
+{
+    static $generic = ['pro', 'max', 'plus', 'mini', 'ultra', 'lite', 'fe', 'se', 'air', 'edge', 'neo', 'prime', 'note',
+        '5g', '4g', 'lte', 'e', 'sim', 'esim', 'dual', 'free', 'novo', 'nov', 'nova', 'polovan', 'vakum', 'and', 'i'];
+    foreach ($aliasTokens as $token) {
+        $token = (string)$token;
+        if (ctype_digit($token) || in_array($token, $generic, true) || preg_match('/^\d+(gb|tb|mb|bg|b)$/', $token) === 1) {
+            continue;
+        }
+        return false;
+    }
+    return true;
+}
+
+/** Da li tekst oglasa (model + naslov) pominje marku ili njenu seriju. */
+function phoneCatalogTextMentionsBrand(string $brandFolded, array $textTokens): bool
+{
+    $series = [
+        'apple' => ['apple', 'iphone'],
+        'samsung' => ['samsung', 'galaxy'],
+        'google' => ['google', 'pixel'],
+        'xiaomi' => ['xiaomi', 'redmi', 'poco', 'mi'],
+        'huawei' => ['huawei', 'mate', 'nova'],
+        'motorola' => ['motorola', 'moto', 'razr', 'edge'],
+        'oneplus' => ['oneplus', 'nord'],
+        'honor' => ['honor', 'magic'],
+    ];
+    $words = $series[$brandFolded] ?? [$brandFolded];
+    foreach ($textTokens as $token) {
+        if (in_array((string)$token, $words, true)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Ponovo proveri automatske veze oglasa (posle izmene pravila poklapanja):
+ * pogrešna veza se prebacuje na tačan model ili skida. Veze koje je prodavac
+ * izabrao iz liste se ne diraju.
+ *
+ * @return array{checked:int,ok:int,relinked:int,unlinked:int,rows:list<array<string,mixed>>}
+ */
+function phoneCatalogRecheckLinks(bool $apply): array
+{
+    $ads = readJsonFile('ads.json');
+    $report = ['checked' => 0, 'ok' => 0, 'relinked' => 0, 'unlinked' => 0, 'rows' => []];
+    $changed = false;
+    foreach ($ads as &$ad) {
+        if (!is_array($ad)) {
+            continue;
+        }
+        $current = trim((string)($ad['phone_model_id'] ?? ''));
+        $method = is_array($ad['phone_model_link'] ?? null) ? (string)($ad['phone_model_link']['method'] ?? '') : '';
+        if ($current === '' || !in_array($method, ['auto', 'migration'], true)) {
+            continue;
+        }
+        $report['checked']++;
+        $match = phoneCatalogMatchAd($ad);
+        $target = ($match['status'] ?? '') === 'linked' ? (string)$match['model_id'] : '';
+        if ($target === $current) {
+            $report['ok']++;
+            continue;
+        }
+        $row = ['id' => (int)($ad['id'] ?? 0), 'title' => (string)($ad['title'] ?? ''), 'from' => $current, 'to' => $target];
+        if (count($report['rows']) < 100) {
+            $report['rows'][] = $row;
+        }
+        if ($target !== '') {
+            $report['relinked']++;
+            if ($apply) {
+                $ad['phone_model_id'] = $target;
+                $ad['phone_variant_id'] = $match['variant_id'];
+                $ad['phone_model_link'] = ['method' => 'auto', 'confidence' => 'exact', 'at' => date('Y-m-d H:i:s'), 'model_id' => $target, 'variant_id' => $match['variant_id'], 'alias' => $match['alias']];
+                $changed = true;
+            }
+        } else {
+            $report['unlinked']++;
+            if ($apply) {
+                $ad['phone_model_id'] = null;
+                $ad['phone_variant_id'] = null;
+                $ad['phone_model_link'] = ['method' => 'recheck', 'at' => date('Y-m-d H:i:s'), 'was' => $current];
+                $changed = true;
+            }
+        }
+    }
+    unset($ad);
+    if ($apply && $changed) {
+        writeJsonFile('ads.json', $ads);
+    }
+    return $report;
 }
 
 /** @param list<string> $alias @param list<string> $haystack */

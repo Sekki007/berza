@@ -7,6 +7,7 @@ declare(strict_types=1);
  *
  *   php tools/link_phone_models.php
  *   php tools/link_phone_models.php --apply
+ *   php tools/link_phone_models.php --recheck [--apply]   (ispravi pogrešne automatske veze)
  *
  * Dry-run je podrazumevan i ništa ne upisuje. --apply dodaje samo
  * phone_model_id, phone_variant_id, phone_storage_norm i phone_model_link.
@@ -20,6 +21,20 @@ require_once dirname(__DIR__) . '/config/bootstrap.php';
 
 $apply = in_array('--apply', $argv, true);
 $force = in_array('--force', $argv, true);
+
+if (in_array('--recheck', $argv, true)) {
+    // Proveri postojeće automatske veze (npr. Xiaomi oglas vezan za iPhone) i ispravi.
+    $r = phoneCatalogRecheckLinks($apply);
+    echo ($apply ? 'APPLY' : 'DRY-RUN') . " recheck\n";
+    echo 'provereno ' . $r['checked'] . ', ispravno ' . $r['ok'] . ', prebačeno ' . $r['relinked'] . ', skinuta veza ' . $r['unlinked'] . "\n";
+    foreach ($r['rows'] as $row) {
+        echo ' - #' . $row['id'] . ' ' . $row['title'] . ': ' . $row['from'] . ' -> ' . ($row['to'] !== '' ? $row['to'] : '(bez modela)') . "\n";
+    }
+    if (!$apply) {
+        echo "Ništa nije upisano. Za upis: php tools/link_phone_models.php --recheck --apply\n";
+    }
+    exit(0);
+}
 $ads = getAllAds();
 $plan = phoneCatalogPlanLinks($ads, $apply, $force);
 $summary = $plan['summary'];
