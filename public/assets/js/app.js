@@ -115,61 +115,95 @@
     function open() {
       overlay.classList.add('open');
       drawer.classList.add('open');
+      drawer.setAttribute('aria-hidden', 'false');
+      openBtn.setAttribute('aria-expanded', 'true');
       document.body.classList.add('drawer-open');
       document.body.style.overflow = 'hidden';
+      var focusTarget = closeBtn || drawer.querySelector('button, [href], input, select, textarea');
+      if (focusTarget && typeof focusTarget.focus === 'function') {
+        try { focusTarget.focus(); } catch (e) {}
+      }
     }
-    function close() {
+    function close(restoreFocus) {
       overlay.classList.remove('open');
       drawer.classList.remove('open');
+      drawer.setAttribute('aria-hidden', 'true');
+      openBtn.setAttribute('aria-expanded', 'false');
       document.body.classList.remove('drawer-open');
       if (!document.body.classList.contains('account-menu-open')) {
         document.body.style.overflow = '';
       }
+      if (restoreFocus && typeof openBtn.focus === 'function') {
+        try { openBtn.focus(); } catch (e) {}
+      }
     }
 
     openBtn.addEventListener('click', open);
-    if (closeBtn) closeBtn.addEventListener('click', close);
-    if (applyBtn) applyBtn.addEventListener('click', function () { filterAds(); close(); });
-    overlay.addEventListener('click', close);
+    if (closeBtn) closeBtn.addEventListener('click', function () { close(true); });
+    if (applyBtn) applyBtn.addEventListener('click', function () { filterAds(); close(false); });
+    overlay.addEventListener('click', function () { close(true); });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && drawer.classList.contains('open')) close();
+      if (e.key === 'Escape' && drawer.classList.contains('open')) close(true);
     });
   }
 
   function initListingFilters() {
     all('[data-filter-form]').forEach(function (form) {
+      function syncCatScope() {
+        const checked = form.querySelector('input[name="browse_cat"]:checked');
+        const val = checked ? (checked.value || 'all') : 'all';
+        form.querySelectorAll('[data-cat-scope]').forEach(function (field) {
+          const scopes = (field.getAttribute('data-cat-scope') || '').split(',').map(function (s) { return s.trim(); });
+          const visible = scopes.indexOf(val) !== -1;
+          field.hidden = !visible;
+        });
+      }
+
       form.querySelectorAll('.filter-chip input[type="radio"]').forEach(function (input) {
         input.addEventListener('change', function () {
           const group = input.closest('.filter-chips');
-          if (!group) return;
-          group.querySelectorAll('.filter-chip').forEach(function (chip) {
-            chip.classList.toggle('is-active', chip.querySelector('input') === input && input.checked);
-          });
+          if (group) {
+            group.querySelectorAll('.filter-chip').forEach(function (chip) {
+              chip.classList.toggle('is-active', chip.querySelector('input') === input && input.checked);
+            });
+          }
+          if (input.name === 'browse_cat') {
+            syncCatScope();
+          }
         });
       });
+
+      syncCatScope();
 
       const presets = form.querySelector('[data-price-presets]');
       if (!presets) return;
       const minInput = form.querySelector('input[name="min_price"]');
       const maxInput = form.querySelector('input[name="max_price"]');
-      presets.querySelectorAll('.filter-preset').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          if (minInput) minInput.value = btn.getAttribute('data-min') || '';
-          if (maxInput) maxInput.value = btn.getAttribute('data-max') || '';
-          presets.querySelectorAll('.filter-preset').forEach(function (b) {
-            b.classList.toggle('is-active', b === btn);
-          });
-        });
-      });
       function syncPresetActive() {
         const min = minInput ? minInput.value : '';
         const max = maxInput ? maxInput.value : '';
         presets.querySelectorAll('.filter-preset').forEach(function (b) {
-          b.classList.toggle('is-active', (b.getAttribute('data-min') || '') === min && (b.getAttribute('data-max') || '') === max);
+          const active = (b.getAttribute('data-min') || '') === min && (b.getAttribute('data-max') || '') === max;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
         });
       }
+      presets.querySelectorAll('.filter-preset').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const isAlready = btn.classList.contains('is-active');
+          if (isAlready) {
+            if (minInput) minInput.value = '';
+            if (maxInput) maxInput.value = '';
+          } else {
+            if (minInput) minInput.value = btn.getAttribute('data-min') || '';
+            if (maxInput) maxInput.value = btn.getAttribute('data-max') || '';
+          }
+          syncPresetActive();
+        });
+      });
       if (minInput) minInput.addEventListener('input', syncPresetActive);
       if (maxInput) maxInput.addEventListener('input', syncPresetActive);
+      syncPresetActive();
     });
   }
 
@@ -853,7 +887,31 @@
     setTitleHint();
     if (!titleManual) fillSuggestedTitle(false);
 
+    function resetSubmittingState() {
+      form.removeAttribute('data-submitting');
+      form.classList.remove('is-publishing');
+      form.querySelectorAll('[type="submit"]').forEach(function (btn) {
+        const orig = btn.getAttribute('data-label');
+        if (orig) btn.textContent = orig;
+      });
+    }
+
+    window.addEventListener('pageshow', function (ev) {
+      if (ev && ev.persisted) resetSubmittingState();
+      else if (form.getAttribute('data-submitting') === '1') resetSubmittingState();
+    });
+
     form.addEventListener('submit', function (e) {
+      if (form.getAttribute('data-photos-busy') === '1') {
+        e.preventDefault();
+        const hint = one('[data-photo-compress-hint]');
+        if (hint) {
+          hint.style.color = '#b45309';
+          hint.textContent = 'Sačekaj trenutak dok se fotografije obrade, pa klikni ponovo.';
+          try { hint.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (err) {}
+        }
+        return;
+      }
       if (form.getAttribute('data-submitting') === '1') {
         e.preventDefault();
         return;
@@ -894,6 +952,11 @@
       const confirmCb = one('[data-price-confirm]', form);
       const fixed = type === 'fixed';
 
+      function currentAdType() {
+        const t = one('[data-form-type]:checked', form);
+        return t ? t.value : 'telefon';
+      }
+
       form.querySelectorAll('.price-type-option').forEach(function (lab) {
         const inp = lab.querySelector('[data-price-type]');
         lab.classList.toggle('is-on', !!(inp && inp.checked));
@@ -909,20 +972,15 @@
       }
       if (priceInput) {
         priceInput.disabled = !fixed;
-        priceInput.required = fixed;
+        priceInput.required = fixed && currentAdType() !== 'servis';
         if (!fixed) priceInput.value = '';
       }
       if (hint) {
-        hint.textContent = fixed ? 'Na sajtu se cena prikazuje u eurima.' : 'Polje za cenu je isključeno.';
+        hint.textContent = fixed ? 'Na sajtu se cena prikazuje u evrima.' : 'Polje za cenu je isključeno.';
       }
 
       function fmt(n) {
         return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-      }
-
-      function currentAdType() {
-        const t = one('[data-form-type]:checked', form);
-        return t ? t.value : 'telefon';
       }
 
       function maxEurForType(adType) {
@@ -1013,10 +1071,7 @@
       }
     }
 
-    all('[data-price-type]', form).forEach(function (el) {
-      el.addEventListener('change', syncPriceUi);
-    });
-    all('[data-price-currency]', form).forEach(function (el) {
+    all('[data-price-type], [data-price-currency], [data-form-type]', form).forEach(function (el) {
       el.addEventListener('change', syncPriceUi);
     });
     const priceInputLive = one('[data-price-input]', form);
@@ -1123,6 +1178,7 @@
 
     const triggers = all('[data-open-account-menu]');
     const closers = all('[data-close-account-menu]');
+    let lastTrigger = null;
 
     function setExpanded(open) {
       triggers.forEach(function (btn) {
@@ -1130,35 +1186,43 @@
       });
     }
 
-    function open() {
+    function open(trigger) {
+      lastTrigger = trigger || document.activeElement;
       menu.classList.add('open');
       overlay.classList.add('open');
       document.body.classList.add('account-menu-open');
       menu.setAttribute('aria-hidden', 'false');
       setExpanded(true);
+      const focusTarget = menu.querySelector('[data-close-account-menu], a, button');
+      if (focusTarget && typeof focusTarget.focus === 'function') {
+        try { focusTarget.focus(); } catch (e) {}
+      }
     }
 
-    function close() {
+    function close(restoreFocus) {
       menu.classList.remove('open');
       overlay.classList.remove('open');
       document.body.classList.remove('account-menu-open');
       menu.setAttribute('aria-hidden', 'true');
       setExpanded(false);
+      if (restoreFocus && lastTrigger && typeof lastTrigger.focus === 'function') {
+        try { lastTrigger.focus(); } catch (e) {}
+      }
     }
 
     triggers.forEach(function (btn) {
       btn.addEventListener('click', function (e) {
         e.preventDefault();
-        if (menu.classList.contains('open')) close();
-        else open();
+        if (menu.classList.contains('open')) close(true);
+        else open(btn);
       });
     });
     closers.forEach(function (btn) {
-      btn.addEventListener('click', close);
+      btn.addEventListener('click', function () { close(true); });
     });
-    overlay.addEventListener('click', close);
+    overlay.addEventListener('click', function () { close(true); });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && menu.classList.contains('open')) close();
+      if (e.key === 'Escape' && menu.classList.contains('open')) close(true);
     });
   }
 
@@ -1278,6 +1342,7 @@
     const imgEl = one('[data-lightbox-img]', box);
     const counterEl = one('[data-lightbox-counter]', box);
     const sourcesEl = one('[data-lightbox-sources]', box);
+    const closeBtn = one('[data-lightbox-close]', box);
     let sources = [];
     try {
       sources = JSON.parse((sourcesEl && sourcesEl.textContent) || '[]');
@@ -1287,23 +1352,33 @@
     if (!imgEl || !sources.length) return;
 
     let index = 0;
+    let lastTrigger = null;
+    const baseAlt = (imgEl.getAttribute('alt') || '').trim() || 'Fotografija oglasa';
 
     function show(i) {
       index = (i + sources.length) % sources.length;
       imgEl.src = sources[index];
+      imgEl.alt = baseAlt + ' (' + (index + 1) + ' od ' + sources.length + ')';
       if (counterEl) counterEl.textContent = (index + 1) + ' od ' + sources.length;
     }
 
-    function open(i) {
+    function open(i, trigger) {
+      lastTrigger = trigger || document.activeElement;
       show(typeof i === 'number' ? i : 0);
       box.removeAttribute('hidden');
       document.body.classList.add('kp-lightbox-open');
+      if (closeBtn && typeof closeBtn.focus === 'function') {
+        try { closeBtn.focus(); } catch (e) {}
+      }
     }
 
     function close() {
       box.setAttribute('hidden', '');
       document.body.classList.remove('kp-lightbox-open');
       imgEl.removeAttribute('src');
+      if (lastTrigger && typeof lastTrigger.focus === 'function') {
+        try { lastTrigger.focus(); } catch (e) {}
+      }
     }
 
     all('[data-lightbox-open]').forEach(function (btn) {
@@ -1315,11 +1390,10 @@
           return;
         }
         const i = parseInt(btn.getAttribute('data-lightbox-open') || '0', 10);
-        open(isNaN(i) ? 0 : i);
+        open(isNaN(i) ? 0 : i, btn);
       });
     });
 
-    const closeBtn = one('[data-lightbox-close]', box);
     if (closeBtn) closeBtn.addEventListener('click', close);
     box.addEventListener('click', function (e) {
       if (e.target === box || e.target === one('.kp-lightbox-stage', box)) close();
@@ -1633,9 +1707,11 @@
 
         const reorder = document.createElement('div');
         reorder.className = 'photo-reorder';
+        const isFirst = index === 0;
+        const isLast = index === selectedFiles.length - 1;
         reorder.innerHTML =
-          '<button type="button" class="btn-sm" data-new-photo-up title="Gore">↑</button>' +
-          '<button type="button" class="btn-sm" data-new-photo-down title="Dole">↓</button>';
+          '<button type="button" class="btn-sm" data-new-photo-up title="Pomeri levo" aria-label="Pomeri sliku levo"' + (isFirst ? ' disabled' : '') + '>↑</button>' +
+          '<button type="button" class="btn-sm" data-new-photo-down title="Pomeri desno" aria-label="Pomeri sliku desno"' + (isLast ? ' disabled' : '') + '>↓</button>';
 
         meta.appendChild(badge);
         meta.appendChild(reorder);
@@ -1652,9 +1728,14 @@
       hint = document.createElement('p');
       hint.className = 'form-hint';
       hint.setAttribute('data-photo-compress-hint', '1');
+      hint.setAttribute('role', 'status');
+      hint.setAttribute('aria-live', 'polite');
       hint.style.marginTop = '8px';
-      const wrap = input.closest('.ad-form-section') || input.parentElement;
-      if (wrap) wrap.appendChild(hint);
+      const host = one('[data-photo-status-host]', input.form || document)
+        || input.closest('[data-photo-block]')
+        || input.closest('.ad-form-section')
+        || input.parentElement;
+      if (host) host.appendChild(hint);
       return hint;
     }
 
@@ -1710,43 +1791,47 @@
       hint.textContent = 'Smanjujem fotografije pre slanja…';
       busy = true;
       input.disabled = true;
+      if (input.form) input.form.setAttribute('data-photos-busy', '1');
 
       const notes = [];
       let rejected = 0;
       let added = 0;
 
-      for (let i = 0; i < incoming.length; i++) {
-        if (added >= room) {
-          notes.push('Dodato je maksimum od ' + MAX_TOTAL + ' slika.');
-          break;
+      try {
+        for (let i = 0; i < incoming.length; i++) {
+          if (added >= room) {
+            notes.push('Dodato je maksimum od ' + MAX_TOTAL + ' slika.');
+            break;
+          }
+          const raw = incoming[i];
+          const rawMb = raw.size / (1024 * 1024);
+          if (rawMb > HARD_REJECT_MB) {
+            rejected++;
+            notes.push((raw.name || 'slika') + ' je prevelika (>' + HARD_REJECT_MB + ' MB) i nije dodata.');
+            continue;
+          }
+          if (rawMb > WARN_RAW_MB) {
+            notes.push((raw.name || 'slika') + ' je bila ' + rawMb.toFixed(1) + ' MB — smanjujem automatski.');
+          }
+          const result = await compressFile(raw);
+          if (result.error === 'unsupported') {
+            notes.push((raw.name || 'slika') + ' nije podržana (npr. HEIC). Sačuvaj kao JPG/PNG.');
+            rejected++;
+            continue;
+          }
+          if (result.file.size > 8 * 1024 * 1024) {
+            notes.push((raw.name || 'slika') + ' i posle smanjenja je prevelika. Probaj drugu fotografiju.');
+            rejected++;
+            continue;
+          }
+          selectedFiles.push(result.file);
+          added++;
         }
-        const raw = incoming[i];
-        const rawMb = raw.size / (1024 * 1024);
-        if (rawMb > HARD_REJECT_MB) {
-          rejected++;
-          notes.push((raw.name || 'slika') + ' je prevelika (>' + HARD_REJECT_MB + ' MB) i nije dodata.');
-          continue;
-        }
-        if (rawMb > WARN_RAW_MB) {
-          notes.push((raw.name || 'slika') + ' je bila ' + rawMb.toFixed(1) + ' MB — smanjujem automatski.');
-        }
-        const result = await compressFile(raw);
-        if (result.error === 'unsupported') {
-          notes.push((raw.name || 'slika') + ' nije podržana (npr. HEIC). Sačuvaj kao JPG/PNG.');
-          rejected++;
-          continue;
-        }
-        if (result.file.size > 8 * 1024 * 1024) {
-          notes.push((raw.name || 'slika') + ' i posle smanjenja je prevelika. Probaj drugu fotografiju.');
-          rejected++;
-          continue;
-        }
-        selectedFiles.push(result.file);
-        added++;
+      } finally {
+        busy = false;
+        if (input.form) input.form.removeAttribute('data-photos-busy');
+        syncInput();
       }
-
-      busy = false;
-      syncInput();
 
       if (!added && !selectedFiles.length) {
         hint.style.color = '#b91c1c';
@@ -1760,7 +1845,7 @@
       if (rejected > 0) {
         hint.style.color = '#b45309';
       } else {
-        hint.style.color = 'var(--kp-green-dark, #15803d)';
+        hint.style.color = 'var(--kp-green-dark, #1b5a2b)';
       }
       hint.textContent = parts.join(' ');
     }
@@ -1802,12 +1887,18 @@
     const list = one('[data-photo-existing]');
     if (!list) return;
 
+    function syncFirstAsCover() {
+      const first = one('[data-photo-item] input[name="cover_image"]', list);
+      if (first) first.checked = true;
+    }
+
     function move(item, dir) {
       if (dir < 0 && item.previousElementSibling) {
         list.insertBefore(item, item.previousElementSibling);
       } else if (dir > 0 && item.nextElementSibling) {
         list.insertBefore(item.nextElementSibling, item);
       }
+      syncFirstAsCover();
     }
 
     list.addEventListener('click', function (e) {
@@ -1819,8 +1910,7 @@
         const wasCover = !!(one('input[name="cover_image"]:checked', item));
         item.remove();
         if (wasCover) {
-          const first = one('[data-photo-item] input[name="cover_image"]', list);
-          if (first) first.checked = true;
+          syncFirstAsCover();
         }
         return;
       }
@@ -1987,11 +2077,17 @@
 
   function initShopLinks() {
     all('[data-shop-url]').forEach(function (el) {
-      el.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        const url = el.getAttribute('data-shop-url');
+      var go = function (e) {
+        if (e) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        var url = el.getAttribute('data-shop-url');
         if (url) window.location.href = url;
+      };
+      el.addEventListener('click', go);
+      el.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') go(e);
       });
     });
   }
@@ -2100,8 +2196,10 @@
     if (inboxLabel) {
       if (n > 0) {
         inboxLabel.textContent = n + ' nepročitanih';
+        inboxLabel.hidden = false;
         inboxLabel.style.display = '';
       } else {
+        inboxLabel.hidden = true;
         inboxLabel.style.display = 'none';
       }
     }
@@ -2124,13 +2222,16 @@
     if (one('[data-msg-id="' + msg.id + '"]', thread)) return;
     const empty = one('[data-chat-empty]', thread);
     if (empty) empty.remove();
+    const nearBottom = (thread.scrollHeight - thread.scrollTop - thread.clientHeight) < 120;
     const bubble = document.createElement('div');
     bubble.className = 'chat-bubble ' + (msg.mine ? 'mine' : 'theirs');
     bubble.setAttribute('data-msg-id', String(msg.id));
     bubble.innerHTML = '<div class="chat-bubble-body">' + nl2brSafe(msg.body) + '</div>'
       + '<div class="chat-bubble-meta">' + escapeHtml(msg.relative || '') + '</div>';
     thread.appendChild(bubble);
-    thread.scrollTop = thread.scrollHeight;
+    if (msg.mine || nearBottom) {
+      thread.scrollTop = thread.scrollHeight;
+    }
     if (!msg.mine) {
       bubble.classList.add('chat-bubble-new');
       setTimeout(function () { bubble.classList.remove('chat-bubble-new'); }, 1200);
@@ -2151,6 +2252,19 @@
     let polling = false;
     let timer = null;
 
+    function stop() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    }
+
+    function autoGrowInput() {
+      if (!input) return;
+      input.style.height = 'auto';
+      input.style.height = Math.min(input.scrollHeight, 132) + 'px';
+    }
+
     function setStatus(text, isError) {
       if (!status) return;
       status.textContent = text;
@@ -2164,7 +2278,15 @@
         credentials: 'same-origin',
         headers: { 'Accept': 'application/json' }
       })
-        .then(function (r) { return r.json(); })
+        .then(function (r) {
+          if (r.status === 401 || r.status === 403) {
+            stop();
+            setStatus('Sesija je istekla — osveži stranicu za prijavu.', true);
+            return null;
+          }
+          if (!r.ok) throw new Error('poll failed');
+          return r.json();
+        })
         .then(function (data) {
           if (!data || !data.ok) return;
           (data.messages || []).forEach(function (msg) {
@@ -2199,13 +2321,19 @@
         body: fd,
         headers: csrfHeaders({ 'Accept': 'application/json' })
       })
-        .then(function (r) { return r.json(); })
+        .then(function (r) {
+          if (!r.ok) throw new Error('send failed');
+          return r.json();
+        })
         .then(function (data) {
           if (!data || !data.ok) {
             setStatus('Slanje nije uspelo.', true);
             return;
           }
-          if (input) input.value = '';
+          if (input) {
+            input.value = '';
+            input.style.height = '';
+          }
           appendChatBubble(thread, data.message);
           if (data.message && data.message.id > lastId) lastId = data.message.id;
           form.setAttribute('data-last-id', String(lastId));
@@ -2223,6 +2351,7 @@
 
     // Enter = pošalji, Shift+Enter = novi red
     if (input) {
+      input.addEventListener('input', autoGrowInput);
       input.addEventListener('keydown', function (e) {
         if (e.key !== 'Enter' || e.shiftKey) return;
         if (e.isComposing || e.keyCode === 229) return;
@@ -2238,11 +2367,9 @@
     poll();
     timer = setInterval(poll, 2000);
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden) poll();
+      if (!document.hidden && timer) poll();
     });
-    window.addEventListener('beforeunload', function () {
-      if (timer) clearInterval(timer);
-    });
+    window.addEventListener('beforeunload', stop);
   }
 
   function initUnreadPolling() {
@@ -2267,6 +2394,7 @@
             stop();
             return null;
           }
+          if (!r.ok) return null;
           return r.json();
         })
         .then(function (data) {
@@ -2285,15 +2413,27 @@
     window.addEventListener('beforeunload', stop);
   }
 
+  function serbianUnreadMsgPhrase(count) {
+    const n = Math.max(0, parseInt(count, 10) || 0);
+    const mod100 = n % 100;
+    const mod10 = n % 10;
+    if (mod10 === 1 && mod100 !== 11) return n + ' nova poruka';
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return n + ' nove poruke';
+    return n + ' novih poruka';
+  }
+
   function showLiveToast(count) {
     const existing = one('[data-msg-toast]');
     if (existing) existing.remove();
     const el = document.createElement('div');
     el.className = 'msg-toast';
     el.setAttribute('data-msg-toast', '1');
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    const title = count === 1 ? 'Nova poruka' : 'Nove poruke';
     el.innerHTML = '<div class="msg-toast-inner">'
-      + '<strong>Nova poruka' + (count > 1 ? 'e' : '') + '</strong>'
-      + '<span>Imaš ' + count + ' nepročitanih poruka.</span>'
+      + '<strong>' + title + '</strong>'
+      + '<span>Imaš ' + escapeHtml(serbianUnreadMsgPhrase(count)) + '.</span>'
       + '<a href="/poruke.php">Otvori inbox</a>'
       + '<button type="button" class="msg-toast-close" data-msg-toast-close aria-label="Zatvori">×</button>'
       + '</div>';
@@ -2307,22 +2447,47 @@
     const list = one('[data-live-inbox]');
     if (!list) return;
     let timer = null;
+    const activeAd = parseInt(list.getAttribute('data-active-ad') || '0', 10) || 0;
+    const activeWith = parseInt(list.getAttribute('data-active-with') || '0', 10) || 0;
+
+    function stop() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    }
+
     function renderThreads(threads) {
       if (!threads || !threads.length) {
-        list.innerHTML = '';
+        list.innerHTML = '<div class="empty-state visible" data-inbox-empty style="margin:8px 0 0;">'
+          + '<p style="margin-bottom:10px;">Nema poruka. Pošalji poruku direktno sa stranice oglasa.</p>'
+          + '<a class="btn-sm btn-sm-primary" href="/oglasi">Pregledaj oglase</a>'
+          + '</div>';
         return;
       }
+      const token = csrfToken();
       list.innerHTML = threads.map(function (t) {
+        const adIdVal = parseInt(t.ad_id, 10) || 0;
+        const partnerIdVal = parseInt(t.partner_id, 10) || 0;
+        const isCurrent = activeAd > 0 && activeWith > 0 && adIdVal === activeAd && partnerIdVal === activeWith;
         const initial = (t.partner_name || '?').charAt(0).toUpperCase();
         const badge = t.unread > 0
           ? '<span class="notif-badge" aria-label="' + t.unread + ' nepročitanih">' + (t.unread > 99 ? '99+' : t.unread) + '</span>'
           : '';
-        return '<a class="msg-item ' + (t.unread > 0 ? 'unread' : '') + '" href="/poruke.php?ad=' + t.ad_id + '&with=' + t.partner_id + '" data-thread-key="' + escapeHtml(t.key) + '">'
-          + '<div class="msg-avatar">' + escapeHtml(initial) + '</div>'
+        return '<div class="msg-item-wrap' + (isCurrent ? ' is-current' : '') + '">'
+          + '<a class="msg-item ' + (t.unread > 0 ? 'unread' : '') + '" href="/poruke.php?ad=' + adIdVal + '&with=' + partnerIdVal + '" data-thread-key="' + escapeHtml(t.key) + '"' + (isCurrent ? ' aria-current="page"' : '') + '>'
+          + '<div class="msg-avatar" aria-hidden="true">' + escapeHtml(initial) + '</div>'
           + '<div class="msg-preview"><strong>' + escapeHtml(t.partner_name) + ' <span data-thread-badge>' + badge + '</span></strong>'
           + '<span class="msg-ad">' + escapeHtml(t.ad_title) + '</span>'
           + '<span data-thread-preview>' + escapeHtml(t.last_body) + '</span></div>'
-          + '<div class="msg-time" data-thread-time>' + escapeHtml(t.relative) + '</div></a>';
+          + '<div class="msg-time" data-thread-time>' + escapeHtml(t.relative) + '</div></a>'
+          + '<form method="POST" action="/poruke.php" class="msg-delete-form" data-confirm-delete="Obrisati konverzaciju?">'
+          + (token ? '<input type="hidden" name="_csrf" value="' + escapeHtml(token) + '">' : '')
+          + '<input type="hidden" name="action" value="delete_thread">'
+          + '<input type="hidden" name="ad_id" value="' + adIdVal + '">'
+          + '<input type="hidden" name="with_user_id" value="' + partnerIdVal + '">'
+          + '<button type="submit" class="msg-delete-btn" title="Obriši konverzaciju" aria-label="Obriši konverzaciju sa ' + escapeHtml(t.partner_name || '') + '">Obriši</button>'
+          + '</form></div>';
       }).join('');
     }
     function pollInbox() {
@@ -2331,7 +2496,14 @@
         credentials: 'same-origin',
         headers: { 'Accept': 'application/json' }
       })
-        .then(function (r) { return r.json(); })
+        .then(function (r) {
+          if (r.status === 401 || r.status === 403) {
+            stop();
+            return null;
+          }
+          if (!r.ok) return null;
+          return r.json();
+        })
         .then(function (data) {
           if (!data || !data.ok) return;
           renderThreads(data.threads || []);
@@ -2340,9 +2512,7 @@
         .catch(function () {});
     }
     timer = setInterval(pollInbox, 4000);
-    window.addEventListener('beforeunload', function () {
-      if (timer) clearInterval(timer);
-    });
+    window.addEventListener('beforeunload', stop);
   }
 
   function initChatScroll() {
@@ -2990,8 +3160,14 @@
     }
 
     if (search && suggestBox) {
+      function closePhoneSuggest() {
+        suggestBox.hidden = true;
+      }
       search.addEventListener('input', function () {
-        const q = (search.value || '').trim().toLowerCase();
+        if (modelIdInput) modelIdInput.value = '';
+        if (variantIdInput) variantIdInput.value = '';
+        const raw = (search.value || '').trim();
+        const q = raw.toLowerCase();
         if (q.length < 2) {
           suggestBox.hidden = true;
           suggestBox.innerHTML = '';
@@ -3005,11 +3181,34 @@
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'ad-typeahead-item';
+          btn.setAttribute('role', 'option');
           btn.textContent = m.label;
           btn.addEventListener('click', function () { pickModel(m); });
           suggestBox.appendChild(btn);
         });
-        suggestBox.hidden = hits.length === 0;
+        const manualBtn = document.createElement('button');
+        manualBtn.type = 'button';
+        manualBtn.className = 'ad-typeahead-item ad-typeahead-manual';
+        manualBtn.setAttribute('role', 'option');
+        manualBtn.textContent = 'Nije na listi? Unesi ručno: „' + raw + '“';
+        manualBtn.addEventListener('click', function () {
+          closePhoneSuggest();
+          if (manualBox) manualBox.hidden = false;
+          if (modelInput) {
+            modelInput.value = raw;
+            modelInput.dispatchEvent(new Event('input', { bubbles: true }));
+            try { modelInput.focus(); } catch (e) {}
+          }
+          refreshTitlePreview();
+        });
+        suggestBox.appendChild(manualBtn);
+        suggestBox.hidden = false;
+      });
+      search.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closePhoneSuggest();
+      });
+      document.addEventListener('click', function (e) {
+        if (e.target !== search && !suggestBox.contains(e.target)) closePhoneSuggest();
       });
     }
 
@@ -3043,6 +3242,7 @@
         chip.type = 'button';
         chip.className = 'chip-option is-on';
         chip.textContent = label + ' ×';
+        chip.setAttribute('aria-label', 'Ukloni ' + label);
         chip.addEventListener('click', function () {
           compatSelected.splice(idx, 1);
           renderCompat();
@@ -3054,8 +3254,17 @@
     }
     renderCompat();
     if (compatSearch && compatSuggest) {
+      function addCompatLabel(label) {
+        const clean = (label || '').trim();
+        if (!clean) return;
+        if (compatSelected.indexOf(clean) === -1) compatSelected.push(clean);
+        compatSearch.value = '';
+        compatSuggest.hidden = true;
+        renderCompat();
+      }
       compatSearch.addEventListener('input', function () {
-        const q = (compatSearch.value || '').trim().toLowerCase();
+        const raw = (compatSearch.value || '').trim();
+        const q = raw.toLowerCase();
         if (q.length < 2) {
           compatSuggest.hidden = true;
           return;
@@ -3069,28 +3278,57 @@
           btn.type = 'button';
           btn.className = 'ad-typeahead-item';
           btn.textContent = m.label;
-          btn.addEventListener('click', function () {
-            if (compatSelected.indexOf(m.label) === -1) compatSelected.push(m.label);
-            compatSearch.value = '';
-            compatSuggest.hidden = true;
-            renderCompat();
-          });
+          btn.addEventListener('click', function () { addCompatLabel(m.label); });
           compatSuggest.appendChild(btn);
         });
-        compatSuggest.hidden = hits.length === 0;
+        const customBtn = document.createElement('button');
+        customBtn.type = 'button';
+        customBtn.className = 'ad-typeahead-item ad-typeahead-manual';
+        customBtn.textContent = '+ Dodaj „' + raw + '“';
+        customBtn.addEventListener('click', function () { addCompatLabel(raw); });
+        compatSuggest.appendChild(customBtn);
+        compatSuggest.hidden = false;
+      });
+      compatSearch.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          const raw = (compatSearch.value || '').trim();
+          if (raw) {
+            e.preventDefault();
+            addCompatLabel(raw);
+          }
+        } else if (e.key === 'Escape') {
+          compatSuggest.hidden = true;
+        }
+      });
+      document.addEventListener('click', function (e) {
+        if (e.target !== compatSearch && !compatSuggest.contains(e.target)) {
+          compatSuggest.hidden = true;
+        }
       });
     }
 
-    // Draft autosave (text fields only)
+    // Draft autosave
     const draftKey = form.getAttribute('data-draft-key') || 'kt-ad-draft-v1';
     const draftStatus = one('[data-draft-status]', form);
-    const draftFields = 'input[type="text"],input[type="search"],input[type="tel"],input[type="number"],textarea,select';
+    const draftText = one('[data-draft-text]', form);
+    const draftClear = one('[data-draft-clear]', form);
+    const draftFields = 'input:not([type="hidden"]):not([type="file"]):not([type="password"]):not([type="submit"]):not([type="button"]),textarea,select';
+    function setDraftBanner(visible, text) {
+      if (!draftStatus) return;
+      draftStatus.hidden = !visible;
+      if (draftText && text) draftText.textContent = text;
+    }
     function saveDraft() {
       if (form.getAttribute('data-is-edit') === '1') return;
       const data = {};
       form.querySelectorAll(draftFields).forEach(function (el) {
-        if (!el.name || el.disabled || el.type === 'file' || el.type === 'password') return;
-        if (el.type === 'radio' || el.type === 'checkbox') {
+        if (!el.name || el.disabled) return;
+        if (el.type === 'checkbox') {
+          if (!Array.isArray(data[el.name])) data[el.name] = [];
+          if (el.checked) data[el.name].push(el.value);
+          return;
+        }
+        if (el.type === 'radio') {
           if (el.checked) data[el.name] = el.value;
           return;
         }
@@ -3098,15 +3336,16 @@
       });
       try {
         localStorage.setItem(draftKey, JSON.stringify({ at: Date.now(), data: data }));
-        if (draftStatus) {
-          draftStatus.hidden = false;
-          draftStatus.textContent = 'Nacrt sačuvan';
-        }
+        setDraftBanner(true, 'Nacrt sačuvan');
       } catch (e) {}
     }
     function restoreDraft() {
       if (form.getAttribute('data-is-edit') === '1') return;
       if (one('[data-form-error]', form)) return; // keep server redisplay
+      try {
+        const sp = new URLSearchParams(window.location.search || '');
+        if (sp.has('katalog') || sp.has('more') || sp.has('model')) return;
+      } catch (e) {}
       try {
         const raw = localStorage.getItem(draftKey);
         if (!raw) return;
@@ -3115,23 +3354,34 @@
         if (!data) return;
         Object.keys(data).forEach(function (name) {
           const els = form.querySelectorAll('[name="' + name + '"]');
+          const val = data[name];
           els.forEach(function (el) {
-            if (el.type === 'radio' || el.type === 'checkbox') {
-              el.checked = el.value === data[name];
+            if (el.type === 'checkbox') {
+              if (Array.isArray(val)) el.checked = val.indexOf(el.value) !== -1;
+              else el.checked = el.value === val;
+            } else if (el.type === 'radio') {
+              el.checked = el.value === val;
             } else if (el.type !== 'file') {
-              el.value = data[name];
+              el.value = val;
             }
           });
         });
-        if (draftStatus) {
-          draftStatus.hidden = false;
-          draftStatus.textContent = 'Nacrt sačuvan';
-        }
+        setDraftBanner(true, 'Vraćen sačuvani nacrt');
         const typeEl = one('[data-form-type]:checked', form);
         if (typeEl) syncAdFormByType(typeEl.value);
         if (typeof syncBatteryControl === 'function') syncBatteryControl({ fromInput: true, notify: false });
         refreshTitlePreview();
       } catch (e) {}
+    }
+    if (draftClear) {
+      draftClear.addEventListener('click', function () {
+        try { localStorage.removeItem(draftKey); } catch (e) {}
+        setDraftBanner(false);
+        form.reset();
+        const typeEl = one('[data-form-type]:checked', form);
+        if (typeEl) syncAdFormByType(typeEl.value);
+        refreshTitlePreview();
+      });
     }
     let draftTimer = null;
     form.addEventListener('input', function () {
@@ -3208,8 +3458,6 @@
     var dismissKey = 'kt_pwa_install_dismissed';
     var mode = 'android';
     var pendingPwaMode = null;
-    var path = (window.location.pathname || '');
-    var isLoginPage = path === '/prijava' || path === '/login.php' || path.indexOf('/prijava') === 0;
 
     function dismissed() {
       try { return localStorage.getItem(dismissKey) === '1'; } catch (e) { return false; }
@@ -3231,8 +3479,8 @@
 
     function showBanner(nextMode) {
       if (!banner || isStandalonePwa() || dismissed()) return;
-      // Na prijavi: ne prikazuj „Dodaj na telefon“ dok je cookie baner otvoren.
-      if (isLoginPage && cookieBannerOpen()) {
+      // Ne prikazuj „Dodaj na telefon“ dok je cookie baner otvoren ni na jednoj stranici.
+      if (cookieBannerOpen()) {
         pendingPwaMode = nextMode || mode || 'android';
         banner.hidden = true;
         return;
@@ -3257,7 +3505,7 @@
           var next = pendingPwaMode;
           pendingPwaMode = null;
           showBanner(next);
-        } else if (isLoginPage && cookieBannerOpen() && banner && !banner.hidden) {
+        } else if (cookieBannerOpen() && banner && !banner.hidden) {
           pendingPwaMode = mode || 'android';
           banner.hidden = true;
         }
@@ -3315,6 +3563,91 @@
     }
   }
 
+  function initAjaxFavorites() {
+    function paintFavEl(el, isFav) {
+      el.setAttribute('aria-pressed', isFav ? 'true' : 'false');
+      if (el.getAttribute('data-fav-mode') === 'text') {
+        el.classList.toggle('is-fav', isFav);
+        el.textContent = isFav ? '♥ Sačuvano' : '♡ Sačuvaj';
+      } else {
+        el.classList.toggle('active', isFav);
+        el.textContent = isFav ? '♥' : '♡';
+        var label = isFav ? 'Ukloni iz omiljenih' : 'Dodaj u omiljene';
+        el.setAttribute('title', label);
+        el.setAttribute('aria-label', label);
+      }
+    }
+
+    document.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-fav-toggle]') : null;
+      if (!btn) return;
+      var adId = btn.getAttribute('data-ad-id') || '';
+      var href = btn.getAttribute('href') || ('/favorite.php?id=' + encodeURIComponent(adId));
+      if (!adId || btn.getAttribute('data-fav-busy') === '1') return;
+      e.preventDefault();
+      e.stopPropagation();
+      btn.setAttribute('data-fav-busy', '1');
+
+      fetch('/favorite.php?id=' + encodeURIComponent(adId), {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: csrfHeaders({
+          'Accept': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest'
+        })
+      })
+        .then(function (r) {
+          if (!r.ok) throw new Error('fav failed');
+          return r.json();
+        })
+        .then(function (data) {
+          if (!data || !data.ok) throw new Error('fav bad payload');
+          var isFav = !!data.favorite;
+          all('[data-fav-toggle][data-ad-id="' + adId + '"]').forEach(function (el) {
+            paintFavEl(el, isFav);
+          });
+          if (!isFav && window.location.pathname.indexOf('favorites') !== -1) {
+            var card = btn.closest('.listing-card') || btn.closest('.fav-inactive-wrap');
+            if (card) card.remove();
+          }
+        })
+        .catch(function () {
+          window.location.href = href;
+        })
+        .finally(function () {
+          btn.removeAttribute('data-fav-busy');
+        });
+    });
+  }
+
+  function initPasswordToggles() {
+    document.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-toggle-password]') : null;
+      if (!btn) return;
+      var targetId = btn.getAttribute('data-toggle-password') || '';
+      var input = targetId ? document.getElementById(targetId) : (btn.parentElement ? btn.parentElement.querySelector('input') : null);
+      if (!input) return;
+      var showing = input.type === 'text';
+      input.type = showing ? 'password' : 'text';
+      btn.textContent = showing ? 'Prikaži' : 'Sakrij';
+      btn.setAttribute('aria-pressed', showing ? 'false' : 'true');
+      btn.setAttribute('aria-label', showing ? 'Prikaži lozinku' : 'Sakrij lozinku');
+      try { input.focus(); } catch (err) {}
+    });
+  }
+
+  function initConfirmDeleteForms() {
+    document.addEventListener('submit', function (e) {
+      var form = e.target;
+      if (!form || !form.getAttribute) return;
+      var msg = form.getAttribute('data-confirm-delete');
+      if (!msg) return;
+      if (!window.confirm(msg)) {
+        e.preventDefault();
+      }
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     initTypeFilters();
     initDrawer();
@@ -3351,5 +3684,8 @@
     initNativeChrome();
     initPushNotifications();
     initPwa();
+    initAjaxFavorites();
+    initPasswordToggles();
+    initConfirmDeleteForms();
   });
 })();

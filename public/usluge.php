@@ -8,8 +8,17 @@ $param = trim((string)($_GET['u'] ?? ''));
 $seller = resolveShopUserFromParam($param);
 
 if (!$seller) {
-    http_response_code(404);
-    echo 'Stranica nije pronađena.';
+    renderPublicStatusPage(
+        404,
+        'Mini sajt nije pronađen — KupiTelefon',
+        'Stranica radnje nije pronađena',
+        'Proveri adresu ili pretraži verifikovane firme i oglase na KupiTelefon.rs.',
+        [
+            ['label' => 'Firme po gradu', 'href' => '/servisi'],
+            ['label' => 'Svi oglasi', 'href' => '/oglasi'],
+            ['label' => 'Početna', 'href' => '/'],
+        ]
+    );
     exit;
 }
 
@@ -22,8 +31,17 @@ if ($param !== '' && rawurldecode($param) !== userShopSlug($seller)) {
 $isOwner = isLoggedIn() && (int)(currentUser()['id'] ?? 0) === (int)($seller['id'] ?? 0);
 $isActive = storefrontIsActive($seller);
 if (!$isActive && !$isOwner && !isAdmin()) {
-    http_response_code(404);
-    echo 'Stranica nije pronađena.';
+    renderPublicStatusPage(
+        404,
+        'Mini sajt nije aktivan — KupiTelefon',
+        'Mini sajt trenutno nije aktivan',
+        'Možeš pogledati javni izlog i aktivne oglase ove radnje.',
+        [
+            ['label' => 'Otvori izlog radnje', 'href' => shopUrlForUser($seller)],
+            ['label' => 'Firme po gradu', 'href' => '/servisi'],
+            ['label' => 'Početna', 'href' => '/'],
+        ]
+    );
     exit;
 }
 
@@ -148,7 +166,9 @@ require __DIR__ . '/partials/layout-start.php';
                     <?php if (!empty($seller['shop_page_registration_no'])): ?>
                         <div class="storefront-row"><span>Matični broj:</span><strong><?= h((string)$seller['shop_page_registration_no']) ?></strong></div>
                     <?php endif; ?>
-                    <div class="storefront-row"><span>PIB:</span><strong><?= h((string)($seller['pib'] ?? '')) ?></strong></div>
+                    <?php if (trim((string)($seller['pib'] ?? '')) !== ''): ?>
+                        <div class="storefront-row"><span>PIB:</span><strong><?= h((string)$seller['pib']) ?></strong></div>
+                    <?php endif; ?>
                     <?php if (!empty($seller['shop_page_address'])): ?>
                         <div class="storefront-row"><span>Adresa sedišta:</span><strong><?= h((string)$seller['shop_page_address']) ?></strong></div>
                     <?php endif; ?>
@@ -301,10 +321,11 @@ require __DIR__ . '/partials/layout-start.php';
             </section>
         <?php endif; ?>
 
+        <?php if (!$isOwner): ?>
         <section class="form-card storefront-section">
             <h2>Kontakt forma</h2>
             <?php if (!isLoggedIn()): ?>
-                <p class="form-hint">Za slanje poruke je potrebna prijava. <a href="/login.php?next=<?= h(rawurlencode($_SERVER['REQUEST_URI'] ?? storefrontUrlForUser($seller))) ?>">Prijavi se</a>.</p>
+                <p class="form-hint">Za slanje poruke je potrebna prijava. <a href="/prijava?next=<?= h(rawurlencode($_SERVER['REQUEST_URI'] ?? storefrontUrlForUser($seller))) ?>">Prijavi se</a>.</p>
             <?php elseif ($firstAdId <= 0): ?>
                 <p class="form-hint">Prodavac trenutno nema aktivan oglas za povezivanje poruke.</p>
             <?php else: ?>
@@ -312,13 +333,14 @@ require __DIR__ . '/partials/layout-start.php';
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="shop_contact_send">
                     <div class="form-group">
-                        <label>Vaša poruka</label>
-                        <textarea name="message" rows="4" required placeholder="Npr. Da li je moguća ugradnja u subotu?"></textarea>
+                        <label for="storefront-contact-msg">Vaša poruka</label>
+                        <textarea id="storefront-contact-msg" name="message" rows="4" required placeholder="Npr. Da li je moguća ugradnja u subotu?"></textarea>
                     </div>
                     <button type="submit" class="btn-call" style="width:auto;">Pošalji upit</button>
                 </form>
             <?php endif; ?>
         </section>
+        <?php endif; ?>
 
         <section class="form-card">
             <div class="account-section-head">
@@ -335,9 +357,12 @@ require __DIR__ . '/partials/layout-start.php';
                 </div>
             <?php endif; ?>
         </section>
-        <?php if (!empty($seller['phone'])): ?>
+        <?php if (!empty($seller['phone']) || $canQuickMessage): ?>
+            <?php $cleanStickyPhone = preg_replace('/[^\d+]+/', '', (string)($seller['phone'] ?? '')) ?? ''; ?>
             <div class="storefront-sticky-contact">
-                <a class="call" href="tel:<?= h((string)$seller['phone']) ?>">Pozovi</a>
+                <?php if ($cleanStickyPhone !== ''): ?>
+                    <a class="call" href="tel:<?= h($cleanStickyPhone) ?>">Pozovi</a>
+                <?php endif; ?>
                 <?php if ($canQuickMessage): ?>
                     <button type="button" class="msg js-open-shop-contact">Poruka</button>
                 <?php elseif (!isLoggedIn()): ?>

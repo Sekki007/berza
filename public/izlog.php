@@ -23,7 +23,7 @@ $shopLink = shopUrlForUser($seller);
 if (trim((string)($_GET['pozovi'] ?? '')) === '1') {
     $bridgePhone = shopSellerCallPhone($seller, getPublicAdsByUserId($sellerId, false));
     $bridgeTel = $bridgePhone !== '' ? adTelHref($bridgePhone) : '';
-    shopEmitCallBridge($bridgeTel);
+    shopEmitCallBridge($bridgeTel, $shopLink);
     return;
 }
 // Stari /izlog/{username} → kanonski slug
@@ -217,13 +217,37 @@ $jsonLd = [
     ],
 ];
 
+$preloadImage = '';
+if (!empty($ads[0])) {
+    $firstThumb = adPrimaryListingThumb($ads[0]);
+    if ($firstThumb) {
+        $preloadImage = $firstThumb;
+    }
+}
+
+$hasActiveShopFilters = (
+    $searchQ !== ''
+    || $filterType !== ''
+    || $filterCat !== ''
+    || $filters['brand'] !== ''
+    || $filters['model'] !== ''
+    || $filters['condition'] !== ''
+    || $filters['min_price'] !== null
+    || $filters['max_price'] !== null
+    || (int)$filters['min_battery'] > 0
+);
+$adsTotalCount = (int)$typeCounts['all'];
+$adsMod10 = $adsTotalCount % 10;
+$adsMod100 = $adsTotalCount % 100;
+$adsCountWord = ($adsMod10 === 1 && $adsMod100 !== 11) ? 'oglas' : 'oglasa';
+
 require __DIR__ . '/partials/layout-start.php';
 ?>
 
 <div class="main-wrap">
     <main class="content">
         <div class="breadcrumb">
-            <a href="/index.php">Početna</a> › Izlog ›
+            <a href="/">Početna</a> › Izlog ›
             <?php if ($activeCategory): ?>
                 <a href="<?= h($shopLink) ?>"><?= h($shopName) ?></a> › <?= h($activeCategory['name']) ?>
             <?php else: ?>
@@ -239,7 +263,7 @@ require __DIR__ . '/partials/layout-start.php';
                     <?= $verifiedBadgeHtml ?>
                     <p class="shop-meta-line">
                         <?= $onlineBadgeHtml ?>
-                        <span><?= (int)$typeCounts['all'] ?> <?= (int)$typeCounts['all'] === 1 ? 'oglas' : 'oglasa' ?></span>
+                        <span><?= $adsTotalCount ?> <?= $adsCountWord ?></span>
                         <?= renderReputation($summary, shopReviewsUrl($seller)) ?>
                     </p>
                     <?php if ($shopBio !== ''): ?>
@@ -335,7 +359,7 @@ require __DIR__ . '/partials/layout-start.php';
                     <div class="shop-filters">
                         <div class="shop-filter">
                             <label for="shop-brand">Brend</label>
-                            <select id="shop-brand" name="brand" onchange="this.form.submit()">
+                            <select id="shop-brand" name="brand" onchange="var m=document.getElementById('shop-model');if(m){m.value='';}this.form.submit()">
                                 <option value="">Svi brendovi</option>
                                 <?php foreach ($brandOptions as $brandOption): ?>
                                     <option value="<?= h($brandOption) ?>" <?= $filters['brand'] === $brandOption ? 'selected' : '' ?>><?= h($brandOption) ?></option>
@@ -358,11 +382,11 @@ require __DIR__ . '/partials/layout-start.php';
                             </select>
                         </div>
                         <div class="shop-filter">
-                            <span class="shop-filter-label" id="shop-price-label">Cijena</span>
+                            <span class="shop-filter-label" id="shop-price-label">Cena</span>
                             <div class="shop-price" role="group" aria-labelledby="shop-price-label">
-                                <input id="shop-min-price" type="number" inputmode="decimal" min="0" max="1000000" step="1" name="min_price" value="<?= h(shopCatalogPriceQueryValue($filters['min_price'])) ?>" placeholder="Od" aria-label="Cijena od, u eurima">
+                                <input id="shop-min-price" type="number" inputmode="numeric" min="0" max="1000000" step="1" name="min_price" value="<?= h(shopCatalogPriceQueryValue($filters['min_price'])) ?>" placeholder="Od" aria-label="Cena od, u evrima">
                                 <span aria-hidden="true">–</span>
-                                <input id="shop-max-price" type="number" inputmode="decimal" min="0" max="1000000" step="1" name="max_price" value="<?= h(shopCatalogPriceQueryValue($filters['max_price'])) ?>" placeholder="Do €" aria-label="Cijena do, u eurima">
+                                <input id="shop-max-price" type="number" inputmode="numeric" min="0" max="1000000" step="1" name="max_price" value="<?= h(shopCatalogPriceQueryValue($filters['max_price'])) ?>" placeholder="Do €" aria-label="Cena do, u evrima">
                             </div>
                         </div>
                         <div class="shop-filter">
@@ -384,6 +408,9 @@ require __DIR__ . '/partials/layout-start.php';
                         </div>
                         <div class="shop-filter shop-filter-apply">
                             <button type="submit" class="btn-sm btn-sm-primary">Primeni filtere</button>
+                            <?php if ($hasActiveShopFilters): ?>
+                                <a class="btn-sm" href="<?= h($shopLink) ?>">Poništi</a>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </form>
@@ -392,8 +419,8 @@ require __DIR__ . '/partials/layout-start.php';
                     <p class="shop-empty">Nema oglasa za izabrane filtere. <a href="<?= h(shopCatalogUrl($seller, $filterCat !== '' ? ['cat' => $filterCat] : [])) ?>">Prikaži sve</a></p>
                 <?php else: ?>
                     <div class="listings shop-listings">
-                        <?php foreach ($ads as $ad): ?>
-                            <?= shopCatalogCardHtml($ad) ?>
+                        <?php foreach ($ads as $adIdx => $ad): ?>
+                            <?= shopCatalogCardHtml($ad, $adIdx < 2) ?>
                         <?php endforeach; ?>
                     </div>
                     <?php if ($pagination['pages'] > 1): ?>

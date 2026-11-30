@@ -116,9 +116,10 @@ require __DIR__ . '/partials/layout-start.php';
                                 <td>
                                     <?php if (($d['status'] ?? '') === 'pending'): ?>
                                         <form method="POST" class="inline-form">
+                                            <?= csrfField() ?>
                                             <input type="hidden" name="deposit_id" value="<?= (int)$d['id'] ?>">
-                                            <button class="btn-sm btn-sm-primary" name="action" value="confirm" type="submit">Potvrdi uplatu</button>
-                                            <button class="btn-sm" name="action" value="reject" type="submit">Odbij</button>
+                                            <button class="btn-sm btn-sm-primary" name="action" value="confirm" type="submit" onclick="return confirm('Potvrditi uplatu KR-<?= (int)$d['id'] ?> i dodati kredite korisniku?');">Potvrdi uplatu</button>
+                                            <button class="btn-sm btn-sm-danger" name="action" value="reject" type="submit" onclick="return confirm('Odbiti zahtev za uplatu KR-<?= (int)$d['id'] ?>?');">Odbij</button>
                                         </form>
                                     <?php endif; ?>
                                 </td>

@@ -37,7 +37,9 @@ $uid = $filterLayout === 'drawer' ? 'm' : 'd';
 <?php if ($search !== ''): ?>
     <input type="hidden" name="q" value="<?= h($search) ?>">
 <?php endif; ?>
-<input type="hidden" name="sort" value="<?= h($sort) ?>">
+<?php if ($sort !== '' && $sort !== 'newest'): ?>
+    <input type="hidden" name="sort" value="<?= h($sort) ?>">
+<?php endif; ?>
 <?php if ($categoryGroup !== ''): ?>
     <input type="hidden" name="category_group" value="<?= h($categoryGroup) ?>">
 <?php endif; ?>
@@ -54,8 +56,7 @@ $uid = $filterLayout === 'drawer' ? 'm' : 'd';
     </div>
 </div>
 
-<?php if ($showListingIntent): ?>
-<div class="filter-field">
+<div class="filter-field" data-cat-scope="all,telefon,parts,oprema"<?= !$showListingIntent ? ' hidden' : '' ?>>
     <span class="filter-label" id="filter-listing-<?= h($uid) ?>">Namera</span>
     <div class="filter-chips" role="radiogroup" aria-labelledby="filter-listing-<?= h($uid) ?>">
         <?php foreach ($listingTypeOptions as $val => $label): ?>
@@ -66,10 +67,8 @@ $uid = $filterLayout === 'drawer' ? 'm' : 'd';
         <?php endforeach; ?>
     </div>
 </div>
-<?php endif; ?>
 
-<?php if ($showDeviceType): ?>
-<div class="filter-field">
+<div class="filter-field" data-cat-scope="all,telefon"<?= !$showDeviceType ? ' hidden' : '' ?>>
     <label class="filter-label" for="filter-device-<?= h($uid) ?>">Tip uređaja</label>
     <select class="filter-select" id="filter-device-<?= h($uid) ?>" name="device_type">
         <option value="">Svi tipovi</option>
@@ -78,7 +77,6 @@ $uid = $filterLayout === 'drawer' ? 'm' : 'd';
         <?php endforeach; ?>
     </select>
 </div>
-<?php endif; ?>
 
 <div class="filter-field">
     <label class="filter-label" for="filter-brand-<?= h($uid) ?>">Brend</label>
@@ -112,8 +110,7 @@ $uid = $filterLayout === 'drawer' ? 'm' : 'd';
     </select>
 </div>
 
-<?php if ($showCondition): ?>
-<div class="filter-field">
+<div class="filter-field" data-cat-scope="all,telefon,parts,oprema"<?= !$showCondition ? ' hidden' : '' ?>>
     <span class="filter-label" id="filter-cond-<?= h($uid) ?>">Stanje</span>
     <div class="filter-chips filter-chips-wrap" role="radiogroup" aria-labelledby="filter-cond-<?= h($uid) ?>">
         <label class="filter-chip<?= $condition === '' ? ' is-active' : '' ?>">
@@ -131,7 +128,6 @@ $uid = $filterLayout === 'drawer' ? 'm' : 'd';
         <?php endforeach; ?>
     </div>
 </div>
-<?php endif; ?>
 
 <?php
 $equipmentType = $equipmentType ?? '';
@@ -141,8 +137,8 @@ $showBatteryFilter = $browseCat === '' || $browseCat === 'telefon';
 $partsEquipOptions = $schema['parts_equipment_types'] ?? [];
 ?>
 
-<?php if ($showPartsEquip && $partsEquipOptions !== []): ?>
-<div class="filter-field">
+<?php if ($partsEquipOptions !== []): ?>
+<div class="filter-field" data-cat-scope="parts"<?= !$showPartsEquip ? ' hidden' : '' ?>>
     <span class="filter-label" id="filter-equip-<?= h($uid) ?>">Vrsta dela</span>
     <div class="filter-chips filter-chips-wrap" role="radiogroup" aria-labelledby="filter-equip-<?= h($uid) ?>">
         <label class="filter-chip<?= $equipmentType === '' ? ' is-active' : '' ?>">
@@ -162,8 +158,7 @@ $partsEquipOptions = $schema['parts_equipment_types'] ?? [];
 </div>
 <?php endif; ?>
 
-<?php if ($showBatteryFilter): ?>
-<div class="filter-field">
+<div class="filter-field" data-cat-scope="all,telefon"<?= !$showBatteryFilter ? ' hidden' : '' ?>>
     <span class="filter-label" id="filter-bh-<?= h($uid) ?>">Battery Health</span>
     <div class="filter-chips filter-chips-wrap" role="radiogroup" aria-labelledby="filter-bh-<?= h($uid) ?>">
         <?php
@@ -177,14 +172,13 @@ $partsEquipOptions = $schema['parts_equipment_types'] ?? [];
         <?php endforeach; ?>
     </div>
 </div>
-<?php endif; ?>
 
 <div class="filter-field">
     <span class="filter-label">Cena (€)</span>
     <div class="filter-price-row">
-        <input class="filter-select filter-price-input" type="number" name="min_price" inputmode="decimal" min="0" step="1" placeholder="Od" value="<?= h($minPrice) ?>" aria-label="Cena od">
+        <input class="filter-select filter-price-input" type="number" name="min_price" inputmode="numeric" min="0" step="1" placeholder="Od" value="<?= h($minPrice) ?>" aria-label="Cena od">
         <span class="filter-price-sep" aria-hidden="true">–</span>
-        <input class="filter-select filter-price-input" type="number" name="max_price" inputmode="decimal" min="0" step="1" placeholder="Do" value="<?= h($maxPrice) ?>" aria-label="Cena do">
+        <input class="filter-select filter-price-input" type="number" name="max_price" inputmode="numeric" min="0" step="1" placeholder="Do" value="<?= h($maxPrice) ?>" aria-label="Cena do">
     </div>
     <div class="filter-price-presets" data-price-presets>
         <?php foreach ($pricePresets as $preset):
@@ -192,7 +186,8 @@ $partsEquipOptions = $schema['parts_equipment_types'] ?? [];
             ?>
             <button type="button" class="filter-preset<?= $isActive ? ' is-active' : '' ?>"
                     data-min="<?= h($preset['min']) ?>"
-                    data-max="<?= h($preset['max']) ?>"><?= h($preset['label']) ?></button>
+                    data-max="<?= h($preset['max']) ?>"
+                    aria-pressed="<?= $isActive ? 'true' : 'false' ?>"><?= h($preset['label']) ?></button>
         <?php endforeach; ?>
     </div>
 </div>

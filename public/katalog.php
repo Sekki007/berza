@@ -133,18 +133,29 @@ require __DIR__ . '/partials/layout-start.php';
                 <a role="listitem" class="<?= $allOn ? 'is-on' : '' ?>" href="/katalog">Svi brendovi</a>
                 <?php foreach ($facets['brands'] as $brand): ?>
                     <?php $on = $filters['brands'] === [$brand]; ?>
-                    <a role="listitem" class="<?= $on ? 'is-on' : '' ?>" href="<?= h($catalogListUrl(['brands' => [$brand], 'sort' => 'ads', 'q' => '', 'price_band' => '', 'condition' => '', 'storage' => '', 'min_battery' => 0, 'with_ads' => false, 'page' => 1])) ?>"><?= h($brand) ?></a>
+                    <a role="listitem" class="<?= $on ? 'is-on' : '' ?>" href="<?= h($catalogListUrl(array_merge($filters, ['brands' => [$brand], 'page' => 1]))) ?>"><?= h($brand) ?></a>
                 <?php endforeach; ?>
             </div>
         <?php endif; ?>
     </header>
 
+    <?php
+    $pcatActiveCount = count($filters['brands'])
+        + ($filters['price_band'] !== '' ? 1 : 0)
+        + ($filters['condition'] !== '' ? 1 : 0)
+        + ($filters['storage'] !== '' ? 1 : 0)
+        + ((int)$filters['min_battery'] > 0 ? 1 : 0)
+        + (!empty($filters['with_ads']) ? 1 : 0);
+    ?>
     <div class="pcat-layout">
         <details class="pcat-filters">
-            <summary>Filteri</summary>
+            <summary>Filteri<?= $pcatActiveCount > 0 ? ' (' . (int)$pcatActiveCount . ')' : '' ?></summary>
             <form method="get" action="/katalog">
                 <?php if ($filters['q'] !== ''): ?>
                     <input type="hidden" name="q" value="<?= h($filters['q']) ?>">
+                <?php endif; ?>
+                <?php if ($filters['sort'] !== '' && $filters['sort'] !== 'ads'): ?>
+                    <input type="hidden" name="sort" value="<?= h($filters['sort']) ?>">
                 <?php endif; ?>
                 <h2>Filteri</h2>
 
@@ -201,8 +212,9 @@ require __DIR__ . '/partials/layout-start.php';
                     <fieldset>
                         <legend>Battery health min.</legend>
                         <?php foreach ([['','Sve'], ['80','80%'], ['85','85%'], ['90','90%'], ['95','95%']] as [$value, $label]): ?>
+                            <?php $bhChecked = ($value === '' && (int)$filters['min_battery'] === 0) || ((string)$filters['min_battery'] === $value); ?>
                             <label class="pcat-pill">
-                                <input type="radio" name="min_battery" value="<?= h($value) ?>" <?= (string)$filters['min_battery'] === $value ? 'checked' : '' ?>>
+                                <input type="radio" name="min_battery" value="<?= h($value) ?>" <?= $bhChecked ? 'checked' : '' ?>>
                                 <span><?= h($label) ?></span>
                             </label>
                         <?php endforeach; ?>
@@ -252,6 +264,9 @@ require __DIR__ . '/partials/layout-start.php';
                     <span><?= (int)$pagination['total'] ?></span>
                 </h2>
                 <form method="get" action="/katalog">
+                    <?php if ($filters['q'] !== ''): ?>
+                        <input type="hidden" name="q" value="<?= h($filters['q']) ?>">
+                    <?php endif; ?>
                     <?= $hiddenForHero(array_merge($filters, ['sort' => ''])) ?>
                     <label for="pcat-sort">Sortiraj</label>
                     <select id="pcat-sort" name="sort" onchange="this.form.submit()">
@@ -264,7 +279,7 @@ require __DIR__ . '/partials/layout-start.php';
             </div>
 
             <?php if ($models === []): ?>
-                <p class="pcat-empty">Nema telefona za izabrane filtere. Filteri ne izmišljaju oglase ni cene.</p>
+                <p class="pcat-empty">Nema telefona za izabrane filtere. <a href="/katalog">Poništi filtere</a></p>
             <?php else: ?>
                 <div class="pcat-grid">
                     <?php foreach ($models as $card): ?>

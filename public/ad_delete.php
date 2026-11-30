@@ -5,12 +5,20 @@ declare(strict_types=1);
 require_once dirname(__DIR__) . '/config/bootstrap.php';
 requireLogin();
 
-$adId = isset($_GET['id']) ? (int)$_GET['id'] : (int)($_POST['id'] ?? 0);
-$return = trim((string)($_GET['return'] ?? $_POST['return'] ?? ''));
+$return = trim((string)($_POST['return'] ?? $_GET['return'] ?? ''));
 $defaultReturn = isAdmin() ? '/ads.php' : '/nalog.php?tab=oglasi';
 if ($return === '' || !(str_starts_with($return, '/ads.php') || str_starts_with($return, '/nalog.php'))) {
     $return = $defaultReturn;
 }
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+    setFlash('danger', 'Brisanje oglasa zahteva potvrdu.');
+    header('Location: ' . $return);
+    exit;
+}
+requireCsrf($return);
+
+$adId = (int)($_POST['id'] ?? 0);
 
 if ($adId <= 0) {
     setFlash('danger', 'Neispravan ID oglasa.');

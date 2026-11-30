@@ -20,7 +20,10 @@ if ($user) {
         <div class="site-footer-inner">
             <div class="site-footer-brand">
                 <a href="/" class="site-footer-logo" aria-label="<?= h((string)($site['site_name'] ?? 'KupiTelefon')) ?>">
-                    <img class="logo-mark logo-mark-footer" src="/assets/img/logo-mark.png" alt="" width="32" height="32" decoding="async">
+                    <picture>
+                        <source srcset="/assets/img/logo-mark-sm.webp" type="image/webp">
+                        <img class="logo-mark logo-mark-footer" src="/assets/img/logo-mark-sm.png" alt="" width="32" height="32" decoding="async">
+                    </picture>
                     <span class="logo-text">
                         <span class="logo-telefon"><?= h((string)$site['logo_telefon']) ?></span><span class="logo-berza"><?= h((string)$site['logo_berza']) ?></span>
                     </span>
@@ -52,6 +55,7 @@ if ($user) {
                     <a href="/oglasi/oprema">Oprema</a>
                     <a href="/oglasi/servis">Servis</a>
                     <a href="/servisi">Firme po gradu</a>
+                    <a href="/vodici">Vodiči za kupovinu</a>
                     <a href="/provera-imei">Besplatna IMEI provera</a>
                 </div>
                 <div class="site-footer-col">
@@ -78,7 +82,7 @@ if ($user) {
                         <a href="/registracija">Napravi nalog</a>
                         <a href="/kako-radi">Pomoć</a>
                     <?php endif; ?>
-                    <a href="mailto:podrska@kupitelefon.rs">Podrška</a>
+                    <a href="mailto:<?= h($footerEmail) ?>">Podrška</a>
                     <a href="/uslovi">Uslovi korišćenja</a>
                     <a href="/privatnost">Politika privatnosti</a>
                 </div>
@@ -110,7 +114,7 @@ if ($user) {
     </footer>
 
     <div class="mobile-menu-overlay" data-account-menu-overlay></div>
-    <aside id="mobile-account-menu" class="mobile-account-menu" data-account-menu aria-hidden="true" role="dialog" aria-label="Meni naloga">
+    <aside id="mobile-account-menu" class="mobile-account-menu" data-account-menu aria-hidden="true" role="dialog" aria-modal="true" aria-label="Meni naloga">
         <div class="mobile-account-menu-handle" aria-hidden="true"></div>
         <div class="mobile-account-menu-head">
             <div>
@@ -121,22 +125,43 @@ if ($user) {
         </div>
         <nav class="mobile-account-menu-nav">
             <a href="/katalog" class="mobile-account-menu-item">
-                <span class="mobile-account-menu-icon">K</span>
+                <span class="mobile-account-menu-icon" aria-hidden="true">📖</span>
                 <span class="mobile-account-menu-text">
                     <strong>Katalog telefona</strong>
                     <small>Modeli, specifikacije i aktivni oglasi</small>
                 </span>
             </a>
             <a href="/provera-imei" class="mobile-account-menu-item">
-                <span class="mobile-account-menu-icon">#</span>
+                <span class="mobile-account-menu-icon" aria-hidden="true">#</span>
                 <span class="mobile-account-menu-text">
                     <strong>Provera IMEI</strong>
                     <small>Besplatno proveri model telefona</small>
                 </span>
             </a>
+            <a href="/servisi" class="mobile-account-menu-item">
+                <span class="mobile-account-menu-icon" aria-hidden="true">🔧</span>
+                <span class="mobile-account-menu-text">
+                    <strong>Firme po gradu</strong>
+                    <small>Servis i prodaja telefona</small>
+                </span>
+            </a>
+            <a href="/vodici" class="mobile-account-menu-item">
+                <span class="mobile-account-menu-icon" aria-hidden="true">📘</span>
+                <span class="mobile-account-menu-text">
+                    <strong>Vodiči za kupovinu</strong>
+                    <small>Saveti za bezbednu kupovinu</small>
+                </span>
+            </a>
+            <a href="/kako-radi" class="mobile-account-menu-item">
+                <span class="mobile-account-menu-icon" aria-hidden="true">ℹ</span>
+                <span class="mobile-account-menu-text">
+                    <strong>Kako radi</strong>
+                    <small>Kratko uputstvo</small>
+                </span>
+            </a>
             <?php if ($user): ?>
                 <a href="/nalog.php" class="mobile-account-menu-item">
-                    <span class="mobile-account-menu-icon">👤</span>
+                    <span class="mobile-account-menu-icon" aria-hidden="true">👤</span>
                     <span class="mobile-account-menu-text">
                         <strong>Moj nalog</strong>
                         <small>Oglasi, profil, podešavanja</small>
@@ -144,7 +169,7 @@ if ($user) {
                 </a>
                 <?php if (creditsEnabled()): ?>
                     <a href="/nalog.php?tab=krediti" class="mobile-account-menu-item mobile-account-menu-item-accent">
-                        <span class="mobile-account-menu-icon">💰</span>
+                        <span class="mobile-account-menu-icon" aria-hidden="true">💰</span>
                         <span class="mobile-account-menu-text">
                             <strong>Krediti</strong>
                             <small class="mobile-account-menu-meta"><?= formatCredits(getUserCredits((int)$user['id'])) ?></small>
@@ -153,7 +178,7 @@ if ($user) {
                 <?php endif; ?>
                 <?php if (topPurchaseEnabled()): ?>
                     <a href="/nalog.php?tab=top" class="mobile-account-menu-item">
-                        <span class="mobile-account-menu-icon">⭐</span>
+                        <span class="mobile-account-menu-icon" aria-hidden="true">⭐</span>
                         <span class="mobile-account-menu-text">
                             <strong>TOP isticanje</strong>
                             <small>Plaća se kreditima</small>
@@ -161,7 +186,7 @@ if ($user) {
                     </a>
                 <?php endif; ?>
                 <a href="/nalog.php?tab=obavestenja" class="mobile-account-menu-item">
-                    <span class="mobile-account-menu-icon">🔔</span>
+                    <span class="mobile-account-menu-icon" aria-hidden="true">🔔</span>
                     <span class="mobile-account-menu-text">
                         <strong>Obaveštenja</strong>
                         <small>Istek oglasa i ostalo</small>
@@ -170,7 +195,7 @@ if ($user) {
                 </a>
                 <?php if (!empty($site['enable_favorites'])): ?>
                     <a href="/favorites.php" class="mobile-account-menu-item">
-                        <span class="mobile-account-menu-icon">♡</span>
+                        <span class="mobile-account-menu-icon" aria-hidden="true">♡</span>
                         <span class="mobile-account-menu-text">
                             <strong>Omiljeni</strong>
                             <small>Sačuvani oglasi</small>
@@ -178,7 +203,7 @@ if ($user) {
                     </a>
                 <?php endif; ?>
                 <a href="<?= h($menuShopLink) ?>" class="mobile-account-menu-item">
-                    <span class="mobile-account-menu-icon">🏪</span>
+                    <span class="mobile-account-menu-icon" aria-hidden="true">🏪</span>
                     <span class="mobile-account-menu-text">
                         <strong>Moj izlog</strong>
                         <small>Javni profil prodavca</small>
@@ -186,7 +211,7 @@ if ($user) {
                 </a>
                 <?php if (isAdmin()): ?>
                     <a href="/dashboard.php" class="mobile-account-menu-item">
-                        <span class="mobile-account-menu-icon">⚙</span>
+                        <span class="mobile-account-menu-icon" aria-hidden="true">⚙</span>
                         <span class="mobile-account-menu-text">
                             <strong>Admin panel</strong>
                             <small>Prijave, korisnici, podešavanja</small>
@@ -199,7 +224,7 @@ if ($user) {
                 ?>
                 <?php if ($tgFollowMenu !== ''): ?>
                     <a href="<?= h($tgFollowMenu) ?>" class="mobile-account-menu-item" target="_blank" rel="noopener noreferrer">
-                        <span class="mobile-account-menu-icon">T</span>
+                        <span class="mobile-account-menu-icon" aria-hidden="true">T</span>
                         <span class="mobile-account-menu-text">
                             <strong>Telegram kanal</strong>
                             <small>Prati nove oglase</small>
@@ -208,7 +233,7 @@ if ($user) {
                 <?php endif; ?>
                 <?php if ($viberFollowMenu !== ''): ?>
                     <a href="<?= h($viberFollowMenu) ?>" class="mobile-account-menu-item" target="_blank" rel="noopener noreferrer">
-                        <span class="mobile-account-menu-icon">V</span>
+                        <span class="mobile-account-menu-icon" aria-hidden="true">V</span>
                         <span class="mobile-account-menu-text">
                             <strong>Viber zajednica</strong>
                             <small>Pridruži se grupi</small>
@@ -216,7 +241,7 @@ if ($user) {
                     </a>
                 <?php endif; ?>
                 <a href="/logout.php" class="mobile-account-menu-item mobile-account-menu-item-danger">
-                    <span class="mobile-account-menu-icon">↩</span>
+                    <span class="mobile-account-menu-icon" aria-hidden="true">↩</span>
                     <span class="mobile-account-menu-text">
                         <strong>Odjava</strong>
                         <small>Izlaz iz naloga</small>
@@ -224,7 +249,7 @@ if ($user) {
                 </a>
             <?php else: ?>
                 <a href="/prijava" class="mobile-account-menu-item mobile-account-menu-item-accent">
-                    <span class="mobile-account-menu-icon">🔑</span>
+                    <span class="mobile-account-menu-icon" aria-hidden="true">🔑</span>
                     <span class="mobile-account-menu-text">
                         <strong>Prijava</strong>
                         <small>Uđi u nalog</small>
@@ -232,7 +257,7 @@ if ($user) {
                 </a>
                 <?php if (!empty($site['enable_registration'])): ?>
                     <a href="/registracija" class="mobile-account-menu-item">
-                        <span class="mobile-account-menu-icon">＋</span>
+                        <span class="mobile-account-menu-icon" aria-hidden="true">＋</span>
                         <span class="mobile-account-menu-text">
                             <strong>Registracija</strong>
                             <small>Napravi nalog</small>
@@ -240,48 +265,34 @@ if ($user) {
                     </a>
                 <?php endif; ?>
                 <a href="/postavi-oglas" class="mobile-account-menu-item">
-                    <span class="mobile-account-menu-icon">📋</span>
+                    <span class="mobile-account-menu-icon" aria-hidden="true">📋</span>
                     <span class="mobile-account-menu-text">
-                        <strong>Besplatno postavljanje oglasa</strong>
+                        <strong>Postavi oglas besplatno</strong>
                         <small>Bez provizije</small>
                     </span>
                 </a>
-                <a href="/servisi" class="mobile-account-menu-item">
-                    <span class="mobile-account-menu-icon">🔧</span>
-                    <span class="mobile-account-menu-text">
-                        <strong>Firme po gradu</strong>
-                        <small>Servis i prodaja telefona</small>
-                    </span>
-                </a>
-                    <a href="/kako-radi" class="mobile-account-menu-item">
-                        <span class="mobile-account-menu-icon">ℹ</span>
+                <?php
+                $tgFollowMenu = trim((string)($site['telegram_channel_url'] ?? ''));
+                $viberFollowMenu = trim((string)($site['viber_community_url'] ?? ''));
+                ?>
+                <?php if ($tgFollowMenu !== ''): ?>
+                    <a href="<?= h($tgFollowMenu) ?>" class="mobile-account-menu-item" target="_blank" rel="noopener noreferrer">
+                        <span class="mobile-account-menu-icon" aria-hidden="true">T</span>
                         <span class="mobile-account-menu-text">
-                            <strong>Kako radi</strong>
-                            <small>Kratko uputstvo</small>
+                            <strong>Telegram kanal</strong>
+                            <small>Prati nove oglase</small>
                         </span>
                     </a>
-                    <?php
-                    $tgFollowMenu = trim((string)($site['telegram_channel_url'] ?? ''));
-                    $viberFollowMenu = trim((string)($site['viber_community_url'] ?? ''));
-                    ?>
-                    <?php if ($tgFollowMenu !== ''): ?>
-                        <a href="<?= h($tgFollowMenu) ?>" class="mobile-account-menu-item" target="_blank" rel="noopener noreferrer">
-                            <span class="mobile-account-menu-icon">T</span>
-                            <span class="mobile-account-menu-text">
-                                <strong>Telegram kanal</strong>
-                                <small>Prati nove oglase</small>
-                            </span>
-                        </a>
-                    <?php endif; ?>
-                    <?php if ($viberFollowMenu !== ''): ?>
-                        <a href="<?= h($viberFollowMenu) ?>" class="mobile-account-menu-item" target="_blank" rel="noopener noreferrer">
-                            <span class="mobile-account-menu-icon">V</span>
-                            <span class="mobile-account-menu-text">
-                                <strong>Viber zajednica</strong>
-                                <small>Pridruži se grupi</small>
-                            </span>
-                        </a>
-                    <?php endif; ?>
+                <?php endif; ?>
+                <?php if ($viberFollowMenu !== ''): ?>
+                    <a href="<?= h($viberFollowMenu) ?>" class="mobile-account-menu-item" target="_blank" rel="noopener noreferrer">
+                        <span class="mobile-account-menu-icon" aria-hidden="true">V</span>
+                        <span class="mobile-account-menu-text">
+                            <strong>Viber zajednica</strong>
+                            <small>Pridruži se grupi</small>
+                        </span>
+                    </a>
+                <?php endif; ?>
             <?php endif; ?>
         </nav>
     </aside>
@@ -304,7 +315,7 @@ if ($user) {
                 <span class="mobile-bar-icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
                 </span>
-                <span>Besplatno</span>
+                <span>Postavi</span>
             </a>
             <a href="<?= $user ? '/poruke.php' : '/prijava' ?>" data-nav="poruke" class="nav-with-badge <?= $activePage === 'poruke' ? 'active' : '' ?>">
                 <span class="mobile-bar-icon" aria-hidden="true">

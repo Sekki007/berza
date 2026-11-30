@@ -123,13 +123,21 @@ $showPriceConfirm = $priceEurNow > $priceWarnEur && $priceEurNow <= maxAdPriceEu
             <script type="application/json" id="phone-catalog-data"><?= json_encode($catalogJson, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 
             <div class="ad-form-head">
-                <h2><?= $isEdit ? 'Izmeni oglas' : 'Novi oglas' ?></h2>
-                <p class="ad-form-sub"><?= $isEdit ? 'Kratka forma — samo bitno.' : 'Prvo izaberi kategoriju. Mobilno-prvo, bez suvišnog.' ?></p>
-                <p class="ad-form-draft-status" data-draft-status hidden>Nacrt sačuvan</p>
+                <h1 class="ad-form-title"><?= $isEdit ? 'Izmeni oglas' : 'Novi oglas' ?></h1>
+                <p class="ad-form-sub"><?= $isEdit ? 'Kratka forma — samo bitno.' : 'Prvo izaberi kategoriju, dodaj slike i cenu.' ?></p>
+                <div class="ad-form-draft-bar" data-draft-status hidden role="status" aria-live="polite">
+                    <span data-draft-text>Nacrt sačuvan</span>
+                    <button type="button" class="ad-draft-clear-btn" data-draft-clear>Obriši nacrt</button>
+                </div>
+                <ol class="ad-form-progress" aria-label="Koraci objave">
+                    <li class="is-active"><span>1</span> Uređaj</li>
+                    <li><span>2</span> Fotografije</li>
+                    <li><span>3</span> Cena i kontakt</li>
+                </ol>
             </div>
 
             <?php if ($formError !== ''): ?>
-                <p class="form-hint ad-form-error" data-form-error><?= h($formError) ?></p>
+                <p class="form-hint ad-form-error" data-form-error role="alert"><?= h($formError) ?></p>
             <?php endif; ?>
 
             <section class="ad-form-section ad-form-section--core">
@@ -322,40 +330,43 @@ $showPriceConfirm = $priceEurNow > $priceWarnEur && $priceEurNow <= maxAdPriceEu
             </section>
 
             <section class="ad-form-section" data-shared-media>
-                <div class="form-group">
+                <h3 class="ad-form-section-title">2. Fotografije</h3>
+                <div class="form-group" data-photo-block>
                     <label>Fotografije <span data-photo-required <?= !$photosRequired ? 'hidden' : '' ?>>*</span></label>
-                    <?php if (!empty($formErrors['images'])): ?><p class="field-error"><?= h($formErrors['images']) ?></p><?php endif; ?>
+                    <?php if (!empty($formErrors['images'])): ?><p class="field-error" role="alert"><?= h($formErrors['images']) ?></p><?php endif; ?>
                     <p class="form-hint" style="margin-top:0;">
                         <span data-phone-photo-hint <?= !$photosRequired ? 'hidden' : '' ?>>Za prodaju telefona obavezna je bar jedna. </span>
                         <span data-buy-photo-hint <?= $photosRequired ? 'hidden' : '' ?>>Za „Tražim“ nisu obavezne. </span>
-                        Do 20 — prva je naslovna.
+                        Do 20 — prva slika je naslovna.
                     </p>
                     <div class="photo-existing" data-photo-existing>
                         <?php foreach ($existingImages as $idx => $img): ?>
                             <div class="photo-existing-item" data-photo-item>
-                                <button type="button" class="photo-slot-remove" data-photo-remove aria-label="Ukloni">×</button>
+                                <button type="button" class="photo-slot-remove" data-photo-remove aria-label="Ukloni sliku">×</button>
                                 <img src="<?= h((string)$img) ?>" alt="">
                                 <input type="hidden" name="image_order[]" value="<?= h((string)$img) ?>">
                                 <input type="hidden" name="keep_images[]" value="<?= h((string)$img) ?>">
                                 <label class="photo-cover"><input type="radio" name="cover_image" value="<?= h((string)$img) ?>" <?= $idx === 0 ? 'checked' : '' ?>> Naslovna</label>
                                 <div class="photo-reorder">
-                                    <button type="button" class="btn-sm" data-photo-up>↑</button>
-                                    <button type="button" class="btn-sm" data-photo-down>↓</button>
+                                    <button type="button" class="btn-sm" data-photo-up aria-label="Pomeri sliku napred" title="Pomeri napred">↑</button>
+                                    <button type="button" class="btn-sm" data-photo-down aria-label="Pomeri sliku nazad" title="Pomeri nazad">↓</button>
                                 </div>
                             </div>
                         <?php endforeach; ?>
                     </div>
                     <label class="ad-photo-add" data-photo-drop>
                         <input type="file" name="images[]" accept="image/*,.heic,.heif" multiple data-photo-input <?= $photosRequired && $existingImages === [] ? 'required' : '' ?>>
-                        <span>+ Dodaj fotografije<br><small>Galerija ili kamera</small></span>
+                        <span>+ Dodaj fotografije<br><small>Galerija, kamera ili prevuci slike ovde</small></span>
                     </label>
                     <label class="ad-photo-camera-link">
                         <input type="file" accept="image/*,.heic,.heif" capture="environment" data-photo-camera>
                         <span>Samo kamera</span>
                     </label>
+                    <div data-photo-status-host aria-live="polite"></div>
                     <div class="photo-upload" data-photo-preview></div>
                 </div>
 
+                <h3 class="ad-form-section-title" style="margin-top:20px;">3. Cena, lokacija i opis</h3>
                 <div class="form-group" data-phone-condition-block <?= $currentType !== 'telefon' ? 'hidden' : '' ?>>
                     <label>Stanje</label>
                     <div class="chip-grid">
@@ -518,7 +529,7 @@ $showPriceConfirm = $priceEurNow > $priceWarnEur && $priceEurNow <= maxAdPriceEu
                 <?php endif; ?>
             </div>
             <?php if (!$isEdit): ?>
-                <p class="form-hint" style="margin-top:8px;text-align:center;">TOP isticanje nudi se posle objave.</p>
+                <p class="form-hint" style="margin-top:8px;text-align:center;">TOP isticanje možeš aktivirati odmah posle objave u sekciji Moji oglasi.</p>
             <?php endif; ?>
         </form>
     </main>

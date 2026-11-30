@@ -22,6 +22,8 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     $lifetime = 60 * 60 * 24 * 30; // 30 dana
     ini_set('session.gc_maxlifetime', (string)$lifetime);
     ini_set('session.cookie_lifetime', (string)$lifetime);
+    // Izbegni automatski "no-store" koji gasi bfcache (trenutni "Nazad" na mobilnom).
+    session_cache_limiter('');
     session_set_cookie_params([
         'lifetime' => $lifetime,
         'path' => '/',
@@ -30,6 +32,9 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
         'samesite' => 'Lax',
     ]);
     session_start();
+    if (PHP_SAPI !== 'cli' && !headers_sent() && (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET')) {
+        header('Cache-Control: private, no-cache');
+    }
 }
 
 function isLoggedIn(): bool
@@ -388,14 +393,50 @@ function writeJsonToMySql(string $filename, array $payload): void
     ]);
 }
 
+function ktJsonCacheClear(?string $filename = null): void
+{
+    if (!isset($GLOBALS['__kt_json_cache']) || !is_array($GLOBALS['__kt_json_cache'])) {
+        $GLOBALS['__kt_json_cache'] = [];
+    }
+    if ($filename === null) {
+        $GLOBALS['__kt_json_cache'] = [];
+        $GLOBALS['__kt_all_ads_cache'] = null;
+        return;
+    }
+    unset($GLOBALS['__kt_json_cache'][$filename]);
+    if ($filename === 'ads.json') {
+        $GLOBALS['__kt_all_ads_cache'] = null;
+    }
+}
+
 function readJsonFile(string $filename): array
 {
-    if (usesMySqlStorage()) {
-        return readJsonFromMySql($filename);
+    if (!isset($GLOBALS['__kt_json_cache']) || !is_array($GLOBALS['__kt_json_cache'])) {
+        $GLOBALS['__kt_json_cache'] = [];
     }
+
+    if (usesMySqlStorage()) {
+        if (array_key_exists($filename, $GLOBALS['__kt_json_cache'])) {
+            return $GLOBALS['__kt_json_cache'][$filename];
+        }
+        $data = readJsonFromMySql($filename);
+        $GLOBALS['__kt_json_cache'][$filename] = $data;
+        return $data;
+    }
+
     $path = dataPath($filename);
     if (!file_exists($path)) {
         return [];
+    }
+
+    clearstatcache(true, $path);
+    $sig = ((string)@filemtime($path)) . ':' . ((string)@filesize($path));
+    if (
+        isset($GLOBALS['__kt_json_cache'][$filename])
+        && is_array($GLOBALS['__kt_json_cache'][$filename])
+        && ($GLOBALS['__kt_json_cache'][$filename]['__sig'] ?? null) === $sig
+    ) {
+        return $GLOBALS['__kt_json_cache'][$filename]['data'];
     }
 
     $contents = file_get_contents($path);
@@ -404,13 +445,17 @@ function readJsonFile(string $filename): array
     }
 
     $decoded = json_decode($contents, true);
-    return is_array($decoded) ? $decoded : [];
+    $data = is_array($decoded) ? $decoded : [];
+    $GLOBALS['__kt_json_cache'][$filename] = ['__sig' => $sig, 'data' => $data];
+    return $data;
 }
 
 function writeJsonFile(string $filename, array $payload): void
 {
+    ktJsonCacheClear($filename);
     if (usesMySqlStorage()) {
         writeJsonToMySql($filename, $payload);
+        $GLOBALS['__kt_json_cache'][$filename] = $payload;
         return;
     }
     $path = dataPath($filename);
@@ -421,6 +466,10 @@ function ensureJsonDataFiles(): void
 {
     $defaults = jsonStorageDefaults();
     if (usesMySqlStorage()) {
+        $stampFile = rtrim(sys_get_temp_dir(), '/\\') . '/kt_mysql_json_init_' . md5((string)envValue('DB_NAME', 'berza')) . '.stamp';
+        if (PHP_SAPI !== 'cli' && is_file($stampFile) && (time() - (int)@filemtime($stampFile)) < 3600) {
+            return;
+        }
         ensureMySqlStorageTable();
         $stmt = db()->prepare(
             'INSERT INTO json_documents (filename, payload, updated_at)
@@ -433,6 +482,7 @@ function ensureJsonDataFiles(): void
                 ':payload' => jsonStorageEncode(is_array($payload) ? $payload : []),
             ]);
         }
+        @file_put_contents($stampFile, (string)time());
         return;
     }
 
@@ -1028,8 +1078,14 @@ function validateAdPrice(float $amount, string $currency, string $adType, bool $
 
 function getAllAds(): array
 {
-    $ads = readJsonFile('ads.json');
+    $raw = readJsonFile('ads.json');
+    $cache = $GLOBALS['__kt_all_ads_cache'] ?? null;
+    if (is_array($cache) && ($cache['count'] ?? -1) === count($raw) && ($cache['raw'] ?? null) === $raw) {
+        return $cache['sorted'];
+    }
+    $ads = $raw;
     usort($ads, static fn($a, $b) => strcmp((string)($b['created_at'] ?? ''), (string)($a['created_at'] ?? '')));
+    $GLOBALS['__kt_all_ads_cache'] = ['count' => count($raw), 'raw' => $raw, 'sorted' => $ads];
     return $ads;
 }
 
@@ -1656,15 +1712,34 @@ ensureCreditFiles();
 checkMaintenanceMode();
 requireNotBlocked();
 if (!defined('KT_SKIP_BACKGROUND')) {
-    processAdExpirations();
-    refreshNbsEurRsdRateIfStale(12);
-    processTopExpirations();
     touchUserPresence();
 
-    // Pozadinska obrada ne sme da obori zahtev korisnika.
-    try {
-        processSavedSearchAlerts();
-    } catch (Throwable $e) {
-        error_log('processSavedSearchAlerts failed: ' . $e->getMessage());
+    $runBgTasks = static function (): void {
+        processAdExpirations();
+        refreshNbsEurRsdRateIfStale(12);
+        processTopExpirations();
+
+        // Pozadinska obrada ne sme da obori zahtev korisnika.
+        try {
+            processSavedSearchAlerts();
+        } catch (Throwable $e) {
+            error_log('processSavedSearchAlerts failed: ' . $e->getMessage());
+        }
+    };
+
+    if (PHP_SAPI === 'cli') {
+        $runBgTasks();
+    } else {
+        $bgStamp = rtrim(sys_get_temp_dir(), '/\\') . '/kt_bg_tick.stamp';
+        $lastTick = is_file($bgStamp) ? (int)@filemtime($bgStamp) : 0;
+        if ((time() - $lastTick) >= 180) {
+            @file_put_contents($bgStamp, (string)time());
+            register_shutdown_function(static function () use ($runBgTasks): void {
+                if (function_exists('fastcgi_finish_request')) {
+                    @fastcgi_finish_request();
+                }
+                $runBgTasks();
+            });
+        }
     }
 }

@@ -14,6 +14,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCsrf('/nalog.php');
     $action = trim((string)($_POST['action'] ?? 'profile'));
 
+    if ($action === 'change_password') {
+        $currentPass = (string)($_POST['current_password'] ?? '');
+        $newPass = (string)($_POST['new_password'] ?? '');
+        $confirmPass = (string)($_POST['new_password_confirm'] ?? '');
+        $freshUser = findUserById($userId);
+        if (!$freshUser || !password_verify($currentPass, (string)($freshUser['password_hash'] ?? ''))) {
+            setFlash('danger', 'Trenutna lozinka nije tačna.');
+        } elseif (strlen($newPass) < 6) {
+            setFlash('danger', 'Nova lozinka mora imati najmanje 6 karaktera.');
+        } elseif ($newPass !== $confirmPass) {
+            setFlash('danger', 'Nova lozinka i potvrda se ne poklapaju.');
+        } elseif (updateUserPassword($userId, $newPass)) {
+            setFlash('success', 'Lozinka je uspešno promenjena.');
+        } else {
+            setFlash('danger', 'Promena lozinke nije uspela.');
+        }
+        header('Location: /nalog.php?tab=podesavanja');
+        exit;
+    }
+
     if ($action === 'renew') {
         $adId = (int)($_POST['ad_id'] ?? 0);
         if (!adExpiryEnabled()) {
@@ -555,22 +575,22 @@ require __DIR__ . '/partials/layout-start.php';
         <?php endif; ?>
 
         <nav class="account-tabs" aria-label="Sekcije naloga">
-            <a href="?tab=pregled" class="<?= $tab === 'pregled' ? 'active' : '' ?>">Pregled</a>
-            <a href="?tab=oglasi" class="<?= $tab === 'oglasi' ? 'active' : '' ?>">Oglasi</a>
+            <a href="?tab=pregled" class="<?= $tab === 'pregled' ? 'active' : '' ?>"<?= $tab === 'pregled' ? ' aria-current="page"' : '' ?>>Pregled</a>
+            <a href="?tab=oglasi" class="<?= $tab === 'oglasi' ? 'active' : '' ?>"<?= $tab === 'oglasi' ? ' aria-current="page"' : '' ?>>Oglasi</a>
             <?php if ($topOn): ?>
-                <a href="?tab=top" class="<?= $tab === 'top' ? 'active' : '' ?>">TOP</a>
+                <a href="?tab=top" class="<?= $tab === 'top' ? 'active' : '' ?>"<?= $tab === 'top' ? ' aria-current="page"' : '' ?>>TOP</a>
             <?php endif; ?>
             <?php if ($creditsOn): ?>
-                <a href="?tab=krediti" class="<?= $tab === 'krediti' ? 'active' : '' ?>">Krediti</a>
+                <a href="?tab=krediti" class="<?= $tab === 'krediti' ? 'active' : '' ?>"<?= $tab === 'krediti' ? ' aria-current="page"' : '' ?>>Krediti</a>
             <?php endif; ?>
-            <a href="?tab=obavestenja" class="<?= $tab === 'obavestenja' ? 'active' : '' ?>">Obav.<?= $unreadNotifs > 0 ? ' · ' . $unreadNotifs : '' ?></a>
-            <a href="?tab=podesavanja" class="<?= $tab === 'podesavanja' ? 'active' : '' ?>">Podešavanja</a>
-            <a href="?tab=pretrage" class="<?= $tab === 'pretrage' ? 'active' : '' ?>">Pretrage</a>
-            <a href="?tab=statistika" class="<?= $tab === 'statistika' ? 'active' : '' ?>">Stat.</a>
+            <a href="?tab=obavestenja" class="<?= $tab === 'obavestenja' ? 'active' : '' ?>"<?= $tab === 'obavestenja' ? ' aria-current="page"' : '' ?>>Obaveštenja<?= $unreadNotifs > 0 ? ' · ' . $unreadNotifs : '' ?></a>
+            <a href="?tab=podesavanja" class="<?= $tab === 'podesavanja' ? 'active' : '' ?>"<?= $tab === 'podesavanja' ? ' aria-current="page"' : '' ?>>Podešavanja</a>
+            <a href="?tab=pretrage" class="<?= $tab === 'pretrage' ? 'active' : '' ?>"<?= $tab === 'pretrage' ? ' aria-current="page"' : '' ?>>Pretrage</a>
+            <a href="?tab=statistika" class="<?= $tab === 'statistika' ? 'active' : '' ?>"<?= $tab === 'statistika' ? ' aria-current="page"' : '' ?>>Statistika</a>
             <?php if ($storefrontOn): ?>
-                <a href="?tab=mini_sajt" class="<?= $tab === 'mini_sajt' ? 'active' : '' ?>">Mini sajt</a>
+                <a href="?tab=mini_sajt" class="<?= $tab === 'mini_sajt' ? 'active' : '' ?>"<?= $tab === 'mini_sajt' ? ' aria-current="page"' : '' ?>>Mini sajt</a>
             <?php endif; ?>
-            <a href="?tab=profil" class="<?= $tab === 'profil' ? 'active' : '' ?>">Profil</a>
+            <a href="?tab=profil" class="<?= $tab === 'profil' ? 'active' : '' ?>"<?= $tab === 'profil' ? ' aria-current="page"' : '' ?>>Profil</a>
         </nav>
         <?php if ($tab === 'pregled'): ?>
             <section class="account-recent">
@@ -784,17 +804,20 @@ require __DIR__ . '/partials/layout-start.php';
                                         <?php endif; ?>
                                         <?php if ($canObnova && ($creditsOn || $expiryOn)): ?>
                                             <form method="POST" class="inline-form" onsubmit="return confirm('Obnoviti oglas<?= $creditsOn && $renewCost > 0 ? ' za ' . formatCredits($renewCost) : '' ?>?');">
+                                                <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="obnova">
                                                 <input type="hidden" name="ad_id" value="<?= (int)$ad['id'] ?>">
                                                 <button type="submit" class="btn-sm">Obnova<?= $creditsOn && $renewCost > 0 ? ' (' . number_format($renewCost, 0, ',', '.') . ')' : '' ?></button>
                                             </form>
                                         <?php endif; ?>
                                         <form method="POST" class="inline-form">
+                                            <?= csrfField() ?>
                                             <input type="hidden" name="action" value="sold">
                                             <input type="hidden" name="ad_id" value="<?= (int)$ad['id'] ?>">
                                             <button type="submit" class="btn-sm"><?= !empty($ad['is_sold']) ? 'Vrati u prodaju' : 'Prodato' ?></button>
                                         </form>
                                         <form method="POST" class="inline-form" onsubmit="return confirm('Trajno obrisati ovaj oglas? Ova radnja se ne može poništiti.');">
+                                            <?= csrfField() ?>
                                             <input type="hidden" name="action" value="delete_ad">
                                             <input type="hidden" name="ad_id" value="<?= (int)$ad['id'] ?>">
                                             <button type="submit" class="btn-sm btn-sm-danger">Obriši</button>
@@ -802,13 +825,18 @@ require __DIR__ . '/partials/layout-start.php';
                                     </div>
 
                                     <?php if ($canPromote): ?>
+                                        <?php
+                                        $minPkgPrice = $topPackages ? min(array_map(static fn($p) => (int)$p['price'], $topPackages)) : 0;
+                                        $canAffordAnyPkg = !$creditsOn || $userCredits >= $minPkgPrice;
+                                        ?>
                                         <div class="promo-panel" data-promo-panel hidden>
                                             <div class="promo-panel-head">Aktiviraj promociju</div>
-                                            <p class="form-hint">Saldo: <?= formatCredits($userCredits) ?><?= $userCredits < 300 ? ' · <a href="?tab=krediti">Dopuni kredit</a>' : '' ?></p>
-                                            <form method="POST" class="promo-panel-form">
+                                            <p class="form-hint">Saldo: <?= formatCredits($userCredits) ?><?= (!$canAffordAnyPkg) ? ' · <a href="?tab=krediti">Dopuni kredit</a>' : '' ?></p>
+                                            <form method="POST" class="promo-panel-form" onsubmit="return confirm('Aktivirati TOP promociju za ovaj oglas? Krediti će biti skinuti sa salda.');">
+                                                <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="buy_top">
                                                 <input type="hidden" name="ad_id" value="<?= (int)$ad['id'] ?>">
-                                                <select name="package_id" required>
+                                                <select name="package_id" required <?= $canAffordAnyPkg ? '' : 'disabled' ?>>
                                                     <?php foreach ($topPackages as $pkg): ?>
                                                         <?php $cost = (int)$pkg['price']; $ok = !$creditsOn || $userCredits >= $cost; ?>
                                                         <option value="<?= h((string)$pkg['id']) ?>" <?= $ok ? '' : 'disabled' ?>>
@@ -817,10 +845,11 @@ require __DIR__ . '/partials/layout-start.php';
                                                         </option>
                                                     <?php endforeach; ?>
                                                 </select>
-                                                <button type="submit" class="btn-sm btn-sm-primary"><?= $topActive ? 'Produži TOP' : 'Aktiviraj' ?></button>
+                                                <button type="submit" class="btn-sm btn-sm-primary" <?= $canAffordAnyPkg ? '' : 'disabled' ?>><?= $topActive ? 'Produži TOP' : 'Aktiviraj' ?></button>
                                             </form>
                                             <?php if ($hiCost > 0 && !$hiActive): ?>
-                                                <form method="POST" class="promo-panel-form" style="margin-top:8px;">
+                                                <form method="POST" class="promo-panel-form" style="margin-top:8px;" onsubmit="return confirm('Istaknuti oglas plavom bojom za <?= h(formatCredits($hiCost)) ?>?');">
+                                                    <?= csrfField() ?>
                                                     <input type="hidden" name="action" value="highlight">
                                                     <input type="hidden" name="ad_id" value="<?= (int)$ad['id'] ?>">
                                                     <button type="submit" class="btn-sm" <?= ($creditsOn && $userCredits < $hiCost) ? 'disabled' : '' ?>>
@@ -840,7 +869,7 @@ require __DIR__ . '/partials/layout-start.php';
             <section class="form-card account-top-buy">
                 <h2>⭐ Promocije oglasa</h2>
                 <?php if ($creditsOn): ?>
-                    <p class="form-hint">Kao na KP: prvo <a href="?tab=krediti">dopuni kredit</a>, pa aktiviraj promociju. Saldo: <strong><?= formatCredits($userCredits) ?></strong>.</p>
+                    <p class="form-hint">Prvo <a href="?tab=krediti">dopuni kredit</a>, pa aktiviraj TOP isticanje za izabrani oglas. Trenutni saldo: <strong><?= formatCredits($userCredits) ?></strong>.</p>
                 <?php else: ?>
                     <p class="form-hint">Izaberi oglas i paket promocije.</p>
                 <?php endif; ?>
@@ -859,23 +888,26 @@ require __DIR__ . '/partials/layout-start.php';
 
                 <?php
                 $topEligible = array_values(array_filter($myAds, static fn($a) => empty($a['is_sold']) && (int)($a['is_active'] ?? 0) === 1));
+                $minTopCost = $topPackages ? min(array_map(static fn($p) => (int)$p['price'], $topPackages)) : 0;
+                $canAffordTop = !$creditsOn || $userCredits >= $minTopCost;
                 ?>
                 <?php if (!$topEligible): ?>
                     <div class="account-empty">
                         <p>Nemaš aktivan oglas za isticanje.</p>
                         <a class="btn-call" href="/ad_form.php" style="display:inline-block;width:auto;margin-top:10px;">Postavi oglas</a>
                     </div>
-                <?php elseif ($creditsOn && $userCredits <= 0): ?>
+                <?php elseif ($creditsOn && !$canAffordTop): ?>
                     <div class="account-empty">
-                        <p>Nemaš kredita. Prvo uplati (npr. 1.000 din) pa istakni oglas.</p>
+                        <p>Nemaš dovoljno kredita za najniži paket (<?= formatCredits($minTopCost) ?>). Trenutno stanje: <strong><?= formatCredits($userCredits) ?></strong>.</p>
                         <a class="btn-call" href="?tab=krediti" style="display:inline-block;width:auto;margin-top:10px;">Dopuni kredite</a>
                     </div>
                 <?php else: ?>
-                    <form method="POST" class="account-top-buy-form">
+                    <form method="POST" class="account-top-buy-form" onsubmit="return confirm('Potvrdi aktivaciju TOP isticanja kreditima?');">
+                        <?= csrfField() ?>
                         <input type="hidden" name="action" value="buy_top">
                         <div class="form-group">
-                            <label>Koji oglas ističeš?</label>
-                            <select name="ad_id" required>
+                            <label for="top-ad-select">Koji oglas ističeš?</label>
+                            <select id="top-ad-select" name="ad_id" required>
                                 <?php foreach ($topEligible as $ad): ?>
                                     <option value="<?= (int)$ad['id'] ?>">
                                         <?= h((string)$ad['title']) ?> — <?= h(formatAdPrice($ad)) ?>
@@ -885,8 +917,8 @@ require __DIR__ . '/partials/layout-start.php';
                             </select>
                         </div>
                         <div class="form-group">
-                            <label>Paket</label>
-                            <select name="package_id" required>
+                            <label for="top-pkg-select">Paket</label>
+                            <select id="top-pkg-select" name="package_id" required>
                                 <?php foreach ($topPackages as $pkg): ?>
                                     <?php $cost = (int)$pkg['price']; $canAfford = !$creditsOn || $userCredits >= $cost; ?>
                                     <option value="<?= h((string)$pkg['id']) ?>" <?= $canAfford ? '' : 'disabled' ?>>
@@ -911,11 +943,13 @@ require __DIR__ . '/partials/layout-start.php';
                 <p class="form-hint">Uplati na naš račun → pošalji zahtev → admin potvrdi uplatu → krediti se pojave. Kreditima plaćaš TOP isticanje oglasa.</p>
 
                 <?php if (trim($creditPayInfo) !== ''): ?>
-                    <pre class="top-payment-box"><?= h($creditPayInfo) ?></pre>
+                    <pre class="top-payment-box" id="credit-pay-info"><?= h($creditPayInfo) ?></pre>
+                    <button type="button" class="btn-sm" style="margin-bottom:12px;" data-copy-link data-copy-full="<?= h($creditPayInfo) ?>">Kopiraj podatke za uplatu</button>
                 <?php endif; ?>
 
                 <h3 style="margin:16px 0 10px;font-size:15px;">Dopuni saldo</h3>
                 <form method="POST" class="credit-topup-form">
+                    <?= csrfField() ?>
                     <input type="hidden" name="action" value="request_credits">
                     <div class="credit-amount-chips">
                         <?php foreach ($creditAmounts as $amt): ?>
@@ -929,18 +963,36 @@ require __DIR__ . '/partials/layout-start.php';
                 </form>
             </section>
 
+            <?php
+            $depositStatusLabels = [
+                'pending' => 'Na čekanju',
+                'approved' => 'Odobreno',
+                'rejected' => 'Odbijeno',
+            ];
+            $txTypeLabels = [
+                'deposit' => 'Uplata kredita',
+                'top' => 'TOP isticanje',
+                'highlight' => 'Plavo isticanje',
+                'renew' => 'Obnova oglasa',
+                'obnova' => 'Obnova oglasa',
+                'imei' => 'IMEI provera',
+                'storefront' => 'Mini sajt',
+                'admin' => 'Admin korekcija',
+            ];
+            ?>
             <?php if ($creditDeposits): ?>
                 <section class="form-card">
                     <h2>Moji zahtevi</h2>
                     <div class="account-ad-list">
                         <?php foreach ($creditDeposits as $d): ?>
+                            <?php $stKey = strtolower((string)($d['status'] ?? '')); ?>
                             <div class="account-ad-row">
                                 <div class="account-ad-main">
                                     <strong><?= formatCredits((int)$d['amount']) ?></strong>
                                     <div class="account-ad-meta">
-                                        <span>KR-<?= (int)$d['id'] ?></span>
-                                        <span><?= h((string)$d['status']) ?></span>
-                                        <span><?= h((string)$d['created_at']) ?></span>
+                                        <span>Poziv na broj: <strong>KR-<?= (int)$d['id'] ?></strong></span>
+                                        <span><?= h($depositStatusLabels[$stKey] ?? (string)$d['status']) ?></span>
+                                        <span><?= h(formatRelativeTime((string)$d['created_at'])) ?></span>
                                     </div>
                                 </div>
                             </div>
@@ -954,15 +1006,16 @@ require __DIR__ . '/partials/layout-start.php';
                     <h2>Istorija</h2>
                     <div class="account-ad-list">
                         <?php foreach ($creditTx as $tx): ?>
+                            <?php $txKey = strtolower((string)($tx['type'] ?? '')); ?>
                             <div class="account-ad-row">
                                 <div class="account-ad-main">
                                     <strong style="color:<?= (int)$tx['amount'] >= 0 ? '#1a7a3a' : '#b42318' ?>">
                                         <?= (int)$tx['amount'] >= 0 ? '+' : '' ?><?= formatCredits((int)$tx['amount']) ?>
                                     </strong>
                                     <div class="account-ad-meta">
-                                        <span><?= h((string)$tx['type']) ?></span>
+                                        <span><?= h($txTypeLabels[$txKey] ?? (string)$tx['type']) ?></span>
                                         <span><?= h((string)($tx['note'] ?? '')) ?></span>
-                                        <span><?= h((string)$tx['created_at']) ?></span>
+                                        <span><?= h(formatRelativeTime((string)$tx['created_at'])) ?></span>
                                     </div>
                                 </div>
                             </div>
@@ -1394,7 +1447,7 @@ require __DIR__ . '/partials/layout-start.php';
                         <div class="profile-status <?= $pushTokenCount > 0 ? 'profile-status-approved' : 'profile-status-idle' ?>" style="margin-top:8px;">
                             <?php if ($pushTokenCount > 0): ?>
                                 <strong>App povezana</strong>
-                                <span><?= (int)$pushTokenCount ?> uređaj(a) registrovano<?= $pushServerOn ? '' : ' (server FCM još nije uključen — vidi .env)' ?></span>
+                                <span><?= (int)$pushTokenCount ?> uređaj(a) registrovano<?= $pushServerOn ? '' : ' (push servis se trenutno priprema)' ?></span>
                             <?php else: ?>
                                 <strong>App nije povezana</strong>
                                 <span>Otvori sajt u KupiTelefon Android app-u i uloguj se.</span>
@@ -1417,6 +1470,45 @@ require __DIR__ . '/partials/layout-start.php';
 
                     <div class="profile-actions">
                         <button class="btn-call" type="submit" name="action" value="save_notification_channels">Sačuvaj podešavanja kanala</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="form-card profile-card" id="bezbednost" style="margin-top:14px;">
+                <div class="profile-head">
+                    <div>
+                        <h2>Bezbednost — promena lozinke</h2>
+                        <p class="form-hint" style="margin-top:4px;">Promeni lozinku bez odjavljivanja sa naloga.</p>
+                    </div>
+                </div>
+                <form method="POST" class="profile-form">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="action" value="change_password">
+                    <div class="form-group">
+                        <label for="nalog-current-password">Trenutna lozinka</label>
+                        <div class="password-field">
+                            <input id="nalog-current-password" type="password" name="current_password" required autocomplete="current-password">
+                            <button type="button" class="password-toggle-btn" data-toggle-password="nalog-current-password" aria-label="Prikaži lozinku" aria-pressed="false">Prikaži</button>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="nalog-new-password">Nova lozinka</label>
+                            <div class="password-field">
+                                <input id="nalog-new-password" type="password" name="new_password" required minlength="6" autocomplete="new-password">
+                                <button type="button" class="password-toggle-btn" data-toggle-password="nalog-new-password" aria-label="Prikaži lozinku" aria-pressed="false">Prikaži</button>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="nalog-new-password-confirm">Ponovi novu lozinku</label>
+                            <div class="password-field">
+                                <input id="nalog-new-password-confirm" type="password" name="new_password_confirm" required minlength="6" autocomplete="new-password">
+                                <button type="button" class="password-toggle-btn" data-toggle-password="nalog-new-password-confirm" aria-label="Prikaži lozinku" aria-pressed="false">Prikaži</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="profile-actions">
+                        <button class="btn-call" type="submit" style="width:auto;min-width:200px;">Promeni lozinku</button>
                     </div>
                 </form>
             </section>
@@ -1661,13 +1753,15 @@ require __DIR__ . '/partials/layout-start.php';
                 <div class="profile-side-actions">
                     <?php if ($canRequestBusiness): ?>
                         <form method="POST" class="profile-action-row">
+                            <?= csrfField() ?>
                             <input type="hidden" name="action" value="request_business">
                             <button class="btn-sm btn-sm-primary" type="submit">Pošalji zahtev za bedž firme</button>
-                            <span class="form-hint">Sačuvaj profil pa pošalji zahtev.</span>
+                            <span class="form-hint">Prvo klikni „Sačuvaj izmene“ iznad, pa pošalji zahtev.</span>
                         </form>
                     <?php endif; ?>
                     <?php if (!$phoneOk && normalizePhoneRs((string)($profile['phone'] ?? '')) !== null): ?>
                         <form method="POST" class="profile-action-row">
+                            <?= csrfField() ?>
                             <input type="hidden" name="action" value="verify_phone">
                             <button class="btn-sm btn-sm-primary" type="submit">Pošalji SMS kod za telefon</button>
                         </form>

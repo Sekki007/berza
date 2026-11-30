@@ -992,9 +992,11 @@ function shopCallIntentUrl(array $user): string
  * Broj je u tom odgovoru (href / skripta), ne na stranici izloga.
  * Ovo nije potpuna zaštita od botova: klijent i dalje može da zatraži isti URL.
  */
-function shopEmitCallBridge(string $telHref): void
+function shopEmitCallBridge(string $telHref, string $backUrl = '/'): void
 {
     $ready = $telHref !== '' && str_starts_with($telHref, 'tel:');
+    $displayPhone = $ready ? substr($telHref, 4) : '';
+    $safeBack = safeAppRedirectPath($backUrl, '/');
     if (!headers_sent()) {
         header('X-Robots-Tag: noindex, nofollow');
         header('Cache-Control: private, no-store');
@@ -1002,18 +1004,32 @@ function shopEmitCallBridge(string $telHref): void
         http_response_code($ready ? 200 : 404);
     }
     echo '<!DOCTYPE html><html lang="sr"><head><meta charset="utf-8">';
-    echo '<meta name="robots" content="noindex, nofollow"><title>Pozovi</title></head><body>';
+    echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
+    echo '<meta name="robots" content="noindex, nofollow"><title>Pozovi prodavca — KupiTelefon</title>';
+    echo '<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:#f4f6f8;color:#1c242b;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;}';
+    echo '.card{max-width:380px;width:100%;background:#fff;border:1px solid #d9e2ec;border-radius:14px;padding:24px;text-align:center;box-shadow:0 8px 24px rgba(15,23,42,.08);}';
+    echo 'h1{margin:0 0 8px;font-size:20px;color:#1c242b;}p{margin:0 0 16px;font-size:14px;color:#525d68;line-height:1.45;}';
+    echo '.phone{font-size:22px;font-weight:800;letter-spacing:.03em;color:#247238;margin:8px 0 18px;}';
+    echo '.actions{display:flex;flex-direction:column;gap:10px;}';
+    echo '.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;border-radius:10px;font-weight:700;font-size:14px;text-decoration:none;}';
+    echo '.btn-primary{background:#247238;color:#fff;}.btn-secondary{background:#fff;color:#1c242b;border:1px solid #cbd5e1;}</style>';
+    echo '</head><body><main class="card">';
     if (!$ready) {
-        echo '<p>Poziv trenutno nije dostupan.</p>';
+        echo '<h1>Poziv nije dostupan</h1><p>Broj telefona trenutno nije dostupan za ovaj izlog.</p>';
+        echo '<div class="actions"><a class="btn btn-secondary" href="' . h($safeBack) . '">← Nazad na izlog</a></div>';
     } else {
         $json = json_encode(
             $telHref,
             JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
         );
-        echo '<p><a href="' . h($telHref) . '">Nastavi poziv</a></p>';
+        echo '<h1>Pozovi prodavca</h1>';
+        echo '<div class="phone">' . h($displayPhone) . '</div>';
+        echo '<p>Ako se poziv nije pokrenuo automatski (ili si na računaru), klikni dugme ispod ili pozovi broj sa ekrana.</p>';
+        echo '<div class="actions"><a class="btn btn-primary" href="' . h($telHref) . '">Nastavi poziv</a>';
+        echo '<a class="btn btn-secondary" href="' . h($safeBack) . '">← Nazad na izlog</a></div>';
         echo '<script>location.replace(' . $json . ');</script>';
     }
-    echo '</body></html>';
+    echo '</main></body></html>';
 }
 
 function shopHeaderVerifiedBadgeHtml(?array $user): string
@@ -1065,7 +1081,7 @@ function shopCatalogCardModel(array $ad): array
     ];
 }
 
-function shopCatalogCardHtml(array $ad): string
+function shopCatalogCardHtml(array $ad, bool $eager = false): string
 {
     $card = shopCatalogCardModel($ad);
     $chips = '';
@@ -1084,8 +1100,11 @@ function shopCatalogCardHtml(array $ad): string
 
     $media = '<div class="shop-card-thumb shop-card-thumb-empty" aria-hidden="true"></div>';
     if ($card['image'] !== '') {
+        $imgAttrs = $eager
+            ? 'loading="eager" fetchpriority="high" decoding="async"'
+            : 'loading="lazy" decoding="async"';
         $media = '<a class="shop-card-thumb" href="' . h($card['detail_href']) . '">'
-            . '<img src="' . h($card['image']) . '" alt="' . h($card['image_alt']) . '" width="400" height="328" loading="lazy" decoding="async">'
+            . '<img src="' . h($card['image']) . '" alt="' . h($card['image_alt']) . '" width="400" height="328" ' . $imgAttrs . '>'
             . '</a>';
     }
 

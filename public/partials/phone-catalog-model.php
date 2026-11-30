@@ -146,10 +146,31 @@ require __DIR__ . '/layout-start.php';
                 <h2 id="pcat-ads-title">Aktivni oglasi<?php if ($stats['active'] > 0): ?> <span><?= (int)$stats['active'] ?></span><?php endif; ?></h2>
             </div>
             <?php
-            $showOfferFilters = $facets['storages'] !== [] || $facets['conditions'] !== [] || $facets['cities'] !== [] || $facets['sims'] !== [] || $facets['battery'] || $facets['warranty'];
+            $offerSort = trim((string)($_GET['sort'] ?? 'newest'));
+            if (!in_array($offerSort, ['newest', 'price_asc', 'price_desc'], true)) {
+                $offerSort = 'newest';
+            }
+            if ($offerSort === 'price_asc' || $offerSort === 'price_desc') {
+                usort($visibleOffers, static function (array $a, array $b) use ($offerSort): int {
+                    $pa = isAdPriceOpen($a) ? null : (float)($a['price'] ?? 0);
+                    $pb = isAdPriceOpen($b) ? null : (float)($b['price'] ?? 0);
+                    if ($pa === null && $pb === null) return 0;
+                    if ($pa === null) return 1;
+                    if ($pb === null) return -1;
+                    return $offerSort === 'price_asc' ? ($pa <=> $pb) : ($pb <=> $pa);
+                });
+            }
+            $showOfferFilters = $facets['storages'] !== [] || $facets['conditions'] !== [] || $facets['cities'] !== [] || $facets['sims'] !== [] || $facets['battery'] || $facets['warranty'] || $stats['active'] > 1;
             ?>
             <?php if ($showOfferFilters && $stats['active'] > 0): ?>
-                <form class="pcat-offer-filters" method="get" action="<?= h(phoneCatalogUrl($model)) ?>">
+                <form class="pcat-offer-filters" method="get" action="<?= h(phoneCatalogUrl($model)) ?>#pcat-ads-title">
+                    <label>Sortiraj
+                        <select name="sort">
+                            <option value="newest" <?= $offerSort === 'newest' ? 'selected' : '' ?>>Najnovije</option>
+                            <option value="price_asc" <?= $offerSort === 'price_asc' ? 'selected' : '' ?>>Cena rastuće</option>
+                            <option value="price_desc" <?= $offerSort === 'price_desc' ? 'selected' : '' ?>>Cena opadajuće</option>
+                        </select>
+                    </label>
                     <?php if ($facets['conditions'] !== []): ?>
                         <label>Stanje
                             <select name="condition">
@@ -210,12 +231,15 @@ require __DIR__ . '/layout-start.php';
                         </label>
                     <?php endif; ?>
                     <button type="submit">Prikaži</button>
-                    <?php if ($filtersOn): ?><a href="<?= h(phoneCatalogUrl($model)) ?>">Poništi</a><?php endif; ?>
+                    <?php if ($filtersOn || $offerSort !== 'newest'): ?><a href="<?= h(phoneCatalogUrl($model)) ?>#pcat-ads-title">Poništi</a><?php endif; ?>
                 </form>
             <?php endif; ?>
 
             <?php if ($stats['active'] < 1): ?>
-                <p class="pcat-empty"><?= h(phoneCatalogEmptyOffersText($label)) ?> Možeš prvi da postaviš oglas za ovaj model.</p>
+                <p class="pcat-empty">
+                    <?= h(phoneCatalogEmptyOffersText($label)) ?> Možeš prvi da postaviš oglas za ovaj model
+                    ili <a href="/oglasi?q=<?= rawurlencode($label) ?>">pretražiš sve oglase za „<?= h($label) ?>”</a>.
+                </p>
             <?php elseif ($visibleOffers === []): ?>
                 <p class="pcat-empty">Nema aktivnih oglasa za izabrane filtere.</p>
             <?php else: ?>
@@ -276,7 +300,7 @@ require __DIR__ . '/layout-start.php';
                 <ul class="pcat-sources">
                     <?php foreach ($sources as $source): ?>
                         <li>
-                            <a href="<?= h($source['url']) ?>" rel="noopener noreferrer"><?= h($source['publisher'] . ' — ' . $source['title']) ?></a>
+                            <a href="<?= h($source['url']) ?>" target="_blank" rel="noopener noreferrer"><?= h($source['publisher'] . ' — ' . $source['title']) ?></a>
                             <?php if ($source['note'] !== ''): ?><span><?= h($source['note']) ?></span><?php endif; ?>
                         </li>
                     <?php endforeach; ?>

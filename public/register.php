@@ -29,17 +29,19 @@ $form = [
     'username' => '',
     'phone' => '',
     'email' => '',
+    'account_type' => 'private',
 ];
 $formError = '';
 $acceptedTerms = false;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    requireCsrf('/register.php');
+    requireCsrf('/registracija');
     $username = trim((string)($_POST['username'] ?? ''));
     $password = (string)($_POST['password'] ?? '');
     $fullName = trim((string)($_POST['full_name'] ?? ''));
     $phone = trim((string)($_POST['phone'] ?? ''));
     $email = trim((string)($_POST['email'] ?? ''));
+    $accountType = trim((string)($_POST['account_type'] ?? 'private')) === 'business' ? 'business' : 'private';
     $acceptedTerms = !empty($_POST['accept_terms']);
 
     $form = [
@@ -47,11 +49,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'username' => $username,
         'phone' => $phone,
         'email' => $email,
+        'account_type' => $accountType,
     ];
 
     $normalized = normalizePhoneRs($phone);
-    if ($normalized === null || !isAllowedSmsPhone($normalized)) {
+    if ($fullName === '' || mb_strlen($fullName) < 2) {
+        $formError = 'Unesi ime i prezime (ili naziv firme).';
+    } elseif ($normalized === null || !isAllowedSmsPhone($normalized)) {
         $formError = 'Unesi validan srpski mobilni broj (npr. 06x xxx xxxx).';
+    } elseif ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $formError = 'Email adresa nije ispravnog formata (ili ostavi polje prazno).';
     } elseif (strlen($password) < 6) {
         $formError = 'Lozinka mora imati najmanje 6 karaktera.';
     } elseif (mb_strlen($username) < 3) {
@@ -67,8 +74,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($userId === false) {
             $formError = 'Registracija nije uspela. Proveri podatke i pokušaj ponovo.';
         } else {
+            $extraPatch = [];
             if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                patchUser($userId, ['email' => $email]);
+                $extraPatch['email'] = $email;
+            }
+            if ($accountType === 'business') {
+                $extraPatch['account_type'] = 'business';
+                $extraPatch['shop_name'] = $fullName;
+            }
+            if ($extraPatch !== []) {
+                patchUser($userId, $extraPatch);
             }
             $_SESSION['pending_phone_verify_user_id'] = $userId;
 
@@ -77,8 +92,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 unset($_SESSION['pending_phone_verify_user_id']);
                 queueFacebookPixelEvent('CompleteRegistration', ['status' => 'auto']);
                 queueGoogleTagEvent('sign_up', ['method' => 'phone_auto']);
-                setFlash('success', 'Nalog je kreiran (SMS je isključen — telefon automatski označen kao potvrđen).');
-                header('Location: /login.php');
+                $createdUser = findUserById($userId);
+                if ($createdUser) {
+                    session_regenerate_id(true);
+                    setSessionUserFromProfile($createdUser);
+                    setFlash('success', 'Nalog je kreiran i automatski si prijavljen.' . ($accountType === 'business' ? ' Dodaj PIB u Profilu da dobiješ bedž firme.' : ''));
+                    header('Location: /nalog.php' . ($accountType === 'business' ? '?tab=profil' : ''));
+                    exit;
+                }
+                setFlash('success', 'Nalog je kreiran. Sada se možeš prijaviti.');
+                header('Location: /prijava');
                 exit;
             }
 
@@ -94,7 +117,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($fallbackSent) {
                     setFlash('success', 'Nalog je kreiran. SMS trenutno ne radi, pa smo poslali OTP kod na email.');
                 } else {
-                    setFlash('danger', 'Nalog je kreiran, ali SMS nije poslat: ' . (string)($otp['error'] ?? 'greška') . '. Na verifikaciji možeš odmah izabrati slanje koda na email.');
+                    setFlash('danger', 'Nalog je kreiran, ali SMS nije poslat: ' . (string)($otp['error'] ?? 'greška') . '. Na sledećem koraku možeš izmeniti broj ili poslati kod ponovo.');
                 }
             }
             header('Location: /verify-phone.php');
@@ -115,39 +138,57 @@ require __DIR__ . '/partials/layout-start.php';
 <div class="main-wrap">
     <main class="content">
         <div class="breadcrumb"><a href="/">Početna</a> › Registracija</div>
-        <div class="form-card">
-            <h2>Registracija</h2>
+        <div class="form-card auth-card">
+            <h1 class="auth-title">Registracija</h1>
             <p style="font-size:14px;color:var(--text-muted);margin-bottom:16px;">
-                Poslaćemo SMS kod na tvoj mobilni broj radi potvrde.
+                <?= smsEnabled() ? 'Poslaćemo SMS kod na tvoj mobilni broj radi potvrde.' : 'Napravi besplatan nalog za postavljanje oglasa i dopisivanje.' ?>
             </p>
 
             <?php if ($formError !== ''): ?>
-                <p class="form-hint" style="color:#b91c1c;margin-bottom:12px;"><?= h($formError) ?></p>
+                <p class="form-hint" role="alert" style="color:#b91c1c;margin-bottom:12px;font-weight:600;"><?= h($formError) ?></p>
             <?php endif; ?>
 
-            <form method="POST" id="register-form" data-register-form novalidate>
+            <form method="POST" id="register-form" data-register-form>
                 <?= csrfField() ?>
                 <div class="form-group">
-                    <label>Ime i prezime</label>
-                    <input type="text" name="full_name" required value="<?= h($form['full_name']) ?>">
+                    <span class="filter-label" style="display:block;margin-bottom:6px;">Tip naloga</span>
+                    <div class="filter-chips" role="radiogroup" aria-label="Tip naloga">
+                        <label class="filter-chip<?= $form['account_type'] === 'private' ? ' is-active' : '' ?>">
+                            <input type="radio" name="account_type" value="private" <?= $form['account_type'] === 'private' ? 'checked' : '' ?>>
+                            <span>Fizičko lice</span>
+                        </label>
+                        <label class="filter-chip<?= $form['account_type'] === 'business' ? ' is-active' : '' ?>">
+                            <input type="radio" name="account_type" value="business" <?= $form['account_type'] === 'business' ? 'checked' : '' ?>>
+                            <span>Firma / Servis / Radnja</span>
+                        </label>
+                    </div>
+                    <p class="form-hint" style="margin-top:6px;">Firme i servisi nakon registracije dodaju PIB u profilu za verifikovan bedž i objavu servisnih usluga.</p>
                 </div>
                 <div class="form-group">
-                    <label>Korisničko ime</label>
+                    <label for="register-full-name">Ime i prezime (ili naziv firme)</label>
+                    <input id="register-full-name" type="text" name="full_name" required autocomplete="name" value="<?= h($form['full_name']) ?>">
+                </div>
+                <div class="form-group">
+                    <label for="register-username">Korisničko ime</label>
                     <input type="text" name="username" id="register-username" required minlength="3" maxlength="40" autocomplete="username" value="<?= h($form['username']) ?>" data-username-check>
                     <p class="form-hint" id="username-status" style="margin-top:6px;" aria-live="polite"></p>
                 </div>
                 <div class="form-group">
-                    <label>Mobilni telefon</label>
-                    <input type="text" name="phone" required placeholder="06x xxx xxxx" value="<?= h($form['phone']) ?>">
+                    <label for="register-phone">Mobilni telefon</label>
+                    <input id="register-phone" type="tel" inputmode="tel" name="phone" required placeholder="06x xxx xxxx" autocomplete="tel" value="<?= h($form['phone']) ?>">
                     <p class="form-hint" style="margin-top:6px;">Samo srpski mobilni brojevi (+3816…).</p>
                 </div>
                 <div class="form-group">
-                    <label>Email</label>
-                    <input type="email" name="email" value="<?= h($form['email']) ?>" placeholder="tvoj@email.com" autocomplete="email">
+                    <label for="register-email">Email <span style="font-weight:400;color:var(--text-muted);">(opciono — za obaveštenja i oporavak naloga)</span></label>
+                    <input id="register-email" type="email" name="email" value="<?= h($form['email']) ?>" placeholder="tvoj@email.com" autocomplete="email">
                 </div>
                 <div class="form-group">
-                    <label>Lozinka</label>
-                    <input type="password" name="password" required minlength="6" autocomplete="new-password">
+                    <label for="register-password">Lozinka</label>
+                    <div class="password-field">
+                        <input id="register-password" type="password" name="password" required minlength="6" autocomplete="new-password">
+                        <button type="button" class="password-toggle-btn" data-toggle-password="register-password" aria-label="Prikaži lozinku" aria-pressed="false">Prikaži</button>
+                    </div>
+                    <p class="form-hint" style="margin-top:4px;">Najmanje 6 karaktera.</p>
                 </div>
                 <div class="form-group register-terms">
                     <label class="register-terms-label">
@@ -163,7 +204,7 @@ require __DIR__ . '/partials/layout-start.php';
                 <button class="btn-call" type="submit" id="register-submit">Kreiraj nalog</button>
             </form>
             <p style="margin-top:14px;font-size:13px;color:var(--text-muted);">
-                Već imaš nalog? <a href="/login.php">Prijavi se</a>
+                Već imaš nalog? <a href="/prijava">Prijavi se</a>
             </p>
         </div>
     </main>

@@ -90,7 +90,7 @@ require __DIR__ . '/partials/layout-start.php';
 ?>
 <div class="main-wrap imei-page">
     <main class="content">
-        <div class="breadcrumb"><a href="/index.php">Početna</a> › Provera IMEI-ja</div>
+        <div class="breadcrumb"><a href="/">Početna</a> › Provera IMEI-ja</div>
 
         <section class="imei-hero">
             <div class="imei-hero-icon" aria-hidden="true">#</div>
@@ -101,10 +101,16 @@ require __DIR__ . '/partials/layout-start.php';
             </div>
         </section>
 
+        <?php
+        $imeiUserCredits = isLoggedIn() && function_exists('getUserCredits') ? getUserCredits((int)(currentUser()['id'] ?? 0)) : 0;
+        ?>
         <section class="form-card imei-check-card">
-            <form method="POST" action="/provera-imei" autocomplete="off">
+            <form method="POST" action="/provera-imei" autocomplete="off" id="imei-check-form">
                 <?= csrfField() ?>
-                <label class="imei-label" for="imei">IMEI broj telefona</label>
+                <div class="imei-label-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px;">
+                    <label class="imei-label" for="imei" style="margin:0;">IMEI broj telefona</label>
+                    <span id="imei-digit-count" class="form-hint" style="margin:0;font-weight:700;" aria-live="polite">0 / 15 cifara</span>
+                </div>
                 <div class="imei-input-row">
                     <input
                         id="imei"
@@ -112,21 +118,20 @@ require __DIR__ . '/partials/layout-start.php';
                         type="text"
                         name="imei"
                         inputmode="numeric"
-                        pattern="[0-9 ]{15,20}"
                         minlength="15"
-                        maxlength="20"
-                        placeholder="Unesi 15 cifara"
+                        maxlength="24"
+                        placeholder="Unesi ili nalepi 15 cifara"
                         aria-describedby="imei-help"
                         value="<?= h($checkedImei) ?>"
                         required
                     >
-                    <button class="btn-call imei-submit" type="submit">Proveri besplatno</button>
+                    <button class="btn-call imei-submit" id="imei-submit-btn" type="submit">Proveri besplatno</button>
                 </div>
-                <p id="imei-help" class="form-hint">IMEI možeš pronaći pozivom na <strong>*#06#</strong> ili u Podešavanja → O telefonu.</p>
+                <p id="imei-help" class="form-hint">IMEI možeš pronaći pozivom na <strong>*#06#</strong>, na Androidu (Podešavanja → O telefonu), iPhone-u (Settings → General → About), na SIM fioci ili kutiji. Crtice i razmaci se automatski uklanjaju.</p>
                 <div class="imei-services-public">
-                    <label class="imei-label" for="imei-service-preview">Lista svih servisa i cena</label>
-                    <select id="imei-service-preview" class="imei-service-preview" aria-label="Lista servisa i cena"<?= $isInstantReady ? ' name="services[]"' : '' ?><?= $isInstantReady ? '' : ' disabled' ?>>
-                        <option value="">Izaberi servis za proširenu proveru</option>
+                    <label class="imei-label" for="imei-service-preview">Dodatna (proširena) provera — lista servisa i cena</label>
+                    <select id="imei-service-preview" class="imei-service-preview" aria-label="Lista servisa i cena"<?= $isInstantReady ? ' name="services[]"' : '' ?>>
+                        <option value="" data-price="0" data-free-daily="0">Samo besplatna osnovna provera (brend i model)</option>
                         <?php foreach ($allServices as $service): ?>
                             <?php
                             $serviceKey = (string)$service['key'];
@@ -135,27 +140,114 @@ require __DIR__ . '/partials/layout-start.php';
                             $appleOnly = !empty($service['apple_only']);
                             $enabled = !empty($enabledServiceMap[$serviceKey]);
                             $freeDaily = !empty($service['free_daily']);
-                            $selected = in_array($serviceKey, $selectedServiceKeys, true);
+                            $selected = $isInstantReady && in_array($serviceKey, $selectedServiceKeys, true);
                             ?>
-                            <option value="<?= h($serviceKey) ?>"<?= $selected ? ' selected' : '' ?>>
-                                <?= h($serviceName) ?> — <?= $price ?> kredita<?= $freeDaily ? ' — besplatno do ' . (int)imeiExtendedDailyLimit() . '/dan' : '' ?><?= $appleOnly ? ' — samo Apple' : '' ?><?= $enabled ? '' : ' — trenutno isključen' ?>
+                            <option
+                                value="<?= h($serviceKey) ?>"
+                                data-price="<?= $price ?>"
+                                data-free-daily="<?= $freeDaily ? '1' : '0' ?>"
+                                data-label="<?= h($serviceName) ?>"
+                                <?= $selected ? ' selected' : '' ?>
+                                <?= !$enabled ? ' disabled' : '' ?>
+                            >
+                                <?= h($serviceName) ?> — <?= $price ?> kredita (<?= $price * 100 ?> din)<?= $freeDaily ? ' · besplatno do ' . (int)imeiExtendedDailyLimit() . '/dan' : '' ?><?= $appleOnly ? ' · samo Apple' : '' ?><?= $enabled ? '' : ' · trenutno nedostupno' ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
-                    <p class="imei-credit-note">Napomena: primer obračuna je <strong>1 kredit = 100 din</strong>.</p>
+                    <p class="imei-credit-note">Obračun: <strong>1 kredit = 100 din</strong>.<?php if (isLoggedIn()): ?> Trenutni saldo: <strong><?= formatCredits($imeiUserCredits) ?></strong> · <a href="/nalog.php?tab=krediti">Dopuni kredit</a><?php endif; ?></p>
                 </div>
 
                 <?php if (!isLoggedIn()): ?>
                     <p class="imei-extended-login">
-                        <a href="/login.php?redirect=<?= rawurlencode('/provera-imei') ?>">Prijavi se</a> da koristiš proširene servise iz liste i naplatu preko kredita.
+                        <a href="/prijava?next=<?= rawurlencode('/provera-imei') ?>">Prijavi se</a> da pokreneš proširene servise iz liste (osnovna provera je besplatna i bez prijave).
                     </p>
                 <?php else: ?>
                     <p class="imei-extended-login">
-                        Za proširenu proveru izaberi servis iz liste iznad pa pokreni proveru.
-                        Besplatno dnevno: <?= (int)$extendedRemaining ?> / <?= imeiExtendedDailyLimit() ?>.
+                        Za proširenu proveru izaberi servis iz liste iznad pa klikni dugme za proveru.
+                        Besplatno dnevno: <strong><?= (int)$extendedRemaining ?> / <?= imeiExtendedDailyLimit() ?></strong>.
                     </p>
                 <?php endif; ?>
             </form>
+            <script>
+            (function () {
+              var form = document.getElementById('imei-check-form');
+              var input = document.getElementById('imei');
+              var counter = document.getElementById('imei-digit-count');
+              var select = document.getElementById('imei-service-preview');
+              var btn = document.getElementById('imei-submit-btn');
+              var isLoggedIn = <?= isLoggedIn() ? 'true' : 'false' ?>;
+              var freeRemaining = <?= (int)$extendedRemaining ?>;
+
+              function updateCount() {
+                if (!input || !counter) return;
+                var digits = (input.value || '').replace(/\D+/g, '');
+                counter.textContent = digits.length + ' / 15 cifara' + (digits.length === 15 ? ' ✓' : '');
+                counter.style.color = digits.length === 15 ? 'var(--kp-green)' : 'var(--text-muted)';
+              }
+
+              function updateBtn() {
+                if (!select || !btn) return;
+                var opt = select.options[select.selectedIndex];
+                var val = select.value || '';
+                if (!val || !opt) {
+                  btn.textContent = 'Proveri besplatno';
+                  btn.dataset.paidConfirm = '';
+                  return;
+                }
+                if (!isLoggedIn) {
+                  btn.textContent = 'Proveri osnovno (besplatno)';
+                  btn.dataset.paidConfirm = '';
+                  return;
+                }
+                var price = parseInt(opt.getAttribute('data-price') || '0', 10);
+                var freeDaily = opt.getAttribute('data-free-daily') === '1';
+                var label = opt.getAttribute('data-label') || 'proširenu proveru';
+                if (price > 0 && !(freeDaily && freeRemaining > 0)) {
+                  var rsd = price * 100;
+                  btn.textContent = 'Proveri (' + price + ' kr · ' + rsd + ' din)';
+                  btn.dataset.paidConfirm = 'Pokrenuti „' + label + '“? Sa salda će biti skinuto ' + price + ' kredita (' + rsd + ' din).';
+                } else {
+                  btn.textContent = 'Proveri besplatno';
+                  btn.dataset.paidConfirm = '';
+                }
+              }
+
+              if (input) {
+                input.addEventListener('input', updateCount);
+                updateCount();
+              }
+              if (select) {
+                select.addEventListener('change', updateBtn);
+                updateBtn();
+              }
+              if (form && btn) {
+                form.addEventListener('submit', function (e) {
+                  if (input) {
+                    var digits = (input.value || '').replace(/\D+/g, '');
+                    if (digits.length !== 15) {
+                      e.preventDefault();
+                      input.setCustomValidity('IMEI mora sadržati tačno 15 cifara.');
+                      input.reportValidity();
+                      return;
+                    }
+                    input.setCustomValidity('');
+                    input.value = digits;
+                  }
+                  var confirmMsg = btn.dataset.paidConfirm || '';
+                  if (confirmMsg && !window.confirm(confirmMsg)) {
+                    e.preventDefault();
+                    return;
+                  }
+                  btn.disabled = true;
+                  btn.textContent = 'Proveravam…';
+                });
+                window.addEventListener('pageshow', function () {
+                  btn.disabled = false;
+                  updateBtn();
+                });
+              }
+            })();
+            </script>
 
             <?php if ($error !== ''): ?>
                 <div class="imei-message imei-message--error" role="alert">
@@ -172,6 +264,7 @@ require __DIR__ . '/partials/layout-start.php';
                 $brand = trim((string)($result['brand'] ?? ''));
                 $model = trim((string)($result['model'] ?? ''));
                 $name = trim((string)($result['name'] ?? ''));
+                $modelQuery = trim($brand . ' ' . ($model !== '' ? $model : $name));
                 ?>
                 <div class="imei-result" aria-live="polite">
                     <div class="imei-result-head">
@@ -197,9 +290,14 @@ require __DIR__ . '/partials/layout-start.php';
                             </div>
                         <?php endif; ?>
                     </dl>
-                    <?php if ($brand !== ''): ?>
-                        <a class="btn-sm btn-sm-primary" href="/index.php?brand=<?= rawurlencode($brand) ?>">Pogledaj <?= h($brand) ?> oglase</a>
-                    <?php endif; ?>
+                    <div class="form-actions-row" style="margin-top:12px;">
+                        <?php if ($modelQuery !== ''): ?>
+                            <a class="btn-sm btn-sm-primary" href="/oglasi?q=<?= rawurlencode($modelQuery) ?>">Oglasi za ovaj model</a>
+                            <a class="btn-sm" href="/katalog?q=<?= rawurlencode($modelQuery) ?>">Specifikacije u katalogu</a>
+                        <?php elseif ($brand !== ''): ?>
+                            <a class="btn-sm btn-sm-primary" href="/oglasi?brand=<?= rawurlencode($brand) ?>">Pogledaj <?= h($brand) ?> oglase</a>
+                        <?php endif; ?>
+                    </div>
                 </div>
 
                 <?php if ($extendedError !== ''): ?>
@@ -267,12 +365,12 @@ require __DIR__ . '/partials/layout-start.php';
             <article class="form-card">
                 <h2>Proširena provera (prijavljeni korisnici)</h2>
                 <ul>
-                    <li>sam biraš servis(e) iz liste</li>
-                    <li>cenu i dostupnost servisa podešava admin</li>
-                    <li>posle besplatnog limita troši kredite po izabranoj proveri</li>
+                    <li>biraš dodatni servis iz liste iznad (npr. iCloud, crna lista, garancija)</li>
+                    <li>jasna cena u kreditima je prikazana pre pokretanja provere</li>
+                    <li>posle besplatnog dnevnog limita naplaćuje se sa tvog kredit salda</li>
                 </ul>
                 <?php if (!isLoggedIn()): ?>
-                    <a href="/login.php?redirect=<?= rawurlencode('/provera-imei') ?>">Prijavi se za proširenu proveru →</a>
+                    <a href="/prijava?next=<?= rawurlencode('/provera-imei') ?>">Prijavi se za proširenu proveru →</a>
                 <?php endif; ?>
             </article>
         </section>

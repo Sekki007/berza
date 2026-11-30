@@ -77,9 +77,10 @@ require __DIR__ . '/partials/layout-start.php';
                                 <td>
                                     <?php if ($status === 'pending'): ?>
                                         <form method="POST" class="inline-form">
+                                            <?= csrfField() ?>
                                             <input type="hidden" name="order_id" value="<?= (int)$order['id'] ?>">
-                                            <button class="btn-sm btn-sm-primary" name="action" value="confirm" type="submit">Potvrdi</button>
-                                            <button class="btn-sm" name="action" value="reject" type="submit">Odbij</button>
+                                            <button class="btn-sm btn-sm-primary" name="action" value="confirm" type="submit" onclick="return confirm('Potvrditi TOP zahtev #<?= (int)$order['id'] ?>?');">Potvrdi</button>
+                                            <button class="btn-sm btn-sm-danger" name="action" value="reject" type="submit" onclick="return confirm('Odbiti TOP zahtev #<?= (int)$order['id'] ?>?');">Odbij</button>
                                         </form>
                                     <?php endif; ?>
                                 </td>

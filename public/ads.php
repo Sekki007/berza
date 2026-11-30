@@ -311,12 +311,17 @@ require __DIR__ . '/partials/layout-start.php';
                         </td>
                         <td>
                             <div class="admin-actions">
-                                <a class="btn-sm" href="/oglas.php?id=<?= $id ?>">Pogledaj</a>
+                                <a class="btn-sm" href="<?= h(adUrl($ad)) ?>">Pogledaj</a>
                                 <a class="btn-sm" href="/oglas_share.php?id=<?= $id ?>&download=1" data-fb-card data-fb-caption="<?= h(adShareCardCaption($ad)) ?>" title="Preuzmi sliku za Facebook grupu">FB slika</a>
                                 <a class="btn-sm btn-sm-primary" href="/ad_form.php?id=<?= $id ?>">Izmeni</a>
                                 <a class="btn-sm" href="<?= h($toggleBase) ?>&action=sold"><?= $isSold ? 'Vrati' : 'Prodato' ?></a>
                                 <a class="btn-sm" href="<?= h($toggleBase) ?>&action=promote"><?= $isTop ? 'Un-TOP' : 'TOP' ?></a>
-                                <a class="btn-sm btn-sm-danger" href="<?= h($deleteHref) ?>" onclick="return confirm('Obrisati oglas #<?= $id ?>?');">Obriši</a>
+                                <form method="POST" action="/ad_delete.php" class="inline-form" onsubmit="return confirm('Trajno obrisati oglas #<?= $id ?>?');">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="id" value="<?= $id ?>">
+                                    <input type="hidden" name="return" value="<?= h(adminAdsFilterQuery()) ?>">
+                                    <button type="submit" class="btn-sm btn-sm-danger">Obriši</button>
+                                </form>
                             </div>
                         </td>
                     </tr>

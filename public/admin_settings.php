@@ -711,29 +711,46 @@ require __DIR__ . '/partials/layout-start.php';
                 <h3>Režim održavanja</h3>
                 <div class="form-group form-checks">
                     <input type="hidden" name="maintenance_mode" value="0">
-                    <label class="type-chip" style="min-width:auto;flex:none;"><input type="checkbox" name="maintenance_mode" value="1" <?= !empty($settings['maintenance_mode']) ? 'checked' : '' ?>> Uključi režim održavanja</label>
+                    <label class="type-chip" style="min-width:auto;flex:none;border-color:#fca5a5;"><input type="checkbox" name="maintenance_mode" id="admin-maintenance-toggle" value="1" <?= !empty($settings['maintenance_mode']) ? 'checked' : '' ?>> Uključi režim održavanja (gasi javni sajt)</label>
                 </div>
                 <div class="form-group">
-                    <label>Poruka posetiocima</label>
-                    <textarea name="maintenance_message" rows="4"><?= h((string)$settings['maintenance_message']) ?></textarea>
+                    <label for="admin-maintenance-msg">Poruka posetiocima</label>
+                    <textarea id="admin-maintenance-msg" name="maintenance_message" rows="4"><?= h((string)$settings['maintenance_message']) ?></textarea>
                 </div>
                 <p class="form-hint">U režimu održavanja sajt je vidljiv samo administratorima i na stranicama za prijavu.</p>
             </div>
 
             <button class="btn-call" type="submit">Sačuvaj podešavanja</button>
         </form>
+        <script>
+        (function () {
+          var settingsForm = document.querySelector('.admin-settings-form');
+          var maintToggle = document.getElementById('admin-maintenance-toggle');
+          var wasMaintOn = maintToggle ? maintToggle.checked : false;
+          if (settingsForm && maintToggle) {
+            settingsForm.addEventListener('submit', function (e) {
+              if (!wasMaintOn && maintToggle.checked) {
+                if (!window.confirm('Uključiti režim održavanja? Javni sajt će biti privremeno nedostupan posetiocima.')) {
+                  e.preventDefault();
+                }
+              }
+            });
+          }
+        })();
+        </script>
 
         <?php if ($tab === 'features'): ?>
         <form method="POST" action="/admin_settings.php?tab=features" class="form-card" style="margin-top:12px;" id="smtp-test-form" data-smtp-test>
             <?= csrfField() ?>
+            <input type="hidden" name="test_smtp_email" value="1">
             <h3 style="font-size:16px;margin-bottom:10px;">Pošalji test email</h3>
             <div class="form-row" style="align-items:end;">
                 <div class="form-group" style="flex:1;">
-                    <label>Na adresu</label>
-                    <input type="email" name="test_smtp_to" value="<?= h($adminEmail) ?>" placeholder="tvoj@email.com" required>
+                    <label for="smtp-test-to">Na adresu</label>
+                    <input id="smtp-test-to" type="email" name="test_smtp_to" value="<?= h($adminEmail) ?>" placeholder="tvoj@email.com" required>
                 </div>
                 <div class="form-group" style="flex:0;">
-                    <button type="submit" name="test_smtp_email" value="1" class="btn-message" id="smtp-test-btn">Pošalji test</button>
+                    <button type="submit" class="btn-message" id="smtp-test-btn">Pošalji test</button>
                 </div>
             </div>
             <p class="form-hint">Maksimalno 1 test na 60 sekundi. Ne klikći više puta dok se stranica ne vrati.</p>

@@ -30,7 +30,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCsrf('/verify-phone.php');
     $action = trim((string)($_POST['action'] ?? 'verify'));
 
-    if ($action === 'send' || $action === 'resend') {
+    if ($action === 'change_phone') {
+        $newPhoneRaw = trim((string)($_POST['phone'] ?? ''));
+        $newNorm = normalizePhoneRs($newPhoneRaw);
+        if ($newNorm === null || !isAllowedSmsPhone($newNorm)) {
+            $error = 'Unesi ispravan srpski mobilni broj (npr. 06x xxx xxxx).';
+        } else {
+            $owner = findUserByPhone($newNorm);
+            if ($owner && (int)($owner['id'] ?? 0) !== $userId) {
+                $error = 'Ovaj broj telefona je već povezan sa drugim nalogom.';
+            } else {
+                patchUser($userId, [
+                    'phone' => $newNorm,
+                    'otp_purpose' => '',
+                    'otp_sent_at' => null,
+                ]);
+                $result = sendUserOtp($userId, 'phone_verify', $newNorm, 'sms');
+                if (!empty($result['ok'])) {
+                    setFlash('success', 'Broj je izmenjen i novi SMS kod je poslat.');
+                    header('Location: /verify-phone.php');
+                    exit;
+                }
+                $error = (string)($result['error'] ?? 'Broj je sačuvan, ali SMS nije poslat.');
+                $user = findUserById($userId) ?? $user;
+            }
+        }
+    } elseif ($action === 'send' || $action === 'resend') {
         $phoneInput = trim((string)($_POST['phone'] ?? (string)($user['phone'] ?? '')));
         $result = sendUserOtp($userId, 'phone_verify', $phoneInput !== '' ? $phoneInput : null, 'sms');
         if (!empty($result['ok'])) {
@@ -75,7 +100,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 setFlash('success', 'Telefon je potvrđen. Sada se možeš prijaviti.');
                 queueFacebookPixelEvent('CompleteRegistration', ['status' => 'verified']);
                 queueGoogleTagEvent('sign_up', ['method' => 'phone_otp', 'status' => 'verified']);
-                header('Location: /login.php');
+                header('Location: /prijava');
             }
             exit;
         }
@@ -101,9 +126,9 @@ require __DIR__ . '/partials/layout-start.php';
 
 <div class="main-wrap">
     <main class="content">
-        <div class="breadcrumb"><a href="/index.php">Početna</a> › Verifikacija telefona</div>
-        <div class="form-card">
-            <h2>Verifikacija telefona</h2>
+        <div class="breadcrumb"><a href="/">Početna</a> › Verifikacija telefona</div>
+        <div class="form-card auth-card">
+            <h1 class="auth-title">Verifikacija telefona</h1>
             <p style="font-size:14px;color:var(--text-muted);margin-bottom:16px;">
                 Poslaćemo ti 6-cifreni kod SMS-om na srpski mobilni broj (+381).
                 <?php if ($smsCount > 0): ?>
@@ -112,7 +137,7 @@ require __DIR__ . '/partials/layout-start.php';
             </p>
 
             <?php if ($error !== ''): ?>
-                <p class="form-hint" style="color:#b91c1c;margin-bottom:12px;"><?= h($error) ?></p>
+                <p class="form-hint" role="alert" style="color:#b91c1c;margin-bottom:12px;font-weight:600;"><?= h($error) ?></p>
             <?php endif; ?>
 
             <?php if ($hasPhone): ?>
@@ -125,8 +150,8 @@ require __DIR__ . '/partials/layout-start.php';
                     <input type="hidden" name="action" value="send">
                     <?php if (!$hasPhone): ?>
                         <div class="form-group">
-                            <label>Mobilni telefon</label>
-                            <input type="text" name="phone" required placeholder="06x xxx xxxx" value="<?= h($phoneDisplay) ?>">
+                            <label for="verify-phone-input">Mobilni telefon</label>
+                            <input id="verify-phone-input" type="tel" inputmode="tel" name="phone" required placeholder="06x xxx xxxx" autocomplete="tel" value="<?= h($phoneDisplay) ?>">
                         </div>
                     <?php endif; ?>
                     <button class="btn-call" type="submit">Pošalji SMS kod</button>
@@ -136,8 +161,8 @@ require __DIR__ . '/partials/layout-start.php';
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="verify">
                     <div class="form-group">
-                        <label>Kod (SMS ili email)</label>
-                        <input type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="123456" autocomplete="one-time-code">
+                        <label for="verify-otp-code">Kod (SMS ili email)</label>
+                        <input id="verify-otp-code" type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="123456" autocomplete="one-time-code" autofocus>
                     </div>
                     <button class="btn-call" type="submit">Potvrdi kod</button>
                 </form>
@@ -147,14 +172,27 @@ require __DIR__ . '/partials/layout-start.php';
                     <button class="btn-sm btn-sm-primary" type="submit">Pošalji SMS ponovo</button>
                 </form>
 
+                <details class="verify-change-phone" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border-light);">
+                    <summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--link);">Pogrešan broj? Izmeni broj telefona</summary>
+                    <form method="POST" style="margin-top:10px;">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="action" value="change_phone">
+                        <div class="form-group">
+                            <label for="verify-new-phone">Novi mobilni broj</label>
+                            <input id="verify-new-phone" type="tel" inputmode="tel" name="phone" required placeholder="06x xxx xxxx" autocomplete="tel" value="<?= h($phoneDisplay) ?>">
+                        </div>
+                        <button class="btn-sm btn-sm-primary" type="submit">Sačuvaj broj i pošalji novi kod</button>
+                    </form>
+                </details>
+
                 <?php if ($offerEmail): ?>
                     <form method="POST" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="send_email">
-                        <p class="form-hint" style="margin-bottom:10px;">SMS nije stigao? Pošalji isti tip koda na email.</p>
+                        <p class="form-hint" style="margin-bottom:10px;">SMS nije stigao? Možeš poslati kod na email adresu.</p>
                         <div class="form-group">
-                            <label>Email</label>
-                            <input type="email" name="email" required value="<?= h($emailDisplay) ?>" placeholder="tvoj@email.com" autocomplete="email">
+                            <label for="verify-email-input">Email</label>
+                            <input id="verify-email-input" type="email" name="email" required value="<?= h($emailDisplay) ?>" placeholder="tvoj@email.com" autocomplete="email">
                         </div>
                         <button class="btn-sm btn-sm-primary" type="submit">Pošalji kod na email</button>
                     </form>
@@ -167,7 +205,7 @@ require __DIR__ . '/partials/layout-start.php';
             <?php endif; ?>
 
             <p style="margin-top:14px;font-size:13px;color:var(--text-muted);">
-                <a href="/login.php">Nazad na prijavu</a>
+                <a href="/prijava">Nazad na prijavu</a>
             </p>
         </div>
     </main>

@@ -126,7 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if ($adType === 'servis' && !$allowServiceType) {
         $adType = 'telefon';
-        $formError = 'Servisne usluge mogu da objavljuju samo registrovane firme sa potvrđenim PIB-om. Pošalji zahtev u Nalog → Firma.';
+        $formError = 'Servisne usluge mogu da objavljuju samo registrovane firme sa potvrđenim PIB-om. Pošalji zahtev u Nalog → Profil.';
         $formErrors['ad_type'] = $formError;
     }
 

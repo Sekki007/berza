@@ -32,7 +32,7 @@ $unreadNotifications = $user ? getUnreadNotificationCount((int)$user['id']) : 0;
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#3d9a50">
+    <meta name="theme-color" content="#247238">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -59,7 +59,6 @@ $unreadNotifications = $user ? getUnreadNotificationCount((int)$user['id']) : 0;
     <meta name="twitter:image" content="<?= h($pageImage) ?>">
     <meta name="twitter:title" content="<?= h($pageTitle) ?>">
     <meta name="twitter:description" content="<?= h($pageDescription) ?>">
-    <link rel="preload" href="<?= h(assetUrl('/assets/css/style.css')) ?>" as="style">
     <link rel="stylesheet" href="<?= h(assetUrl('/assets/css/style.css')) ?>">
     <link rel="icon" type="image/png" href="/assets/img/favicon.png">
     <link rel="apple-touch-icon" href="/assets/img/pwa-192.png">
@@ -80,6 +79,7 @@ $unreadNotifications = $user ? getUnreadNotificationCount((int)$user['id']) : 0;
     <?php endif; ?>
 </head>
 <body class="<?= h($bodyClass) ?>" data-page="<?= h($activePage) ?>"<?= $user ? ' data-logged-in="1" data-user-id="' . (int)$user['id'] . '" data-unread-messages="' . (int)$unreadMessages . '" data-unread-notifications="' . (int)$unreadNotifications . '"' : '' ?>>
+<a class="skip-link" href="#main-content">Preskoči na sadržaj</a>
 <?php if (!$minimalHeader): ?>
     <div class="topbar">
         <div class="topbar-inner">
@@ -101,13 +101,7 @@ $unreadNotifications = $user ? getUnreadNotificationCount((int)$user['id']) : 0;
                 <a href="/kako-radi">Kako radi</a>
                 <?php if (!empty($site['enable_favorites'])): ?><a href="/favorites.php">Omiljeni</a><?php endif; ?>
                 <?php if ($user): ?>
-                    <?php if (!empty($site['enable_messages'])): ?>
-                        <a class="nav-with-badge" href="/poruke.php">Poruke<?= renderUnreadBadge($unreadMessages) ?></a>
-                    <?php endif; ?>
-                    <a class="nav-with-badge" href="/nalog.php?tab=obavestenja">Obaveštenja<?= renderUnreadBadge($unreadNotifications) ?></a>
                     <a href="/logout.php">Odjava</a>
-                <?php else: ?>
-                    <a href="/prijava">Prijava</a>
                 <?php endif; ?>
             </div>
         </div>
@@ -117,7 +111,10 @@ $unreadNotifications = $user ? getUnreadNotificationCount((int)$user['id']) : 0;
         <div class="header-inner">
             <div class="header-row">
                 <a href="/" class="logo" aria-label="<?= h((string)($site['site_name'] ?? 'KupiTelefon')) ?>">
-                    <img class="logo-mark" src="/assets/img/logo-mark.png" alt="" width="36" height="36" decoding="async">
+                    <picture>
+                        <source srcset="/assets/img/logo-mark-sm.webp" type="image/webp">
+                        <img class="logo-mark" src="/assets/img/logo-mark-sm.png" alt="" width="36" height="36" decoding="async">
+                    </picture>
                     <span class="logo-text">
                         <span class="logo-telefon"><?= h((string)$site['logo_telefon']) ?></span><span class="logo-berza"><?= h((string)$site['logo_berza']) ?></span>
                     </span>
@@ -141,7 +138,7 @@ $unreadNotifications = $user ? getUnreadNotificationCount((int)$user['id']) : 0;
                 </form>
             <?php endif; ?>
 
-            <a class="btn-post" href="<?= $user ? '/postavi-oglas' : '/prijava' ?>">Besplatno postavljanje oglasa</a>
+            <a class="btn-post" href="<?= $user ? '/postavi-oglas' : '/prijava' ?>" title="Besplatno postavljanje oglasa">+ Postavi oglas</a>
             <div class="header-user">
                 <?php if ($user): ?>
                     <span class="header-user-name" title="<?= h((string)$user['full_name']) ?>"><?= h((string)$user['full_name']) ?></span>
@@ -197,7 +194,10 @@ $unreadNotifications = $user ? getUnreadNotificationCount((int)$user['id']) : 0;
         <div class="header-inner">
             <div class="header-row">
                 <a href="/" class="logo" aria-label="<?= h((string)($site['site_name'] ?? 'KupiTelefon')) ?>">
-                    <img class="logo-mark" src="/assets/img/logo-mark.png" alt="" width="36" height="36" decoding="async">
+                    <picture>
+                        <source srcset="/assets/img/logo-mark-sm.webp" type="image/webp">
+                        <img class="logo-mark" src="/assets/img/logo-mark-sm.png" alt="" width="36" height="36" decoding="async">
+                    </picture>
                     <span class="logo-text">
                         <span class="logo-telefon"><?= h((string)$site['logo_telefon']) ?></span><span class="logo-berza"><?= h((string)$site['logo_berza']) ?></span>
                     </span>
@@ -211,17 +211,31 @@ $unreadNotifications = $user ? getUnreadNotificationCount((int)$user['id']) : 0;
     <?= renderPhoneCatalogNav() ?>
 <?php endif; ?>
 
+<span id="main-content" tabindex="-1"></span>
+
 <?php if ($flash): ?>
     <div class="container" style="padding-top:12px;">
-        <div class="alert alert-<?= h($flash['type']) ?>"><?= h($flash['message']) ?></div>
+        <div class="alert alert-<?= h($flash['type']) ?>" role="alert"><?= h($flash['message']) ?></div>
     </div>
 <?php endif; ?>
 
 <?php if ($user && $unreadMessages > 0 && ($activePage ?? '') !== 'poruke'): ?>
-    <div class="msg-toast" data-msg-toast>
+    <?php
+    $umMod10 = $unreadMessages % 10;
+    $umMod100 = $unreadMessages % 100;
+    $toastHeading = ($umMod10 === 1 && $umMod100 !== 11)
+        ? 'Nova poruka'
+        : (($umMod10 >= 2 && $umMod10 <= 4 && ($umMod100 < 12 || $umMod100 > 14)) ? 'Nove poruke' : 'Novih poruka');
+    $toastSub = ($umMod10 === 1 && $umMod100 !== 11)
+        ? 'Imaš 1 nepročitanu poruku.'
+        : (($umMod10 >= 2 && $umMod10 <= 4 && ($umMod100 < 12 || $umMod100 > 14))
+            ? 'Imaš ' . (int)$unreadMessages . ' nepročitane poruke.'
+            : 'Imaš ' . (int)$unreadMessages . ' nepročitanih poruka.');
+    ?>
+    <div class="msg-toast" data-msg-toast role="status" aria-live="polite">
         <div class="msg-toast-inner">
-            <strong>Nova poruka<?= $unreadMessages > 1 ? 'e' : '' ?></strong>
-            <span>Imaš <?= (int)$unreadMessages ?> nepročitanih poruka.</span>
+            <strong><?= h($toastHeading) ?></strong>
+            <span><?= h($toastSub) ?></span>
             <a href="/poruke.php">Otvori inbox</a>
             <button type="button" class="msg-toast-close" data-msg-toast-close aria-label="Zatvori">×</button>
         </div>

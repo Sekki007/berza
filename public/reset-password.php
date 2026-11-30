@@ -127,8 +127,8 @@ require __DIR__ . '/partials/layout-start.php';
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="verify_code">
                     <div class="form-group">
-                        <label>Kod (SMS ili email)</label>
-                        <input type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="123456" autocomplete="one-time-code" autofocus>
+                        <label for="reset-otp-code">Kod (SMS ili email)</label>
+                        <input id="reset-otp-code" type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="123456" autocomplete="one-time-code" autofocus>
                     </div>
                     <button class="btn-call" type="submit">Potvrdi kod</button>
                 </form>
@@ -151,7 +151,7 @@ require __DIR__ . '/partials/layout-start.php';
                     <?php else: ?>
                         <p class="form-hint" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
                             Email fallback nije dostupan — na nalogu nema sačuvanog emaila.
-                            Dodaj email u profilu posle prijave, ili piši na podrška@kupitelefon.rs.
+                            Dodaj email u profilu posle prijave, ili piši na <a href="mailto:podrska@kupitelefon.rs">podrska@kupitelefon.rs</a>.
                         </p>
                     <?php endif; ?>
                 <?php elseif ($smsCount > 0 && $smsCount < OTP_SMS_BEFORE_EMAIL): ?>
@@ -161,7 +161,7 @@ require __DIR__ . '/partials/layout-start.php';
                     </p>
                 <?php endif; ?>
             <?php else: ?>
-                <h2>Nova lozinka</h2>
+                <h1 class="auth-title">Nova lozinka</h1>
                 <p style="font-size:14px;color:var(--text-muted);margin-bottom:16px;">
                     Korak 3/3 — tvoje korisničko ime je
                     <strong style="color:var(--text);"><?= h($usernameDisplay) ?></strong>.
@@ -169,30 +169,36 @@ require __DIR__ . '/partials/layout-start.php';
                 </p>
 
                 <?php if ($error !== ''): ?>
-                    <p class="form-hint" style="color:#b91c1c;margin-bottom:12px;"><?= h($error) ?></p>
+                    <p class="form-hint" role="alert" style="color:#b91c1c;margin-bottom:12px;font-weight:600;"><?= h($error) ?></p>
                 <?php endif; ?>
 
                 <form method="POST">
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="set_password">
                     <div class="form-group">
-                        <label>Korisničko ime</label>
-                        <input type="text" value="<?= h($usernameDisplay) ?>" readonly disabled>
+                        <label for="reset-username">Korisničko ime</label>
+                        <input id="reset-username" type="text" value="<?= h($usernameDisplay) ?>" readonly disabled>
                     </div>
                     <div class="form-group">
-                        <label>Nova lozinka</label>
-                        <input type="password" name="password" required minlength="6" autocomplete="new-password" autofocus>
+                        <label for="reset-password">Nova lozinka</label>
+                        <div class="password-field">
+                            <input id="reset-password" type="password" name="password" required minlength="6" autocomplete="new-password" autofocus>
+                            <button type="button" class="password-toggle-btn" data-toggle-password="reset-password" aria-label="Prikaži lozinku" aria-pressed="false">Prikaži</button>
+                        </div>
                     </div>
                     <div class="form-group">
-                        <label>Ponovi lozinku</label>
-                        <input type="password" name="password_confirm" required minlength="6" autocomplete="new-password">
+                        <label for="reset-password-confirm">Ponovi lozinku</label>
+                        <div class="password-field">
+                            <input id="reset-password-confirm" type="password" name="password_confirm" required minlength="6" autocomplete="new-password">
+                            <button type="button" class="password-toggle-btn" data-toggle-password="reset-password-confirm" aria-label="Prikaži lozinku" aria-pressed="false">Prikaži</button>
+                        </div>
                     </div>
                     <button class="btn-call" type="submit">Sačuvaj lozinku</button>
                 </form>
             <?php endif; ?>
 
             <p style="margin-top:14px;font-size:13px;color:var(--text-muted);">
-                <a href="/forgot-password.php">Nazad</a> · <a href="/login.php">Prijava</a>
+                <a href="/forgot-password.php">Nazad</a> · <a href="/prijava">Prijava</a>
             </p>
         </div>
     </main>

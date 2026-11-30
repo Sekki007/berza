@@ -8,15 +8,18 @@ $slug = trim((string)($_GET['slug'] ?? ''));
 $canPreview = isAdmin() && !empty($_GET['preview']);
 $guide = getGuideBySlug($slug, $canPreview);
 
-if (!$guide) {
-    http_response_code(404);
-    echo 'Vodič nije pronađen.';
-    exit;
-}
-
-if ((string)($guide['status'] ?? 'draft') !== 'published' && !$canPreview) {
-    http_response_code(404);
-    echo 'Vodič nije pronađen.';
+if (!$guide || ((string)($guide['status'] ?? 'draft') !== 'published' && !$canPreview)) {
+    renderPublicStatusPage(
+        404,
+        'Vodič nije pronađen — KupiTelefon',
+        'Vodič nije pronađen',
+        'Izabrani vodič ne postoji ili još nije objavljen. Pogledaj listu dostupnih vodiča za kupovinu i prodaju telefona.',
+        [
+            ['label' => 'Svi vodiči', 'href' => '/vodici'],
+            ['label' => 'Svi oglasi', 'href' => '/oglasi'],
+            ['label' => 'Početna', 'href' => '/'],
+        ]
+    );
     exit;
 }
 
@@ -24,8 +27,8 @@ $seo = seoGuideMeta($guide);
 $pageTitle = $seo['title'];
 $pageDescription = $seo['description'];
 $canonicalUrl = absoluteUrl(guideUrl($guide));
-$activePage = 'oglasi';
-$showSearch = false;
+$activePage = '';
+$showSearch = true;
 $jsonLd = seoGuideJsonLd($guide);
 $og = trim((string)($guide['og_image'] ?? ''));
 if ($og !== '') {

@@ -63,11 +63,11 @@ $hasOrderBar = $shopCatalogMode && $messagesOn && !$isSold && !$shopCatalogOwn;
                     <?php endif; ?>
                     <?php if ($imageCount > 1): ?>
                         <span class="kp-list-photo-count" title="<?= $imageCount ?> fotografija">
-                            <span aria-hidden="true">▣</span> <?= $imageCount ?>
+                            <span aria-hidden="true">▣</span> <?= $imageCount ?><span class="visually-hidden"> fotografija</span>
                         </span>
                     <?php endif; ?>
                     <span class="kp-list-view-count" title="<?= $views ?> pregleda">
-                        <span aria-hidden="true">👁</span> <?= $views ?>
+                        <span aria-hidden="true">👁</span> <?= $views ?><span class="visually-hidden"> pregleda</span>
                     </span>
                     <?php if ($isPromoted): ?><span class="listing-badge-promo">TOP</span><?php endif; ?>
                     <?php if ($isHighlighted && !$isPromoted): ?><span class="listing-badge-hi">Istaknut</span><?php endif; ?>
@@ -75,7 +75,7 @@ $hasOrderBar = $shopCatalogMode && $messagesOn && !$isSold && !$shopCatalogOwn;
                 </div>
                 <?php if ($location !== '' && !$hasOrderBar): ?>
                     <div class="kp-list-thumb-meta">
-                        <span class="kp-list-meta-loc" title="Grad"><?= h($location) ?></span>
+                        <span class="kp-list-meta-loc" title="<?= h($location) ?>"><?= h($location) ?></span>
                     </div>
                 <?php endif; ?>
             </div>
@@ -86,19 +86,19 @@ $hasOrderBar = $shopCatalogMode && $messagesOn && !$isSold && !$shopCatalogOwn;
                     <?php if ($cardShop !== ''): ?>
                         <div class="listing-shop kp-list-shop">
                             <?php if ($cardShopUrl !== ''): ?>
-                                <span class="listing-shop-link" data-shop-url="<?= h($cardShopUrl) ?>"><?= h($cardShop) ?></span>
+                                <span class="listing-shop-link" data-shop-url="<?= h($cardShopUrl) ?>" role="link" tabindex="0"><?= h($cardShop) ?></span>
                             <?php else: ?>
                                 <span class="listing-shop-name"><?= h($cardShop) ?></span>
                             <?php endif; ?>
                             <?= $cardSeller ? renderVerifiedBadge($cardSeller) : '' ?>
                             <span class="listing-shop-biz"><?= $cardSeller ? renderBusinessBadge($cardSeller) : '' ?></span>
                             <?php if ((int)($cardRatingSummary['count'] ?? 0) > 0): ?>
-                                <span class="shop-rating-sm"><?= renderReputation($cardRatingSummary, $cardSeller ? shopReviewsUrl($cardSeller) : null) ?></span>
+                                <span class="shop-rating-sm"><?= renderReputation($cardRatingSummary, null) ?></span>
                             <?php endif; ?>
                         </div>
                     <?php endif; ?>
 
-                    <?php $keywordChips = function_exists('adKeywordChips') ? adKeywordChips($ad) : []; ?>
+                    <?php $keywordChips = function_exists('adKeywordChips') ? array_slice(adKeywordChips($ad), 0, 2) : []; ?>
                     <div class="listing-tags listing-tags-compact">
                         <?php if ($intentBadge !== ''): ?>
                             <span class="tag tag-intent-<?= h(getAdListingType($ad)) ?>"><?= h($intentBadge) ?></span>
@@ -127,7 +127,6 @@ $hasOrderBar = $shopCatalogMode && $messagesOn && !$isSold && !$shopCatalogOwn;
                             ?>
                             <span class="tag tag-gray"><?= h($eqCard) ?></span>
                         <?php endif; ?>
-                        <?php if ($isPromoted): ?><span class="kp-list-badge">TOP</span><?php endif; ?>
                     </div>
 
                     <div class="listing-desktop-extra">
@@ -155,9 +154,15 @@ $hasOrderBar = $shopCatalogMode && $messagesOn && !$isSold && !$shopCatalogOwn;
         </div>
     </a>
     <?php if ($favEnabled): ?>
-        <a class="listing-fav-btn kp-list-fav <?= $isFav ? 'active' : '' ?>" href="/favorite.php?id=<?= $adId ?>" title="<?= $isFav ? 'Ukloni iz omiljenih' : 'Dodaj u omiljene' ?>" aria-label="Omiljeni">
-            <?= $isFav ? '♥' : '♡' ?>
-        </a>
+        <a
+            class="listing-fav-btn kp-list-fav <?= $isFav ? 'active' : '' ?>"
+            href="/favorite.php?id=<?= $adId ?>"
+            data-fav-toggle
+            data-ad-id="<?= $adId ?>"
+            title="<?= $isFav ? 'Ukloni iz omiljenih' : 'Dodaj u omiljene' ?>"
+            aria-label="<?= $isFav ? 'Ukloni iz omiljenih' : 'Dodaj u omiljene' ?>"
+            aria-pressed="<?= $isFav ? 'true' : 'false' ?>"
+        ><?= $isFav ? '♥' : '♡' ?></a>
     <?php endif; ?>
     <?php if ($relativeTime !== '' && !$hasOrderBar): ?>
         <span class="kp-list-time" title="Objavljeno"><?= h($relativeTime) ?></span>

@@ -86,7 +86,7 @@ require __DIR__ . '/partials/layout-start.php';
             — <?= h($providerStatus['detail']) ?>
         </p>
 
-        <form method="POST" style="margin:12px 0;">
+        <form method="POST" style="margin:12px 0;" onsubmit="return confirm('Učitati i uključiti sve servise? Ovo može promeniti postojeće cene i status servisa.');">
             <?= csrfField() ?>
             <input type="hidden" name="action" value="load_all">
             <button class="btn-sm btn-sm-primary" type="submit">Učitaj i uključi sve servise</button>

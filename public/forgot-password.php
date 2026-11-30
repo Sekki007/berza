@@ -10,6 +10,7 @@ if (isLoggedIn()) {
 }
 
 $error = '';
+$infoNotice = '';
 $phoneValue = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -34,8 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: /verify-phone.php');
         exit;
     } else {
-        // Anti-enumeration: same UX, but no SMS
-        $error = 'Ako postoji nalog sa ovim brojem, SMS će stići uskoro. Proveri broj i pokušaj ponovo ako ne stigne.';
+        $infoNotice = 'Ako postoji potvrđen nalog sa ovim brojem, SMS kod će stići uskoro. Proveri da li je broj tačno unet.';
     }
 }
 
@@ -49,27 +49,30 @@ require __DIR__ . '/partials/layout-start.php';
 
 <div class="main-wrap">
     <main class="content">
-        <div class="breadcrumb"><a href="/index.php">Početna</a> › Zaboravljena lozinka</div>
-        <div class="form-card">
-            <h2>Zaboravljena lozinka</h2>
+        <div class="breadcrumb"><a href="/">Početna</a> › Zaboravljena lozinka</div>
+        <div class="form-card auth-card">
+            <h1 class="auth-title">Zaboravljena lozinka</h1>
             <p style="font-size:14px;color:var(--text-muted);margin-bottom:16px;">
                 Korak 1/3 — unesi broj telefona sa naloga. Poslaćemo SMS kod.
             </p>
 
             <?php if ($error !== ''): ?>
-                <p class="form-hint" style="color:#b91c1c;margin-bottom:12px;"><?= h($error) ?></p>
+                <p class="form-hint" role="alert" style="color:#b91c1c;margin-bottom:12px;font-weight:600;"><?= h($error) ?></p>
+            <?php endif; ?>
+            <?php if ($infoNotice !== ''): ?>
+                <div class="alert alert-info" role="status" style="margin-bottom:12px;"><?= h($infoNotice) ?></div>
             <?php endif; ?>
 
             <form method="POST">
                 <?= csrfField() ?>
                 <div class="form-group">
-                    <label>Broj telefona</label>
-                    <input type="text" name="phone" required placeholder="06x xxx xxxx" value="<?= h($phoneValue) ?>" autocomplete="tel">
+                    <label for="forgot-phone">Broj telefona</label>
+                    <input id="forgot-phone" type="tel" inputmode="tel" name="phone" required placeholder="06x xxx xxxx" value="<?= h($phoneValue) ?>" autocomplete="tel" autofocus>
                 </div>
                 <button class="btn-call" type="submit">Pošalji SMS kod</button>
             </form>
             <p style="margin-top:14px;font-size:13px;color:var(--text-muted);">
-                <a href="/login.php">Nazad na prijavu</a>
+                <a href="/prijava">Nazad na prijavu</a>
             </p>
         </div>
     </main>

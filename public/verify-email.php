@@ -10,12 +10,12 @@ $user = $token !== '' ? confirmEmailVerification($token) : null;
 if ($user) {
     setFlash('success', 'Email je potvrđen. Hvala!');
     if (isLoggedIn()) {
-        header('Location: /nalog.php?tab=profil');
+        header('Location: /nalog.php?tab=podesavanja');
     } else {
-        header('Location: /login.php');
+        header('Location: /prijava');
     }
 } else {
-    setFlash('danger', 'Link za potvrdu nije važeći ili je već iskorišćen.');
-    header('Location: ' . (isLoggedIn() ? '/nalog.php?tab=profil' : '/login.php'));
+    setFlash('danger', 'Link za potvrdu nije važeći ili je već iskorišćen. Možeš poslati novi link u podešavanjima.');
+    header('Location: ' . (isLoggedIn() ? '/nalog.php?tab=podesavanja' : '/prijava'));
 }
 exit;

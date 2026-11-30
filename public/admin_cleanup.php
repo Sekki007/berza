@@ -218,12 +218,12 @@ require __DIR__ . '/partials/layout-start.php';
                                         }
                                         ?>
                                         <tr>
-                                            <td><input type="checkbox" name="dup_ids[]" value="<?= $id ?>" checked></td>
-                                            <td><a href="/ad.php?id=<?= $id ?>" target="_blank">#<?= $id ?></a></td>
+                                            <td><input type="checkbox" name="dup_ids[]" value="<?= $id ?>" aria-label="Označi oglas #<?= $id ?>"></td>
+                                            <td><a href="<?= h(adUrl($ad)) ?>" target="_blank" rel="noopener noreferrer">#<?= $id ?></a></td>
                                             <td><?= h($userLabel) ?></td>
                                             <td><?= h(mb_strimwidth((string)($ad['title'] ?? ''), 0, 60, '…')) ?></td>
                                             <td><?= h($reason) ?></td>
-                                            <td><a href="/ad.php?id=<?= $keepId ?>" target="_blank">#<?= $keepId ?></a>
+                                            <td><a href="<?= h(adUrl($keep)) ?>" target="_blank" rel="noopener noreferrer">#<?= $keepId ?></a>
                                                 <?= h(mb_strimwidth((string)($keep['title'] ?? ''), 0, 40, '…')) ?></td>
                                             <td><?= !empty($ad['is_active']) ? 'aktivan' : 'neaktivan' ?></td>
                                         </tr>
@@ -239,7 +239,7 @@ require __DIR__ . '/partials/layout-start.php';
             <section>
                 <h3 style="font-size:16px;margin:0 0 8px;">Pogrešne kategorije</h3>
                 <p class="muted" style="margin:0 0 12px;font-size:13px;">
-                    Predlog iz naslova/opisa (`kpGuessCategoryGroup`). Kandidata: <?= count($misc) ?>.
+                    Automatski predlog kategorije iz naslova i opisa. Kandidata: <?= count($misc) ?>.
                 </p>
 
                 <?php if ($misc === []): ?>
@@ -279,8 +279,8 @@ require __DIR__ . '/partials/layout-start.php';
                                         . ' / ' . (string)$row['suggested_category_group'];
                                     ?>
                                     <tr>
-                                        <td><input type="checkbox" name="cat_ids[]" value="<?= $id ?>" checked></td>
-                                        <td><a href="/ad.php?id=<?= $id ?>" target="_blank">#<?= $id ?></a></td>
+                                        <td><input type="checkbox" name="cat_ids[]" value="<?= $id ?>" aria-label="Označi oglas #<?= $id ?>"></td>
+                                        <td><a href="<?= h(adUrl($ad)) ?>" target="_blank" rel="noopener noreferrer">#<?= $id ?></a></td>
                                         <td><?= h(mb_strimwidth((string)($ad['title'] ?? ''), 0, 70, '…')) ?></td>
                                         <td><?= h($cur) ?></td>
                                         <td><?= h($sug) ?></td>

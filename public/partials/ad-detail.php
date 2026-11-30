@@ -109,7 +109,7 @@ $renderPlatformMessage = static function () use ($site, $isOwnAd, $msgHref): voi
                         <?php elseif ($intentBadge !== ''): ?>
                             <span class="kp-gallery-badge"><?= h($intentBadge) ?></span>
                         <?php endif; ?>
-                        <?php if (!empty($ad['is_promoted'])): ?><span class="listing-badge-promo detail-promo">TOP</span><?php endif; ?>
+                        <?php if (function_exists('isAdTopActive') ? isAdTopActive($ad) : !empty($ad['is_promoted'])): ?><span class="listing-badge-promo detail-promo">TOP</span><?php endif; ?>
                         <?php if (!empty($ad['is_sold'])): ?><span class="listing-sold-stamp listing-sold-stamp--detail" aria-label="<?= $isBuy ? 'Pronađeno' : 'Prodato' ?>"><?= $isBuy ? 'Pronađeno' : 'Prodato' ?></span><?php endif; ?>
                         <?php if ($imageCount > 1): ?>
                             <span class="kp-gallery-counter" data-gallery-counter>1 od <?= (int)$imageCount ?></span>
@@ -245,12 +245,19 @@ $renderPlatformMessage = static function () use ($site, $isOwnAd, $msgHref): voi
                         >Slika za FB</a>
                     <?php endif; ?>
                     <?php if (!empty($site['enable_favorites'])): ?>
-                        <a class="kp-action-link" href="/favorite.php?id=<?= (int)$ad['id'] ?>"><?= $isFav ? 'Sačuvano' : 'Sačuvaj' ?></a>
+                        <a
+                            class="kp-action-link<?= $isFav ? ' is-fav' : '' ?>"
+                            href="/favorite.php?id=<?= (int)$ad['id'] ?>"
+                            data-fav-toggle
+                            data-fav-mode="text"
+                            data-ad-id="<?= (int)$ad['id'] ?>"
+                            aria-pressed="<?= $isFav ? 'true' : 'false' ?>"
+                        ><?= $isFav ? '♥ Sačuvano' : '♡ Sačuvaj' ?></a>
                     <?php endif; ?>
                     <a class="kp-action-link kp-action-link-report" href="/report.php?ad=<?= (int)$ad['id'] ?>">Prijavi oglas</a>
                 </div>
                 <div class="kp-head-stats">
-                    <span title="Pregledi">👁 <?= (int)($ad['views'] ?? 0) ?></span>
+                    <span title="Pregledi"><span aria-hidden="true">👁</span> <?= (int)($ad['views'] ?? 0) ?><span class="visually-hidden"> pregleda</span></span>
                 </div>
             </section>
 
@@ -330,7 +337,7 @@ $renderPlatformMessage = static function () use ($site, $isOwnAd, $msgHref): voi
                     <?php endif; ?>
                     <?php if ($attrRows !== []): ?>
                         <details class="kp-spec-fold">
-                            <summary>Sve specifikacije</summary>
+                            <summary>Sve specifikacije <span class="kp-fold-caret" aria-hidden="true">▾</span></summary>
                             <table class="kp-spec-table">
                                 <tbody>
                                     <?php foreach ($attrRows as $row): ?>
@@ -378,8 +385,8 @@ $renderPlatformMessage = static function () use ($site, $isOwnAd, $msgHref): voi
             <?php endif; ?>
 
             <details class="kp-card kp-detail-filters">
-                <summary>Filteri</summary>
-                <form method="GET" action="/index.php" class="filter-box">
+                <summary>Filteri <span class="kp-fold-caret" aria-hidden="true">▾</span></summary>
+                <form method="GET" action="/oglasi" class="filter-box">
                     <div class="filter-body">
                         <select class="filter-select" name="browse_cat" aria-label="Kategorija">
                             <option value="">Sve kategorije</option>
@@ -396,12 +403,6 @@ $renderPlatformMessage = static function () use ($site, $isOwnAd, $msgHref): voi
                                 <?php endforeach; ?>
                             </select>
                         <?php endif; ?>
-                        <?php if ($adBrand !== ''): ?>
-                            <input type="hidden" name="brand" value="<?= h($adBrand) ?>">
-                        <?php endif; ?>
-                        <?php if (trim($sellerLocation) !== ''): ?>
-                            <input type="hidden" name="location" value="<?= h($sellerLocation) ?>">
-                        <?php endif; ?>
                         <select class="filter-select" name="sort" aria-label="Sortiranje">
                             <option value="newest">Najnovije</option>
                             <option value="price_asc">Cena rastuće</option>
@@ -416,11 +417,11 @@ $renderPlatformMessage = static function () use ($site, $isOwnAd, $msgHref): voi
 </div>
 
 <?php if ($images): ?>
-<div class="kp-lightbox" data-lightbox hidden>
+<div class="kp-lightbox" data-lightbox hidden role="dialog" aria-modal="true" aria-label="Galerija fotografija">
     <button type="button" class="kp-lightbox-close" data-lightbox-close aria-label="Zatvori">×</button>
     <button type="button" class="kp-lightbox-nav kp-lightbox-prev" data-lightbox-prev aria-label="Prethodna" <?= $imageCount < 2 ? 'hidden' : '' ?>>‹</button>
     <div class="kp-lightbox-stage">
-        <img src="" alt="" data-lightbox-img>
+        <img src="" alt="<?= h($displayTitle) ?>" data-lightbox-img>
     </div>
     <button type="button" class="kp-lightbox-nav kp-lightbox-next" data-lightbox-next aria-label="Sledeća" <?= $imageCount < 2 ? 'hidden' : '' ?>>›</button>
     <div class="kp-lightbox-counter" data-lightbox-counter>1 od <?= (int)$imageCount ?></div>

@@ -1,13 +1,12 @@
 /* KupiTelefon PWA service worker */
-const CACHE_VERSION = 'kt-pwa-v2';
+const CACHE_VERSION = 'kt-pwa-v3';
 const SHELL = [
   '/offline.html',
   '/manifest.webmanifest',
-  '/assets/css/style.css',
   '/assets/img/pwa-192.png',
-  '/assets/img/pwa-512.png',
   '/assets/img/favicon.png',
-  '/assets/img/logo-mark.png',
+  '/assets/img/logo-mark-sm.webp',
+  '/assets/img/logo-mark-sm.png',
 ];
 
 self.addEventListener('install', (event) => {
@@ -35,6 +34,12 @@ function isStaticAsset(url) {
     || url.pathname.endsWith('.woff2');
 }
 
+function isImmutableAsset(url) {
+  if (url.searchParams.has('v')) return true;
+  if (/^\/uploads\/ads\/\d+\/.*_(t|d)\.(webp|jpe?g)$/i.test(url.pathname)) return true;
+  return false;
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -57,10 +62,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Statički asseti: cache first
+  // Statički asseti: za verzirane i thumbnail fajlove čist cache-first bez duplog skidanja
   if (isStaticAsset(url)) {
     event.respondWith(
       caches.match(req).then((cached) => {
+        if (cached && isImmutableAsset(url)) {
+          return cached;
+        }
         const fetchPromise = fetch(req)
           .then((res) => {
             if (res && res.ok) {

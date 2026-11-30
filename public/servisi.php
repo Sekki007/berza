@@ -98,8 +98,9 @@ if ($cityParam !== '' && $slugParam !== '') {
                     <?php if ($phone !== ''): ?>
                         <a class="btn-message" href="tel:<?= h(preg_replace('/\s+/', '', $phone) ?? $phone) ?>">Pozovi</a>
                     <?php endif; ?>
-                    <?php if (isLoggedIn() && (int)currentUser()['id'] !== (int)$user['id']): ?>
-                        <a class="btn-message" href="/poruke.php?with=<?= (int)$user['id'] ?>">Pošalji poruku</a>
+                    <?php $firstFirmAdId = (int)($ads[0]['id'] ?? 0); ?>
+                    <?php if (isLoggedIn() && (int)currentUser()['id'] !== (int)$user['id'] && $firstFirmAdId > 0): ?>
+                        <a class="btn-message" href="/poruke.php?ad=<?= $firstFirmAdId ?>&with=<?= (int)$user['id'] ?>">Pošalji poruku</a>
                     <?php endif; ?>
                 </div>
             </article>
@@ -288,7 +289,7 @@ $jsonLd = [
     'description' => $pageDescription,
 ];
 
-// Direktna pretraga: ?q=Niš → /servisi/nis
+// Direktna pretraga: ?q=Niš → /servisi/nis; inače filtriraj firme po nazivu/gradu
 $hubQ = trim((string)($_GET['q'] ?? ''));
 if ($hubQ !== '') {
     $qSlug = citySlug($hubQ);
@@ -298,24 +299,30 @@ if ($hubQ !== '') {
             exit;
         }
     }
+    $qLower = mb_strtolower($hubQ);
+    $allServices = array_values(array_filter($allServices, static function (array $svc) use ($qLower): bool {
+        $name = mb_strtolower(directoryServiceName($svc));
+        $city = mb_strtolower(trim((string)($svc['location'] ?? '')));
+        return str_contains($name, $qLower) || str_contains($city, $qLower);
+    }));
+} else {
+    directoryEnforceCanonicalUrl(directoryHubUrl($kindFilter));
 }
-
-directoryEnforceCanonicalUrl(directoryHubUrl($kindFilter));
 
 require __DIR__ . '/partials/layout-start.php';
 ?>
 <div class="main-wrap">
     <main class="content dir-page">
-        <div class="breadcrumb"><a href="/index.php">Početna</a> › Firme</div>
+        <div class="breadcrumb"><a href="/">Početna</a> › Firme</div>
 
         <header class="dir-hub-head form-card">
             <h1><?= h($hubHeading) ?></h1>
-            <p>Direktorijum verifikovanih firmi za <strong>prodaju</strong> i <strong>popravku</strong> mobilnih telefona. Pretraži grad ili filtriraj tip firme.</p>
+            <p>Direktorijum verifikovanih firmi za <strong>prodaju</strong> i <strong>popravku</strong> mobilnih telefona. Pretraži grad ili naziv firme.</p>
             <p class="dir-hub-count"><?= count($allServices) ?> <?= count($allServices) === 1 ? 'firma' : 'firmi' ?> · <?= count($cityStats) ?> <?= count($cityStats) === 1 ? 'grad' : 'gradova' ?></p>
 
             <nav class="dir-kind-tabs" aria-label="Tip firme">
                 <?php foreach ($dirKindTabs as $tipKey => $tipLabel): ?>
-                    <a class="dir-kind-tab <?= $kindFilter === $tipKey ? 'is-active' : '' ?>" href="<?= h(directoryHubUrl($tipKey)) ?>"><?= h($tipLabel) ?></a>
+                    <a class="dir-kind-tab <?= $kindFilter === $tipKey ? 'is-active' : '' ?>" href="<?= h(directoryHubUrl($tipKey)) ?>"<?= $kindFilter === $tipKey ? ' aria-current="page"' : '' ?>><?= h($tipLabel) ?></a>
                 <?php endforeach; ?>
             </nav>
 
@@ -323,7 +330,7 @@ require __DIR__ . '/partials/layout-start.php';
                 <?php if ($kindFilter !== ''): ?>
                     <input type="hidden" name="tip" value="<?= h($kindFilter) ?>">
                 <?php endif; ?>
-                <label class="dir-city-search-label" for="dir-city-q">Traži grad</label>
+                <label class="dir-city-search-label" for="dir-city-q">Traži grad ili firmu</label>
                 <div class="dir-city-search-wrap">
                     <input
                         id="dir-city-q"
@@ -331,7 +338,7 @@ require __DIR__ . '/partials/layout-start.php';
                         type="search"
                         name="q"
                         value="<?= h($hubQ) ?>"
-                        placeholder="npr. Niš, Novi Sad, Beograd…"
+                        placeholder="npr. Niš, Novi Sad ili naziv radnje…"
                         autocomplete="off"
                         role="combobox"
                         aria-autocomplete="list"
@@ -340,20 +347,36 @@ require __DIR__ . '/partials/layout-start.php';
                         data-dir-city-input
                     >
                     <button type="submit" class="btn-sm btn-sm-primary">Traži</button>
+                    <?php if ($hubQ !== ''): ?>
+                        <a class="btn-sm" href="<?= h(directoryHubUrl($kindFilter)) ?>">Poništi</a>
+                    <?php endif; ?>
                     <div id="dir-city-suggest" class="dir-city-suggest" data-dir-city-suggest hidden role="listbox"></div>
                 </div>
-                <p class="form-hint dir-city-search-hint">Kucaj naziv grada — predlozi se otvaraju odmah. Enter otvara prvi rezultat.</p>
+                <p class="form-hint dir-city-search-hint">Kucaj grad ili naziv firme. Izaberi grad iz predloga ili pritisni Traži.</p>
             </form>
+
+            <?php if ($cityStats !== []): ?>
+                <div class="dir-city-pills" aria-label="Gradovi">
+                    <?php foreach (array_slice($cityStats, 0, 14) as $cs): ?>
+                        <a class="dir-city-pill" href="<?= h(directoryCityUrl((string)$cs['city'], $kindFilter)) ?>">
+                            <?= h((string)$cs['city']) ?> <span><?= (int)$cs['count'] ?></span>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
         </header>
 
         <?php if ($allServices === []): ?>
             <div class="form-card">
-                <p class="dir-empty">Još nema javnih verifikovanih firmi u ovom filteru. Probaj drugi tip ili potraži grad iznad.</p>
-                <p style="margin-top:10px;"><a href="/index.php?type=servis">Pogledaj oglase usluga →</a> · <a href="/index.php?type=telefon">Oglasi telefona →</a></p>
+                <p class="dir-empty">Nema pronađenih verifikovanih firmi<?= $hubQ !== '' ? (' za „' . h($hubQ) . '”') : '' ?>. Probaj drugi upit ili tip firme.</p>
+                <p style="margin-top:10px;">
+                    <?php if ($hubQ !== ''): ?><a href="<?= h(directoryHubUrl($kindFilter)) ?>">Prikaži sve firme</a> · <?php endif; ?>
+                    <a href="/oglasi/servis">Pogledaj oglase usluga →</a> · <a href="/oglasi/telefoni">Oglasi telefona →</a>
+                </p>
             </div>
         <?php else: ?>
             <section class="dir-section">
-                <h2 class="dir-section-title">Sve firme</h2>
+                <h2 class="dir-section-title"><?= $hubQ !== '' ? ('Rezultati za „' . h($hubQ) . '”') : 'Sve firme' ?></h2>
                 <div class="dir-card-grid dir-card-grid-lg" data-dir-service-grid>
                     <?php foreach ($allServices as $svc): ?>
                         <?php

@@ -190,7 +190,7 @@ header_remove('X-Frame-Options');
     <div class="<?= $cls ?>">
         <div class="topbar">
             <a class="brand" href="<?= htmlspecialchars($homeUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener">Kupi<span>Telefon</span></a>
-            <div class="tagline">Telefone · oprema · servis</div>
+            <div class="tagline">Telefoni · oprema · servis</div>
         </div>
         <div class="list">
             <?php foreach ($ads as $ad): ?>

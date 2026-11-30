@@ -204,24 +204,30 @@ $filters = [
 ];
 
 $allAds = getPublicAds($filters);
-$resultsTotal = count($allAds);
 $maxPerUser = (int)($settings['max_ads_per_user_homepage'] ?? 0);
 if ($maxPerUser > 0) {
     $allAds = limitAdsPerUser($allAds, $maxPerUser);
 }
-$pagination = paginateAds($allAds, $page, $perPage);
-$ads = $pagination['items'];
+$resultsTotal = count($allAds);
+$hasFilters = $search !== '' || $brand !== '' || $model !== '' || $location !== '' || $condition !== '' || $type !== '' || $listingType !== '' || $deviceType !== '' || $equipmentGroup !== '' || $equipmentType !== '' || $minBattery !== '' || $minPrice !== '' || $maxPrice !== '' || $categoryGroup !== '';
 $maxPromoted = max(1, (int)$settings['max_promoted_ads']);
 $promotedAds = [];
-if (!empty($settings['show_promoted_section'])) {
+if (!empty($settings['show_promoted_section']) && $page === 1 && !$hasFilters) {
     $promotedAds = array_values(array_filter(getPublicAds(['sort' => 'newest']), static fn($a) => isAdTopActive($a) && empty($a['is_sold'])));
     if ($maxPerUser > 0) {
         $promotedAds = limitAdsPerUser($promotedAds, $maxPerUser);
     }
     $promotedAds = array_slice($promotedAds, 0, $maxPromoted);
 }
+$feedAds = $allAds;
+if ($promotedAds !== [] && $page === 1) {
+    $promoIds = array_fill_keys(array_map(static fn($a) => (int)($a['id'] ?? 0), $promotedAds), true);
+    $feedAds = array_values(array_filter($allAds, static fn($a) => !isset($promoIds[(int)($a['id'] ?? 0)])));
+}
+$pagination = paginateAds($feedAds, $page, $perPage);
+$ads = $pagination['items'];
 
-$queryBase = array_filter([
+$allFilterParams = array_filter([
     'q' => $search,
     'brand' => $brand,
     'model' => $model,
@@ -238,6 +244,8 @@ $queryBase = array_filter([
     'type' => $type,
     'sort' => $sort !== 'newest' ? $sort : '',
 ], static fn($v) => $v !== '');
+
+$queryBase = $allFilterParams;
 
 if (is_array($landing) && !empty($landing['filters'])) {
     foreach (['type', 'brand', 'model', 'location', 'equipment_group'] as $landingKey) {
@@ -337,14 +345,14 @@ $equipmentGroupLabels = [
     'parts' => 'Delovi',
     'oprema' => 'Oprema',
 ];
-$hasFilters = $search !== '' || $brand !== '' || $model !== '' || $location !== '' || $condition !== '' || $type !== '' || $listingType !== '' || $deviceType !== '' || $equipmentGroup !== '' || $equipmentType !== '' || $minBattery !== '' || $minPrice !== '' || $maxPrice !== '' || $categoryGroup !== '';
 $activeFilterCount = 0;
 foreach ([$brand, $model, $location, $condition, $type, $listingType, $deviceType, $equipmentGroup, $equipmentType, $minBattery, $minPrice, $maxPrice, $categoryGroup] as $fv) {
     if ($fv !== '') {
         $activeFilterCount++;
     }
 }
-$resetFiltersUrl = $listBasePath . ($search !== '' ? ('?' . http_build_query(['q' => $search])) : '');
+$resetFiltersUrl = $search !== '' ? ('/oglasi?' . http_build_query(['q' => $search])) : '/oglasi';
+$resetAllUrl = '/';
 $activeChips = [];
 $chipDefs = [];
 $listingTypeLabels = [
@@ -352,6 +360,9 @@ $listingTypeLabels = [
     'buy' => 'Tražim',
     'trade' => 'Zamena',
 ];
+if ($search !== '') {
+    $chipDefs[] = ['key' => 'q', 'value' => $search, 'label' => 'Pretraga: ' . $search];
+}
 if ($equipmentGroup !== '') {
     $chipDefs[] = ['key' => 'equipment_group', 'value' => $equipmentGroup, 'label' => $equipmentGroupLabels[$equipmentGroup] ?? $equipmentGroup, 'also_unset' => ['type']];
 } elseif ($type !== '') {
@@ -364,6 +375,7 @@ $chipDefs = array_merge($chipDefs, [
     ['key' => 'min_battery', 'value' => $minBattery, 'label' => $minBattery !== '' ? ('BH ' . $minBattery . '%+') : ''],
     ['key' => 'brand', 'value' => $brand, 'label' => $brand],
     ['key' => 'model', 'value' => $model, 'label' => $model],
+    ['key' => 'category_group', 'value' => $categoryGroup, 'label' => $categoryGroup],
     ['key' => 'location', 'value' => $location, 'label' => $location],
     ['key' => 'condition', 'value' => $condition, 'label' => $condition],
 ]);
@@ -371,7 +383,7 @@ foreach ($chipDefs as $chip) {
     if ($chip['value'] === '') {
         continue;
     }
-    $params = $queryBase;
+    $params = $allFilterParams;
     unset($params[$chip['key']], $params['page']);
     foreach ((array)($chip['also_unset'] ?? []) as $extraKey) {
         unset($params[$extraKey]);
@@ -379,7 +391,7 @@ foreach ($chipDefs as $chip) {
     $qs = buildFilterQuery($params);
     $activeChips[] = [
         'label' => $chip['label'],
-        'href' => $listBasePath . ($qs !== '' ? ('?' . $qs) : ''),
+        'href' => $qs !== '' ? ('/oglasi?' . $qs) : '/',
     ];
 }
 if ($minPrice !== '' || $maxPrice !== '') {
@@ -389,12 +401,12 @@ if ($minPrice !== '' || $maxPrice !== '') {
     } elseif ($minPrice === '' && $maxPrice !== '') {
         $priceLabel = 'do ' . $maxPrice . '€';
     }
-    $params = $queryBase;
+    $params = $allFilterParams;
     unset($params['min_price'], $params['max_price'], $params['page']);
     $qs = buildFilterQuery($params);
     $activeChips[] = [
         'label' => $priceLabel,
-        'href' => $listBasePath . ($qs !== '' ? ('?' . $qs) : ''),
+        'href' => $qs !== '' ? ('/oglasi?' . $qs) : '/',
     ];
 }
 
@@ -519,7 +531,7 @@ $homeCats = [
 
 <div class="main-wrap">
     <aside class="sidebar">
-        <form method="GET" class="filter-box filter-panel" data-filter-form>
+        <form method="GET" action="/oglasi" class="filter-box filter-panel" data-filter-form>
             <div class="filter-head">
                 <span>Filteri</span>
                 <?php if ($activeFilterCount > 0): ?>
@@ -530,7 +542,7 @@ $homeCats = [
                 <?php $filterLayout = 'sidebar'; require __DIR__ . '/partials/filter-fields.php'; ?>
             </div>
             <div class="filter-panel-actions">
-                <button class="filter-apply" type="submit">Prikaži <?= (int)$resultsTotal ?> oglasa</button>
+                <button class="filter-apply" type="submit">Primeni filtere</button>
             </div>
         </form>
     </aside>
@@ -556,6 +568,7 @@ $homeCats = [
                             <input type="hidden" name="location" value="<?= h($location) ?>">
                             <input type="hidden" name="condition" value="<?= h($condition) ?>">
                             <input type="hidden" name="type" value="<?= h($type) ?>">
+                            <input type="hidden" name="listing_type" value="<?= h($listingType) ?>">
                             <input type="hidden" name="device_type" value="<?= h($deviceType) ?>">
                             <input type="hidden" name="equipment_group" value="<?= h($equipmentGroup) ?>">
                             <input type="hidden" name="equipment_type" value="<?= h($equipmentType) ?>">
@@ -567,12 +580,13 @@ $homeCats = [
                             <button class="results-save-link" type="submit">Sačuvaj pretragu</button>
                         </form>
                     <?php else: ?>
-                        <a class="results-save-link" href="/login.php">Sačuvaj pretragu</a>
+                        <?php $saveNext = (string)($_SERVER['REQUEST_URI'] ?? '/oglasi'); ?>
+                        <a class="results-save-link" href="/prijava?next=<?= rawurlencode($saveNext) ?>">Sačuvaj pretragu</a>
                     <?php endif; ?>
                 <?php endif; ?>
             </div>
             <div class="listing-toolbar">
-                <button class="mobile-filter-btn" type="button" data-open-filters>
+                <button class="mobile-filter-btn" type="button" data-open-filters aria-expanded="false" aria-controls="filter-drawer">
                     Filteri<?php if ($activeFilterCount > 0): ?> <span class="filter-btn-badge"><?= (int)$activeFilterCount ?></span><?php endif; ?>
                 </button>
                 <form method="GET" class="sort-bar" aria-label="Sortiranje">
@@ -606,15 +620,15 @@ $homeCats = [
                     <?php endforeach; ?>
                 <?php endif; ?>
                 <?php foreach ($activeChips as $chip): ?>
-                    <a class="active-filter-chip" href="<?= h($chip['href']) ?>"><?= h($chip['label']) ?> <span aria-hidden="true">×</span></a>
+                    <a class="active-filter-chip" href="<?= h($chip['href']) ?>" aria-label="Ukloni filter: <?= h($chip['label']) ?>"><?= h($chip['label']) ?> <span aria-hidden="true">×</span></a>
                 <?php endforeach; ?>
                 <?php if ($activeChips !== []): ?>
-                    <a class="active-filter-clear" href="<?= h($resetFiltersUrl) ?>">Poništi sve</a>
+                    <a class="active-filter-clear" href="<?= h($resetAllUrl) ?>">Poništi sve</a>
                 <?php endif; ?>
             </div>
         <?php endif; ?>
 
-        <?php if ($promotedAds && $page === 1 && $search === '' && $brand === '' && $location === ''): ?>
+        <?php if ($promotedAds && $page === 1 && !$hasFilters): ?>
             <div class="promo-section">
                 <div class="promo-section-head">⭐ Istaknuti oglasi</div>
                 <div class="listings compact-list">
@@ -625,30 +639,40 @@ $homeCats = [
             </div>
         <?php endif; ?>
 
-        <div class="listings view-list" data-listings>
-            <?php foreach ($ads as $ai => $ad): ?>
-                <?php $cardImgPriority = $ai < 3 && $promotedAds === []; require __DIR__ . '/partials/ad-card.php'; $cardImgPriority = false; ?>
-            <?php endforeach; ?>
+        <?php if ($ads !== []): ?>
+            <div class="listings view-list" data-listings>
+                <?php foreach ($ads as $ai => $ad): ?>
+                    <?php $cardImgPriority = $ai < 3 && $promotedAds === []; require __DIR__ . '/partials/ad-card.php'; $cardImgPriority = false; ?>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+
+        <div class="empty-state<?= ($ads === [] && $promotedAds === []) ? ' visible' : '' ?>" role="status">
+            <p class="empty-state-title">Nema oglasa za izabranu kombinaciju filtera.</p>
+            <p class="empty-state-sub">Pokušaj da ukloniš neki filter ili postavi oglas da tražiš uređaj.</p>
+            <div class="empty-state-actions">
+                <a class="btn-sm btn-sm-primary" href="<?= h($resetAllUrl) ?>">Poništi sve filtere</a>
+                <a class="btn-sm" href="<?= isLoggedIn() ? '/postavi-oglas' : '/prijava' ?>">+ Postavi oglas</a>
+            </div>
         </div>
 
-        <div class="empty-state">Nema oglasa za izabranu kombinaciju filtera.</div>
-
         <?php if ($pagination['pages'] > 1): ?>
-            <div class="pagination">
+            <nav class="pagination" aria-label="Stranice rezultata">
                 <?php if ($pagination['page'] > 1): ?>
                     <a class="btn-sm" href="<?= h($listBasePath) ?>?<?= h(buildFilterQuery(array_merge($queryBase, ['page' => $pagination['page'] - 1]))) ?>">← Prethodna</a>
                 <?php endif; ?>
+                <span class="pagination-info">Strana <?= (int)$pagination['page'] ?> od <?= (int)$pagination['pages'] ?></span>
                 <?php if ($pagination['page'] < $pagination['pages']): ?>
-                    <a class="btn-sm btn-sm-primary" href="<?= h($listBasePath) ?>?<?= h(buildFilterQuery(array_merge($queryBase, ['page' => $pagination['page'] + 1]))) ?>">Učitaj još</a>
+                    <a class="btn-sm btn-sm-primary" href="<?= h($listBasePath) ?>?<?= h(buildFilterQuery(array_merge($queryBase, ['page' => $pagination['page'] + 1]))) ?>">Sledeća →</a>
                 <?php endif; ?>
-            </div>
+            </nav>
         <?php endif; ?>
     </main>
 </div>
 
 <div class="filter-overlay"></div>
-<div class="filter-drawer" role="dialog" aria-modal="true" aria-labelledby="filter-drawer-title">
-    <form method="GET" class="filter-drawer-form" data-filter-form>
+<div id="filter-drawer" class="filter-drawer" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="filter-drawer-title">
+    <form method="GET" action="/oglasi" class="filter-drawer-form" data-filter-form>
         <div class="filter-drawer-handle" aria-hidden="true"></div>
         <div class="filter-drawer-head">
             <h3 id="filter-drawer-title">Filteri</h3>
@@ -663,8 +687,10 @@ $homeCats = [
             <?php $filterLayout = 'drawer'; require __DIR__ . '/partials/filter-fields.php'; ?>
         </div>
         <div class="filter-drawer-footer">
-            <a class="filter-drawer-reset" href="<?= h($resetFiltersUrl) ?>">Poništi</a>
-            <button class="filter-apply" type="submit">Prikaži <?= (int)$resultsTotal ?> oglasa</button>
+            <?php if ($activeFilterCount > 0): ?>
+                <a class="filter-drawer-reset" href="<?= h($resetFiltersUrl) ?>">Poništi</a>
+            <?php endif; ?>
+            <button class="filter-apply" type="submit">Primeni filtere</button>
         </div>
     </form>
 </div>

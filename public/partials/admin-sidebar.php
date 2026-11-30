@@ -27,15 +27,16 @@ $adminLinks = [
 ?>
 <nav class="admin-mobile-nav" aria-label="Admin meni">
     <?php foreach ($adminLinks as $link): ?>
-        <a href="<?= h($link['href']) ?>" class="<?= $adminPage === $link['id'] ? 'active' : '' ?>"><?= h($link['label']) ?></a>
+        <a href="<?= h($link['href']) ?>" class="<?= $adminPage === $link['id'] ? 'active' : '' ?>"<?= $adminPage === $link['id'] ? ' aria-current="page"' : '' ?>><?= h($link['label']) ?></a>
     <?php endforeach; ?>
+    <a href="/poruke.php">Poruke</a>
     <a href="/">← Sajt</a>
 </nav>
 <aside class="admin-sidebar">
     <div class="admin-sidebar-head">Admin panel</div>
-    <nav class="admin-sidebar-nav">
+    <nav class="admin-sidebar-nav" aria-label="Admin navigacija">
         <?php foreach ($adminLinks as $link): ?>
-            <a href="<?= h($link['href']) ?>" class="<?= $adminPage === $link['id'] ? 'active' : '' ?>"><?= h($link['label']) ?></a>
+            <a href="<?= h($link['href']) ?>" class="<?= $adminPage === $link['id'] ? 'active' : '' ?>"<?= $adminPage === $link['id'] ? ' aria-current="page"' : '' ?>><?= h($link['label']) ?></a>
         <?php endforeach; ?>
         <a href="/poruke.php">Poruke</a>
         <a href="/">← Nazad na sajt</a>

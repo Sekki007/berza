@@ -45,11 +45,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($ad) {
-        header('Location: /oglas.php?id=' . (int)$ad['id']);
+        header('Location: ' . adUrl($ad));
     } elseif ($targetUser) {
         header('Location: ' . shopUrlForUser($targetUser));
     } else {
-        header('Location: /index.php');
+        header('Location: /');
     }
     exit;
 }
@@ -63,9 +63,9 @@ require __DIR__ . '/partials/layout-start.php';
 
 <div class="main-wrap">
     <main class="content">
-        <div class="breadcrumb"><a href="/index.php">Početna</a> › Prijava</div>
-        <div class="form-card">
-            <h2>Prijavi <?= $ad ? 'oglas' : 'korisnika' ?></h2>
+        <div class="breadcrumb"><a href="/">Početna</a> › Prijava</div>
+        <div class="form-card auth-card">
+            <h1 style="font-size:20px;margin-bottom:10px;">Prijavi <?= $ad ? 'oglas' : 'korisnika' ?></h1>
             <?php if ($ad): ?>
                 <p class="form-hint">Oglas: <strong><?= h((string)$ad['title']) ?></strong> (#<?= (int)$ad['id'] ?>)</p>
             <?php endif; ?>
@@ -74,9 +74,10 @@ require __DIR__ . '/partials/layout-start.php';
             <?php endif; ?>
 
             <form method="POST">
+                <?= csrfField() ?>
                 <div class="form-group">
-                    <label>Razlog</label>
-                    <select name="reason" required>
+                    <label for="report-reason">Razlog</label>
+                    <select id="report-reason" name="reason" required>
                         <?php foreach (reportReasons() as $key => $label): ?>
                             <option value="<?= h($key) ?>"><?= h($label) ?></option>
                         <?php endforeach; ?>
@@ -84,16 +85,18 @@ require __DIR__ . '/partials/layout-start.php';
                 </div>
                 <?php if (!isLoggedIn()): ?>
                     <div class="form-group">
-                        <label>Tvoje ime (nije obavezno)</label>
-                        <input type="text" name="from_name" placeholder="Ime">
+                        <label for="report-from-name">Tvoje ime (nije obavezno)</label>
+                        <input id="report-from-name" type="text" name="from_name" placeholder="Ime">
                     </div>
                 <?php endif; ?>
                 <div class="form-group">
-                    <label>Dodatni opis</label>
-                    <textarea name="details" rows="4" maxlength="1000" placeholder="Objasni ukratko zašto prijavljuješ..."></textarea>
+                    <label for="report-details">Dodatni opis</label>
+                    <textarea id="report-details" name="details" rows="4" maxlength="1000" placeholder="Objasni ukratko zašto prijavljuješ..."></textarea>
                 </div>
-                <button class="btn-call" type="submit">Pošalji prijavu</button>
-                <a class="btn-message" style="display:inline-block;margin-top:10px;" href="<?= $ad ? '/oglas.php?id=' . (int)$ad['id'] : ($targetUser ? h(shopUrlForUser($targetUser)) : '/index.php') ?>">Otkaži</a>
+                <div class="form-actions-row">
+                    <button class="btn-sm btn-sm-danger" type="submit">Pošalji prijavu</button>
+                    <a class="btn-sm" href="<?= $ad ? h(adUrl($ad)) : ($targetUser ? h(shopUrlForUser($targetUser)) : '/') ?>">Otkaži</a>
+                </div>
             </form>
         </div>
     </main>

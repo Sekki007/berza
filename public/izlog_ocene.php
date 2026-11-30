@@ -137,8 +137,15 @@ $renderRatingItem = static function (array $rating): void {
                 </div>
                 <div class="reviews-hero-actions">
                     <a class="btn-sm" href="<?= h($shopLink) ?>">← Nazad na izlog</a>
-                    <?php if (!$isOwnShop && !empty(siteSettings()['enable_messages'])): ?>
-                        <a class="btn-sm btn-sm-primary" href="/poruke.php?with=<?= (int)$sellerId ?>">Pošalji poruku</a>
+                    <?php if (!$isOwnShop): ?>
+                        <a class="btn-sm" href="#ostavi-ocenu">Ostavi ocenu ↓</a>
+                    <?php endif; ?>
+                    <?php
+                    $sellerActiveAds = (!$isOwnShop && !empty(siteSettings()['enable_messages'])) ? getPublicAdsByUserId($sellerId, false) : [];
+                    $firstSellerAdId = (int)($sellerActiveAds[0]['id'] ?? 0);
+                    ?>
+                    <?php if (!$isOwnShop && !empty(siteSettings()['enable_messages']) && $firstSellerAdId > 0): ?>
+                        <a class="btn-sm btn-sm-primary" href="/poruke.php?ad=<?= $firstSellerAdId ?>&with=<?= (int)$sellerId ?>">Pošalji poruku</a>
                     <?php endif; ?>
                 </div>
             </div>
@@ -209,7 +216,7 @@ $renderRatingItem = static function (array $rating): void {
                 <strong>Ocena je dostupna ako:</strong>
                 <ul>
                     <li>nalog ima barem 1 dan,</li>
-                    <li>imate obostranu konverzaciju porukama vezanu za oglas,</li>
+                    <li>imate obostranu konverzaciju porukama vezanu za oglas (u poslednjih 60 dana),</li>
                     <li>niste već ocenili istu konverzaciju,</li>
                     <li>niste ocenili ovog korisnika u poslednja 3 dana.</li>
                 </ul>
@@ -218,7 +225,7 @@ $renderRatingItem = static function (array $rating): void {
             <?php if ($isOwnShop): ?>
                 <p class="form-hint">Ovo je tvoj izlog — ne možeš oceniti sebe.</p>
             <?php elseif (!isLoggedIn()): ?>
-                <p class="form-hint"><a href="/prijava">Prijavi se</a> da bi ocenio/la ovog oglašivača.</p>
+                <p class="form-hint"><a href="/prijava?next=<?= rawurlencode($reviewsLink . '#ostavi-ocenu') ?>">Prijavi se</a> da bi ocenio/la ovog oglašivača.</p>
             <?php elseif ($canRate): ?>
                 <form method="POST" class="rating-form" action="<?= h($reviewsLink) ?>">
                     <?= csrfField() ?>
