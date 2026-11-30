@@ -38,13 +38,17 @@ if ($method === 'GET') {
         mobileApiJson(['ok' => false, 'error' => 'auth_required', 'csrf' => csrfToken()], 401);
     }
     $brands = function_exists('adPhoneBrands') ? adPhoneBrands() : getBrands();
-    $cities = function_exists('getCitiesWithActiveAds') ? getCitiesWithActiveAds(40) : [];
+    $cfg = function_exists('categoriesConfig') ? categoriesConfig() : [];
+    $cities = !empty($cfg['cities']) ? array_values((array)$cfg['cities']) : (function_exists('getCitiesWithActiveAds') ? getCitiesWithActiveAds(40) : []);
+    $schema = function_exists('adFormSchema') ? adFormSchema() : [];
     mobileApiJson([
         'ok' => true,
         'csrf' => csrfToken(),
         'ad_submit_token' => issueAdSubmitToken(),
         'brands' => array_values($brands),
         'cities' => array_values($cities),
+        'storages' => array_values((array)($schema['storage'] ?? ['64GB', '128GB', '256GB', '512GB', '1TB'])),
+        'conditions' => ['Novo', 'Kao novo', 'Polovno', 'Oštećeno/Za delove'],
     ]);
 }
 
@@ -104,6 +108,8 @@ $model = trim((string)($_POST['model'] ?? ''));
 $storage = trim((string)($_POST['storage'] ?? ''));
 $condition = trim((string)($_POST['condition_state'] ?? $_POST['condition'] ?? ''));
 $contactPhone = trim((string)($_POST['contact_phone'] ?? ''));
+$batteryRaw = trim((string)($_POST['battery_health'] ?? ''));
+$batteryHealth = ($batteryRaw !== '' && is_numeric($batteryRaw)) ? max(0, min(100, (int)$batteryRaw)) : null;
 $priceRaw = trim((string)($_POST['price'] ?? ''));
 $priceType = trim((string)($_POST['price_type'] ?? ''));
 $price = $priceRaw === '' ? null : (int)preg_replace('/[^\d]/', '', $priceRaw);
@@ -129,6 +135,7 @@ $payload = [
     'model' => $model,
     'storage' => $storage,
     'condition_state' => $condition,
+    'battery_health' => $batteryHealth,
     'contact_phone' => $contactPhone,
     'price' => $price,
     'price_type' => $priceType,
@@ -154,6 +161,13 @@ try {
     if ($adId <= 0) {
         mobileApiJson(['ok' => false, 'error' => 'save_failed', 'message' => 'Čuvanje nije uspelo.', 'csrf' => csrfToken(), 'ad_submit_token' => issueAdSubmitToken()], 500);
     }
+    if (isset($_FILES['images']) && function_exists('handleAdImageUploads')) {
+        $uploaded = handleAdImageUploads($adId, []);
+        if ($uploaded !== []) {
+            $payload['images'] = $uploaded;
+            saveAd($payload, $adId);
+        }
+    }
     if ($submitToken !== '') {
         bindAdSubmitToken($submitToken, $adId);
     }
@@ -167,7 +181,7 @@ try {
         'ad' => $saved ? mobileFormatAdCard($saved) : null,
         'path' => $saved && function_exists('adUrl') ? adUrl($saved) : ('/oglas.php?id=' . $adId),
         'csrf' => csrfToken(),
-        'note' => empty($saved['images'] ?? []) ? 'Dodaj fotografije u „Moji oglasi” za bolju prodaju.' : null,
+        'note' => empty($saved['images'] ?? []) ? 'Oglas je objavljen bez fotografija.' : null,
     ]);
 } catch (Throwable $e) {
     mobileApiJson([

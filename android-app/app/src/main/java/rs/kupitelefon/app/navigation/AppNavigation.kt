@@ -1,0 +1,385 @@
+package rs.kupitelefon.app.navigation
+
+import android.net.Uri
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.filled.AddCircle
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.AddCircleOutline
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import rs.kupitelefon.app.BuildConfig
+import rs.kupitelefon.app.data.repository.KupiTelefonRepository
+import rs.kupitelefon.app.ui.screens.AccountScreen
+import rs.kupitelefon.app.ui.screens.AdDetailScreen
+import rs.kupitelefon.app.ui.screens.ChatScreen
+import rs.kupitelefon.app.ui.screens.CreateAdScreen
+import rs.kupitelefon.app.ui.screens.FavoritesScreen
+import rs.kupitelefon.app.ui.screens.FeedScreen
+import rs.kupitelefon.app.ui.screens.InboxScreen
+import rs.kupitelefon.app.ui.screens.LoginScreen
+import rs.kupitelefon.app.ui.screens.MyAdsScreen
+import rs.kupitelefon.app.ui.screens.NotificationsScreen
+import rs.kupitelefon.app.ui.screens.RegisterScreen
+import rs.kupitelefon.app.ui.screens.ShopScreen
+
+object Routes {
+    const val FEED = "feed"
+    const val FAVORITES = "favorites"
+    const val CREATE = "create"
+    const val INBOX = "inbox"
+    const val ACCOUNT = "account"
+    const val LOGIN = "login"
+    const val REGISTER = "register"
+    const val MY_ADS = "my_ads"
+    const val NOTIFICATIONS = "notifications"
+    const val AD_DETAIL = "ad/{id}"
+    const val SHOP = "shop?slug={slug}&sellerId={sellerId}"
+    const val CHAT = "chat/{adId}/{partnerId}?partnerName={partnerName}&adTitle={adTitle}"
+
+    fun adDetail(id: Int) = "ad/$id"
+    fun shop(slug: String, sellerId: Int) =
+        "shop?slug=${Uri.encode(slug)}&sellerId=$sellerId"
+    fun chat(adId: Int, partnerId: Int, partnerName: String, adTitle: String) =
+        "chat/$adId/$partnerId?partnerName=${Uri.encode(partnerName)}&adTitle=${Uri.encode(adTitle)}"
+}
+
+private data class BottomTab(
+    val route: String,
+    val label: String,
+    val icon: ImageVector,
+    val selectedIcon: ImageVector,
+)
+
+private val BOTTOM_TABS = listOf(
+    BottomTab(Routes.FEED, "Oglasi", Icons.Outlined.Home, Icons.Filled.Home),
+    BottomTab(Routes.FAVORITES, "Omiljeni", Icons.Outlined.FavoriteBorder, Icons.Filled.Favorite),
+    BottomTab(Routes.CREATE, "Postavi", Icons.Outlined.AddCircleOutline, Icons.Filled.AddCircle),
+    BottomTab(Routes.INBOX, "Poruke", Icons.AutoMirrored.Outlined.Chat, Icons.AutoMirrored.Filled.Chat),
+    BottomTab(Routes.ACCOUNT, "Nalog", Icons.Outlined.PersonOutline, Icons.Filled.Person),
+)
+
+@Composable
+fun KupiTelefonRoot(
+    repository: KupiTelefonRepository,
+    deepLinkUri: Uri?,
+    onDeepLinkConsumed: () -> Unit,
+) {
+    val navController = rememberNavController()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    val currentUser by repository.currentUser.collectAsState()
+    val unreadMessages by repository.unreadMessages.collectAsState()
+    val unreadNotifs by repository.unreadNotifications.collectAsState()
+
+    fun showMessage(text: String) {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(text)
+        }
+    }
+
+    // Bootstrap session on app start
+    LaunchedEffect(Unit) {
+        repository.bootstrapSession()
+    }
+
+    // Periodic unread badge refresh while logged in + FCM token registration
+    LaunchedEffect(currentUser?.id) {
+        if (currentUser != null) {
+            if (BuildConfig.FCM_CONFIGURED) {
+                runCatching {
+                    FirebaseMessaging.getInstance().token.addOnSuccessListener { fcm ->
+                        if (!fcm.isNullOrBlank()) {
+                            scope.launch { repository.registerPushToken(fcm) }
+                        }
+                    }
+                }
+            }
+            while (true) {
+                repository.refreshUnreadCounts()
+                delay(15_000)
+            }
+        }
+    }
+
+    // Handle incoming App Links / push tap deep links
+    LaunchedEffect(deepLinkUri) {
+        val uri = deepLinkUri ?: return@LaunchedEffect
+        val path = uri.path.orEmpty()
+        when {
+            path.startsWith("/oglas/") -> {
+                val id = Regex("/oglas/(\\d+)").find(path)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                if (id != null && id > 0) navController.navigate(Routes.adDetail(id))
+            }
+            path.startsWith("/izlog/") -> {
+                val slug = path.removePrefix("/izlog/").substringBefore("/").trim()
+                if (slug.isNotBlank()) navController.navigate(Routes.shop(slug, 0))
+            }
+            path.startsWith("/poruke") -> {
+                val adId = uri.getQueryParameter("ad")?.toIntOrNull() ?: 0
+                val withId = uri.getQueryParameter("with")?.toIntOrNull() ?: 0
+                if (adId > 0 && withId > 0) {
+                    navController.navigate(Routes.chat(adId, withId, "Razgovor", ""))
+                } else {
+                    navController.navigate(Routes.INBOX)
+                }
+            }
+        }
+        onDeepLinkConsumed()
+    }
+
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+    val showBottomBar = currentRoute in BOTTOM_TABS.map { it.route }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            if (showBottomBar) {
+                NavigationBar {
+                    BOTTOM_TABS.forEach { tab ->
+                        val selected = currentRoute == tab.route
+                        val badgeCount = when (tab.route) {
+                            Routes.INBOX -> unreadMessages
+                            Routes.ACCOUNT -> unreadNotifs
+                            else -> 0
+                        }
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                if (!selected) {
+                                    navController.navigate(tab.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                            },
+                            icon = {
+                                if (badgeCount > 0) {
+                                    BadgedBox(
+                                        badge = {
+                                            Badge {
+                                                Text(if (badgeCount > 99) "99+" else badgeCount.toString())
+                                            }
+                                        }
+                                    ) {
+                                        Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = tab.label)
+                                    }
+                                } else {
+                                    Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = tab.label)
+                                }
+                            },
+                            label = {
+                                Text(
+                                    text = tab.label,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        },
+    ) { innerPadding ->
+        Box(modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding())) {
+            NavHost(
+                navController = navController,
+                startDestination = Routes.FEED,
+            ) {
+                composable(Routes.FEED) {
+                    FeedScreen(
+                        repository = repository,
+                        onAdClick = { id -> navController.navigate(Routes.adDetail(id)) },
+                        onSellerClick = { slug, sellerId -> navController.navigate(Routes.shop(slug, sellerId)) },
+                        onShowMessage = ::showMessage,
+                    )
+                }
+
+                composable(Routes.FAVORITES) {
+                    FavoritesScreen(
+                        repository = repository,
+                        onAdClick = { id -> navController.navigate(Routes.adDetail(id)) },
+                        onBrowseClick = { navController.navigate(Routes.FEED) },
+                        onShowMessage = ::showMessage,
+                    )
+                }
+
+                composable(Routes.CREATE) {
+                    CreateAdScreen(
+                        repository = repository,
+                        onRequireLogin = { navController.navigate(Routes.LOGIN) },
+                        onAdPublished = { id -> navController.navigate(Routes.adDetail(id)) },
+                        onShowMessage = ::showMessage,
+                    )
+                }
+
+                composable(Routes.INBOX) {
+                    InboxScreen(
+                        repository = repository,
+                        onOpenChat = { adId, partnerId, partnerName, adTitle ->
+                            navController.navigate(Routes.chat(adId, partnerId, partnerName, adTitle))
+                        },
+                        onRequireLogin = { navController.navigate(Routes.LOGIN) },
+                    )
+                }
+
+                composable(Routes.ACCOUNT) {
+                    AccountScreen(
+                        repository = repository,
+                        onOpenLogin = { navController.navigate(Routes.LOGIN) },
+                        onOpenRegister = { navController.navigate(Routes.REGISTER) },
+                        onOpenMyAds = { navController.navigate(Routes.MY_ADS) },
+                        onOpenFavorites = { navController.navigate(Routes.FAVORITES) },
+                        onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
+                        onOpenMyShop = { slug, sellerId -> navController.navigate(Routes.shop(slug, sellerId)) },
+                        onShowMessage = ::showMessage,
+                    )
+                }
+
+                composable(Routes.LOGIN) {
+                    LoginScreen(
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                        onLoginSuccess = { navController.popBackStack() },
+                        onOpenRegister = {
+                            navController.navigate(Routes.REGISTER) {
+                                popUpTo(Routes.LOGIN) { inclusive = true }
+                            }
+                        },
+                        onShowMessage = ::showMessage,
+                    )
+                }
+
+                composable(Routes.REGISTER) {
+                    RegisterScreen(
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                        onSuccess = { navController.popBackStack() },
+                        onShowMessage = ::showMessage,
+                    )
+                }
+
+                composable(Routes.MY_ADS) {
+                    MyAdsScreen(
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                        onAdClick = { id -> navController.navigate(Routes.adDetail(id)) },
+                        onShowMessage = ::showMessage,
+                    )
+                }
+
+                composable(Routes.NOTIFICATIONS) {
+                    NotificationsScreen(
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                        onShowMessage = ::showMessage,
+                    )
+                }
+
+                composable(
+                    route = Routes.AD_DETAIL,
+                    arguments = listOf(navArgument("id") { type = NavType.IntType }),
+                ) { entry ->
+                    val id = entry.arguments?.getInt("id") ?: 0
+                    AdDetailScreen(
+                        adId = id,
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                        onOpenAd = { nextId -> navController.navigate(Routes.adDetail(nextId)) },
+                        onOpenShop = { slug, sellerId -> navController.navigate(Routes.shop(slug, sellerId)) },
+                        onOpenChat = { adId, partnerId, partnerName, adTitle ->
+                            navController.navigate(Routes.chat(adId, partnerId, partnerName, adTitle))
+                        },
+                        onRequireLogin = { navController.navigate(Routes.LOGIN) },
+                        onShowMessage = ::showMessage,
+                    )
+                }
+
+                composable(
+                    route = Routes.SHOP,
+                    arguments = listOf(
+                        navArgument("slug") { type = NavType.StringType; defaultValue = "" },
+                        navArgument("sellerId") { type = NavType.IntType; defaultValue = 0 },
+                    ),
+                ) { entry ->
+                    val slug = entry.arguments?.getString("slug")
+                    val sellerId = entry.arguments?.getInt("sellerId")
+                    ShopScreen(
+                        slug = slug,
+                        sellerId = sellerId,
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                        onAdClick = { id -> navController.navigate(Routes.adDetail(id)) },
+                        onShowMessage = ::showMessage,
+                    )
+                }
+
+                composable(
+                    route = Routes.CHAT,
+                    arguments = listOf(
+                        navArgument("adId") { type = NavType.IntType },
+                        navArgument("partnerId") { type = NavType.IntType },
+                        navArgument("partnerName") { type = NavType.StringType; defaultValue = "Razgovor" },
+                        navArgument("adTitle") { type = NavType.StringType; defaultValue = "" },
+                    ),
+                ) { entry ->
+                    val adId = entry.arguments?.getInt("adId") ?: 0
+                    val partnerId = entry.arguments?.getInt("partnerId") ?: 0
+                    val partnerName = entry.arguments?.getString("partnerName").orEmpty().ifBlank { "Razgovor" }
+                    val adTitle = entry.arguments?.getString("adTitle").orEmpty()
+                    ChatScreen(
+                        adId = adId,
+                        partnerId = partnerId,
+                        partnerName = partnerName,
+                        adTitle = adTitle,
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                        onOpenAd = { id -> navController.navigate(Routes.adDetail(id)) },
+                        onShowMessage = ::showMessage,
+                    )
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,223 @@
+package rs.kupitelefon.app.data.network
+
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
+import retrofit2.http.Field
+import retrofit2.http.FormUrlEncoded
+import retrofit2.http.GET
+import retrofit2.http.Header
+import retrofit2.http.Multipart
+import retrofit2.http.POST
+import retrofit2.http.Part
+import retrofit2.http.PartMap
+import retrofit2.http.Query
+import rs.kupitelefon.app.data.model.AdDetailResponse
+import rs.kupitelefon.app.data.model.AdsPageResponse
+import rs.kupitelefon.app.data.model.AuthResponse
+import rs.kupitelefon.app.data.model.CreateAdBootstrapResponse
+import rs.kupitelefon.app.data.model.CreateAdResponse
+import rs.kupitelefon.app.data.model.FavoriteToggleResponse
+import rs.kupitelefon.app.data.model.FavoritesResponse
+import rs.kupitelefon.app.data.model.MyAdsResponse
+import rs.kupitelefon.app.data.model.NotificationsResponse
+import rs.kupitelefon.app.data.model.PushTokenResponse
+import rs.kupitelefon.app.data.model.RegisterResponse
+import rs.kupitelefon.app.data.model.SearchSuggestResponse
+import rs.kupitelefon.app.data.model.SendMessageResponse
+import rs.kupitelefon.app.data.model.ShopResponse
+import rs.kupitelefon.app.data.model.ThreadMessagesResponse
+import rs.kupitelefon.app.data.model.ThreadsResponse
+import rs.kupitelefon.app.data.model.ToggleSoldResponse
+import rs.kupitelefon.app.data.model.UnreadResponse
+
+interface KupiTelefonApi {
+
+    @GET("api/mobile_ads.php")
+    suspend fun getAds(
+        @Query("page") page: Int = 1,
+        @Query("per_page") perPage: Int = 24,
+        @Query("q") query: String? = null,
+        @Query("type") type: String? = null,
+        @Query("equipment_group") equipmentGroup: String? = null,
+        @Query("listing_type") listingType: String? = null,
+        @Query("brand") brand: String? = null,
+        @Query("location") location: String? = null,
+        @Query("condition") condition: String? = null,
+        @Query("min_price") minPrice: String? = null,
+        @Query("max_price") maxPrice: String? = null,
+        @Query("min_battery") minBattery: String? = null,
+        @Query("sort") sort: String = "newest",
+    ): AdsPageResponse
+
+    @GET("api/mobile_ads.php")
+    suspend fun getAdDetail(
+        @Query("id") id: Int,
+    ): AdDetailResponse
+
+    @GET("api/mobile_shop.php")
+    suspend fun getShop(
+        @Query("u") slug: String? = null,
+        @Query("seller_id") sellerId: Int? = null,
+        @Query("type") type: String? = null,
+        @Query("q") query: String? = null,
+        @Query("page") page: Int = 1,
+    ): ShopResponse
+
+    @GET("api/search.php")
+    suspend fun getSearchSuggestions(
+        @Query("q") query: String,
+        @Query("limit") limit: Int = 8,
+    ): SearchSuggestResponse
+
+    @GET("api/mobile_auth.php")
+    suspend fun getAuthStatus(
+        @Query("action") action: String = "status",
+    ): AuthResponse
+
+    @FormUrlEncoded
+    @POST("api/mobile_auth.php")
+    suspend fun login(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "login",
+        @Field("username") username: String,
+        @Field("password") password: String,
+        @Field("remember_me") rememberMe: String = "1",
+    ): AuthResponse
+
+    @FormUrlEncoded
+    @POST("api/mobile_auth.php")
+    suspend fun logout(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "logout",
+    ): AuthResponse
+
+    @FormUrlEncoded
+    @POST("api/mobile_register.php")
+    suspend fun register(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "register",
+        @Field("full_name") fullName: String,
+        @Field("username") username: String,
+        @Field("phone") phone: String,
+        @Field("email") email: String,
+        @Field("password") password: String,
+        @Field("accept_terms") acceptTerms: String = "1",
+    ): RegisterResponse
+
+    @FormUrlEncoded
+    @POST("api/mobile_register.php")
+    suspend fun verifyRegistrationCode(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "verify",
+        @Field("user_id") userId: Int,
+        @Field("code") code: String,
+    ): RegisterResponse
+
+    @FormUrlEncoded
+    @POST("api/mobile_register.php")
+    suspend fun resendRegistrationCode(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "resend",
+        @Field("user_id") userId: Int,
+    ): RegisterResponse
+
+    @GET("api/mobile_favorites.php")
+    suspend fun getFavorites(): FavoritesResponse
+
+    @FormUrlEncoded
+    @POST("api/mobile_favorites.php")
+    suspend fun toggleFavorite(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("ad_id") adId: Int,
+    ): FavoriteToggleResponse
+
+    @GET("api/messages.php")
+    suspend fun getMessageThreads(
+        @Query("action") action: String = "threads",
+    ): ThreadsResponse
+
+    @GET("api/messages.php")
+    suspend fun getThreadMessages(
+        @Query("action") action: String = "thread",
+        @Query("ad") adId: Int,
+        @Query("with") withUserId: Int,
+        @Query("after_id") afterId: Int = 0,
+    ): ThreadMessagesResponse
+
+    @FormUrlEncoded
+    @POST("api/messages.php")
+    suspend fun sendMessage(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "send",
+        @Field("ad_id") adId: Int,
+        @Field("to_user_id") toUserId: Int,
+        @Field("message") message: String,
+    ): SendMessageResponse
+
+    @GET("api/messages.php")
+    suspend fun getUnreadCounts(
+        @Query("action") action: String = "unread",
+    ): UnreadResponse
+
+    @GET("api/mobile_my_ads.php")
+    suspend fun getMyAds(
+        @Query("filter") filter: String = "all",
+    ): MyAdsResponse
+
+    @FormUrlEncoded
+    @POST("api/mobile_my_ads.php")
+    suspend fun toggleAdSold(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "toggle_sold",
+        @Field("ad_id") adId: Int,
+    ): ToggleSoldResponse
+
+    @GET("api/mobile_notifications.php")
+    suspend fun getNotifications(): NotificationsResponse
+
+    @FormUrlEncoded
+    @POST("api/mobile_notifications.php")
+    suspend fun markAllNotificationsRead(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "mark_all_read",
+    ): NotificationsResponse
+
+    @GET("api/mobile_ad_create.php")
+    suspend fun getCreateAdBootstrap(): CreateAdBootstrapResponse
+
+    @Multipart
+    @POST("api/mobile_ad_create.php")
+    suspend fun createAd(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @PartMap fields: Map<String, @JvmSuppressWildcards RequestBody>,
+        @Part images: List<MultipartBody.Part>,
+    ): CreateAdResponse
+
+    @FormUrlEncoded
+    @POST("api/push_token.php")
+    suspend fun registerPushToken(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "register",
+        @Field("token") token: String,
+        @Field("platform") platform: String = "android",
+    ): PushTokenResponse
+
+    @FormUrlEncoded
+    @POST("api/push_token.php")
+    suspend fun unregisterPushToken(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "unregister",
+        @Field("token") token: String = "",
+    ): PushTokenResponse
+}

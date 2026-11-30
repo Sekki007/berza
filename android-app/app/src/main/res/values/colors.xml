@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="kt_green">#247238</color>
+    <color name="kt_green_dark">#1B5A2B</color>
+    <color name="kt_yellow">#F5C518</color>
+    <color name="kt_bg">#F4F6F8</color>
+    <color name="ic_launcher_bg">#247238</color>
+</resources>

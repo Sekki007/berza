@@ -82,6 +82,21 @@ if ($action === 'login') {
     }
 
     $user = findUserByUsername($username);
+    if (!$user && function_exists('normalizePhoneRs')) {
+        $normPhone = normalizePhoneRs($username);
+        if ($normPhone !== null && function_exists('findUserByPhone')) {
+            $user = findUserByPhone($normPhone);
+        }
+    }
+    if (!$user && filter_var($username, FILTER_VALIDATE_EMAIL)) {
+        $lowerEmail = mb_strtolower($username);
+        foreach (getAllUsers() as $u) {
+            if (mb_strtolower(trim((string)($u['email'] ?? ''))) === $lowerEmail) {
+                $user = $u;
+                break;
+            }
+        }
+    }
     if (!$user || empty($user['password_hash']) || !password_verify($password, (string)$user['password_hash'])) {
         mobileApiJson(['ok' => false, 'error' => 'invalid_credentials', 'csrf' => csrfToken()], 401);
     }

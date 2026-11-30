@@ -1,0 +1,405 @@
+package rs.kupitelefon.app.data.repository
+
+import android.content.Context
+import android.net.Uri
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import retrofit2.HttpException
+import rs.kupitelefon.app.data.model.AdCard
+import rs.kupitelefon.app.data.model.AdDetail
+import rs.kupitelefon.app.data.model.AdsPageResponse
+import rs.kupitelefon.app.data.model.AppNotification
+import rs.kupitelefon.app.data.model.AuthUser
+import rs.kupitelefon.app.data.model.ChatMessage
+import rs.kupitelefon.app.data.model.CreateAdBootstrapResponse
+import rs.kupitelefon.app.data.model.CreateAdResponse
+import rs.kupitelefon.app.data.model.FeedFilters
+import rs.kupitelefon.app.data.model.MessageThread
+import rs.kupitelefon.app.data.model.MyAdsResponse
+import rs.kupitelefon.app.data.model.RegisterResponse
+import rs.kupitelefon.app.data.model.SearchSuggestion
+import rs.kupitelefon.app.data.model.ShopResponse
+import rs.kupitelefon.app.data.model.ThreadMessagesResponse
+import rs.kupitelefon.app.data.network.ApiClient
+import rs.kupitelefon.app.data.network.ImageCompressor
+import java.io.IOException
+
+class KupiTelefonRepository(
+    private val context: Context,
+    private val client: ApiClient,
+) {
+    private val api = client.api
+    private val json: Json = client.json
+
+    @Volatile
+    private var csrfToken: String = ""
+
+    private val _currentUser = MutableStateFlow<AuthUser?>(null)
+    val currentUser: StateFlow<AuthUser?> = _currentUser.asStateFlow()
+
+    private val _favoriteIds = MutableStateFlow<Set<Int>>(emptySet())
+    val favoriteIds: StateFlow<Set<Int>> = _favoriteIds.asStateFlow()
+
+    private val _unreadMessages = MutableStateFlow(0)
+    val unreadMessages: StateFlow<Int> = _unreadMessages.asStateFlow()
+
+    private val _unreadNotifications = MutableStateFlow(0)
+    val unreadNotifications: StateFlow<Int> = _unreadNotifications.asStateFlow()
+
+    private fun updateCsrf(token: String?) {
+        if (!token.isNullOrBlank()) {
+            csrfToken = token
+        }
+    }
+
+    private suspend fun ensureCsrf(): String {
+        if (csrfToken.isBlank()) {
+            runCatching {
+                val res = api.getAuthStatus()
+                updateCsrf(res.csrf)
+                _currentUser.value = if (res.loggedIn) res.user else null
+            }
+        }
+        return csrfToken
+    }
+
+    fun parseError(t: Throwable): String {
+        return when (t) {
+            is HttpException -> {
+                val raw = runCatching { t.response()?.errorBody()?.string() }.getOrNull().orEmpty()
+                val parsed = runCatching {
+                    val obj = json.parseToJsonElement(raw).jsonObject
+                    obj["message"]?.jsonPrimitive?.content
+                        ?: obj["error"]?.jsonPrimitive?.content
+                }.getOrNull()
+                when (parsed) {
+                    "invalid_credentials" -> "Pogrešno korisničko ime, telefon ili lozinka."
+                    "missing_credentials" -> "Unesi korisničko ime i lozinku."
+                    "auth_required", "login_required" -> "Potrebna je prijava na nalog."
+                    "not_found" -> "Traženi sadržaj nije pronađen."
+                    "csrf" -> "Sesija je osvežena — pokušaj ponovo."
+                    null, "" -> "Greška sa servera (${t.code()}). Pokušaj ponovo."
+                    else -> parsed
+                }
+            }
+            is IOException -> "Nema internet konekcije ili server ne odgovara."
+            else -> t.message ?: "Došlo je do neočekivane greške."
+        }
+    }
+
+    suspend fun bootstrapSession(): Result<AuthUser?> = runCatching {
+        val auth = api.getAuthStatus()
+        updateCsrf(auth.csrf)
+        _currentUser.value = if (auth.loggedIn) auth.user else null
+        runCatching {
+            val favs = api.getFavorites()
+            updateCsrf(favs.csrf)
+            _favoriteIds.value = favs.ids.toSet()
+        }
+        if (auth.loggedIn) {
+            refreshUnreadCounts()
+        } else {
+            _unreadMessages.value = 0
+            _unreadNotifications.value = 0
+        }
+        _currentUser.value
+    }
+
+    suspend fun refreshUnreadCounts() {
+        if (_currentUser.value == null) return
+        runCatching {
+            val res = api.getUnreadCounts()
+            if (res.ok) {
+                _unreadMessages.value = res.unread
+                _unreadNotifications.value = res.unreadNotifications
+            }
+        }
+    }
+
+    suspend fun getAds(filters: FeedFilters, page: Int): Result<AdsPageResponse> = runCatching {
+        val (typeParam, equipGroup) = when (filters.category) {
+            "telefon" -> "telefon" to null
+            "delovi" -> "delovi" to "parts"
+            "oprema" -> "delovi" to "oprema"
+            "servis" -> "servis" to null
+            else -> null to null
+        }
+        val res = api.getAds(
+            page = page,
+            perPage = 24,
+            query = filters.query.ifBlank { null },
+            type = typeParam,
+            equipmentGroup = equipGroup,
+            listingType = filters.listingType.ifBlank { null },
+            brand = filters.brand.ifBlank { null },
+            location = filters.location.ifBlank { null },
+            condition = filters.condition.ifBlank { null },
+            minPrice = filters.minPrice.ifBlank { null },
+            maxPrice = filters.maxPrice.ifBlank { null },
+            minBattery = filters.minBattery.ifBlank { null },
+            sort = filters.sort,
+        )
+        updateCsrf(res.csrf)
+        val serverFavs = res.items.filter { it.favorite }.map { it.id }.toSet()
+        if (serverFavs.isNotEmpty()) {
+            _favoriteIds.value = _favoriteIds.value + serverFavs
+        }
+        res
+    }
+
+    suspend fun getAdDetail(id: Int): Result<AdDetail> = runCatching {
+        val res = api.getAdDetail(id)
+        updateCsrf(res.csrf)
+        res.ad ?: throw IllegalStateException("Oglas nije pronađen.")
+    }
+
+    suspend fun getShop(
+        slug: String?,
+        sellerId: Int?,
+        type: String = "",
+        query: String = "",
+        page: Int = 1,
+    ): Result<ShopResponse> = runCatching {
+        val res = api.getShop(
+            slug = slug?.ifBlank { null },
+            sellerId = sellerId?.takeIf { it > 0 },
+            type = type.ifBlank { null },
+            query = query.ifBlank { null },
+            page = page,
+        )
+        updateCsrf(res.csrf)
+        res
+    }
+
+    suspend fun getSearchSuggestions(query: String): List<SearchSuggestion> {
+        if (query.trim().length < 2) return emptyList()
+        return runCatching { api.getSearchSuggestions(query.trim()).suggestions }.getOrDefault(emptyList())
+    }
+
+    suspend fun getFavorites(): Result<List<AdCard>> = runCatching {
+        val res = api.getFavorites()
+        updateCsrf(res.csrf)
+        _favoriteIds.value = res.ids.toSet()
+        res.items
+    }
+
+    suspend fun toggleFavorite(adId: Int): Result<Boolean> = runCatching {
+        val token = ensureCsrf()
+        val res = try {
+            api.toggleFavorite(csrfHeader = token, csrf = token, adId = adId)
+        } catch (e: HttpException) {
+            if (e.code() == 403) {
+                csrfToken = ""
+                val fresh = ensureCsrf()
+                api.toggleFavorite(csrfHeader = fresh, csrf = fresh, adId = adId)
+            } else throw e
+        }
+        updateCsrf(res.csrf)
+        _favoriteIds.value = res.ids.toSet()
+        res.favorited
+    }
+
+    suspend fun login(identifier: String, password: String): Result<AuthUser> = runCatching {
+        val token = ensureCsrf()
+        val res = try {
+            api.login(csrfHeader = token, csrf = token, username = identifier.trim(), password = password)
+        } catch (e: HttpException) {
+            if (e.code() == 403) {
+                csrfToken = ""
+                val fresh = ensureCsrf()
+                api.login(csrfHeader = fresh, csrf = fresh, username = identifier.trim(), password = password)
+            } else throw e
+        }
+        updateCsrf(res.csrf)
+        if (!res.ok || !res.loggedIn || res.user == null) {
+            throw IllegalStateException(res.message ?: "Prijava nije uspela.")
+        }
+        _currentUser.value = res.user
+        refreshUnreadCounts()
+        res.user
+    }
+
+    suspend fun logout(): Result<Unit> = runCatching {
+        val token = ensureCsrf()
+        runCatching { api.unregisterPushToken(csrfHeader = token, csrf = token) }
+        val res = api.logout(csrfHeader = token, csrf = token)
+        updateCsrf(res.csrf)
+        _currentUser.value = null
+        _unreadMessages.value = 0
+        _unreadNotifications.value = 0
+        client.cookieJar.clear()
+        csrfToken = ""
+    }
+
+    suspend fun register(
+        fullName: String,
+        username: String,
+        phone: String,
+        email: String,
+        password: String,
+    ): Result<RegisterResponse> = runCatching {
+        val token = ensureCsrf()
+        val res = api.register(
+            csrfHeader = token,
+            csrf = token,
+            fullName = fullName.trim(),
+            username = username.trim(),
+            phone = phone.trim(),
+            email = email.trim(),
+            password = password,
+        )
+        updateCsrf(res.csrf)
+        if (res.loggedIn) {
+            bootstrapSession()
+        }
+        res
+    }
+
+    suspend fun verifyRegistrationCode(userId: Int, code: String): Result<RegisterResponse> = runCatching {
+        val token = ensureCsrf()
+        val res = api.verifyRegistrationCode(
+            csrfHeader = token,
+            csrf = token,
+            userId = userId,
+            code = code.trim(),
+        )
+        updateCsrf(res.csrf)
+        if (res.loggedIn || res.ok) {
+            bootstrapSession()
+        }
+        res
+    }
+
+    suspend fun resendRegistrationCode(userId: Int): Result<RegisterResponse> = runCatching {
+        val token = ensureCsrf()
+        val res = api.resendRegistrationCode(csrfHeader = token, csrf = token, userId = userId)
+        updateCsrf(res.csrf)
+        res
+    }
+
+    suspend fun getMessageThreads(): Result<List<MessageThread>> = runCatching {
+        val res = api.getMessageThreads()
+        _unreadMessages.value = res.unread
+        _unreadNotifications.value = res.unreadNotifications
+        res.threads
+    }
+
+    suspend fun getThreadMessages(adId: Int, withUserId: Int, afterId: Int = 0): Result<ThreadMessagesResponse> =
+        runCatching {
+            val res = api.getThreadMessages(adId = adId, withUserId = withUserId, afterId = afterId)
+            _unreadMessages.value = res.unread
+            _unreadNotifications.value = res.unreadNotifications
+            res
+        }
+
+    suspend fun sendMessage(adId: Int, toUserId: Int, body: String): Result<ChatMessage> = runCatching {
+        val token = ensureCsrf()
+        val res = api.sendMessage(
+            csrfHeader = token,
+            csrf = token,
+            adId = adId,
+            toUserId = toUserId,
+            message = body.trim(),
+        )
+        _unreadMessages.value = res.unread
+        res.message ?: throw IllegalStateException("Poruka nije poslata.")
+    }
+
+    suspend fun getMyAds(filter: String = "all"): Result<MyAdsResponse> = runCatching {
+        val res = api.getMyAds(filter)
+        updateCsrf(res.csrf)
+        res
+    }
+
+    suspend fun toggleAdSold(adId: Int): Result<Boolean> = runCatching {
+        val token = ensureCsrf()
+        val res = api.toggleAdSold(csrfHeader = token, csrf = token, adId = adId)
+        updateCsrf(res.csrf)
+        res.sold
+    }
+
+    suspend fun getNotifications(): Result<List<AppNotification>> = runCatching {
+        val res = api.getNotifications()
+        updateCsrf(res.csrf)
+        _unreadNotifications.value = res.unread
+        res.items
+    }
+
+    suspend fun markAllNotificationsRead(): Result<Unit> = runCatching {
+        val token = ensureCsrf()
+        val res = api.markAllNotificationsRead(csrfHeader = token, csrf = token)
+        updateCsrf(res.csrf)
+        _unreadNotifications.value = res.unread
+    }
+
+    suspend fun getCreateAdBootstrap(): Result<CreateAdBootstrapResponse> = runCatching {
+        val res = api.getCreateAdBootstrap()
+        updateCsrf(res.csrf)
+        res
+    }
+
+    suspend fun createAd(
+        submitToken: String,
+        adType: String,
+        listingType: String,
+        title: String,
+        brand: String,
+        model: String,
+        storage: String,
+        conditionState: String,
+        batteryHealth: Int?,
+        price: String,
+        priceOpen: Boolean,
+        location: String,
+        contactPhone: String,
+        description: String,
+        imageUris: List<Uri>,
+    ): Result<CreateAdResponse> = runCatching {
+        val token = ensureCsrf()
+        fun part(v: String): RequestBody = v.toRequestBody("text/plain".toMediaType())
+
+        val fields = LinkedHashMap<String, RequestBody>().apply {
+            put("_csrf", part(token))
+            put("ad_submit_token", part(submitToken))
+            put("ad_type", part(adType))
+            put("listing_type", part(listingType))
+            put("title", part(title.trim()))
+            put("brand", part(brand.trim()))
+            put("model", part(model.trim()))
+            put("storage", part(storage.trim()))
+            put("condition_state", part(conditionState.trim()))
+            if (batteryHealth != null) put("battery_health", part(batteryHealth.toString()))
+            put("price", part(if (priceOpen) "" else price.trim()))
+            put("price_type", part(if (priceOpen) "open" else "fixed"))
+            put("location", part(location.trim()))
+            put("contact_phone", part(contactPhone.trim()))
+            put("description", part(description.trim()))
+        }
+
+        val parts = imageUris.mapIndexedNotNull { idx, uri ->
+            ImageCompressor.toMultipartPart(context, uri, idx)
+        }
+
+        val res = api.createAd(csrfHeader = token, fields = fields, images = parts)
+        updateCsrf(res.csrf)
+        if (!res.ok) {
+            throw IllegalStateException(res.message ?: "Objava oglasa nije uspela.")
+        }
+        res
+    }
+
+    suspend fun registerPushToken(fcmToken: String) {
+        if (_currentUser.value == null || fcmToken.isBlank()) return
+        runCatching {
+            val token = ensureCsrf()
+            api.registerPushToken(csrfHeader = token, csrf = token, token = fcmToken)
+        }
+    }
+}

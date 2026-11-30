@@ -36,12 +36,35 @@ function mobileFormatAdCard(array $ad): array
         $price = adCardPriceMainLabel($ad);
     }
 
+    $sellerId = (int)($ad['created_by'] ?? 0);
+    $seller = $sellerId > 0 ? findUserById($sellerId) : null;
+    $sellerName = trim((string)($ad['shop_name'] ?? ''));
+    if ($sellerName === '' && is_array($seller)) {
+        $sellerName = trim((string)($seller['shop_name'] ?? $seller['full_name'] ?? $seller['username'] ?? ''));
+    }
+    $sellerSlug = is_array($seller) ? trim((string)($seller['shop_slug'] ?? $seller['username'] ?? '')) : '';
+    $sellerVerified = is_array($seller) && (
+        !empty($seller['is_verified'])
+        || !empty($seller['verified_seller'])
+        || (function_exists('isVerifiedBusiness') && isVerifiedBusiness($seller))
+    );
+    $imagesArr = is_array($ad['images'] ?? null) ? array_values(array_filter($ad['images'], static fn($v) => trim((string)$v) !== '')) : [];
+    $bhRaw = $ad['battery_health'] ?? null;
+    $batteryHealth = ($bhRaw !== null && $bhRaw !== '' && is_numeric($bhRaw)) ? (int)$bhRaw : null;
+
     return [
         'id' => (int)($ad['id'] ?? 0),
         'title' => (string)(function_exists('adDisplayTitle') ? adDisplayTitle($ad) : ($ad['title'] ?? '')),
         'price' => (string)$price,
         'price_note' => function_exists('formatAdPriceRsd') ? (string)formatAdPriceRsd($ad) : '',
+        'price_open' => function_exists('isAdPriceOpen') ? isAdPriceOpen($ad) : false,
         'location' => trim((string)($ad['location'] ?? '')),
+        'brand' => trim((string)($ad['brand'] ?? '')),
+        'model' => trim((string)($ad['model'] ?? '')),
+        'storage' => trim((string)($ad['storage'] ?? '')),
+        'condition_state' => trim((string)($ad['condition_state'] ?? '')),
+        'battery_health' => $batteryHealth,
+        'photo_count' => count($imagesArr),
         'image' => ($img !== null && $img !== '') ? absoluteUrl((string)$img) : null,
         'path' => $path,
         'url' => absoluteUrl($path),
@@ -60,6 +83,10 @@ function mobileFormatAdCard(array $ad): array
         'created_at' => (string)($ad['created_at'] ?? ''),
         'relative' => function_exists('formatRelativeTime') ? formatRelativeTime((string)($ad['created_at'] ?? '')) : '',
         'favorite' => function_exists('isFavorite') ? isFavorite((int)($ad['id'] ?? 0)) : false,
+        'seller_id' => $sellerId,
+        'seller_name' => $sellerName,
+        'seller_shop_slug' => $sellerSlug,
+        'seller_verified' => $sellerVerified,
     ];
 }
 
@@ -92,12 +119,20 @@ function mobileFormatAdDetail(array $ad): array
         $user = findUserById((int)$ad['created_by']);
         if (is_array($user)) {
             $partnerId = (int)($user['id'] ?? 0);
+            $ratingSummary = function_exists('getSellerRatingSummary') ? getSellerRatingSummary($partnerId) : ['avg' => 0, 'count' => 0];
             $seller = [
                 'id' => $partnerId,
                 'name' => trim((string)($user['shop_name'] ?? $user['full_name'] ?? $user['username'] ?? 'Prodavac')),
                 'username' => (string)($user['username'] ?? ''),
+                'shop_slug' => trim((string)($user['shop_slug'] ?? $user['username'] ?? '')),
                 'location' => trim((string)($user['location'] ?? '')),
+                'bio' => trim((string)($user['shop_bio'] ?? '')),
                 'verified_phone' => function_exists('isPhoneVerified') ? isPhoneVerified($user) : false,
+                'verified_seller' => !empty($user['is_verified'])
+                    || !empty($user['verified_seller'])
+                    || (function_exists('isVerifiedBusiness') && isVerifiedBusiness($user)),
+                'rating_avg' => (float)($ratingSummary['avg'] ?? 0),
+                'rating_count' => (int)($ratingSummary['count'] ?? 0),
             ];
         }
     }
@@ -112,15 +147,46 @@ function mobileFormatAdDetail(array $ad): array
     if (!empty($ad['storage'])) {
         $facts[] = ['label' => 'Memorija', 'value' => (string)$ad['storage']];
     }
+    if (!empty($ad['ram'])) {
+        $facts[] = ['label' => 'RAM', 'value' => (string)$ad['ram']];
+    }
     if (isset($ad['battery_health']) && $ad['battery_health'] !== '' && $ad['battery_health'] !== null) {
-        $facts[] = ['label' => 'BH', 'value' => ((int)$ad['battery_health']) . '%'];
+        $facts[] = ['label' => 'Baterija (BH)', 'value' => ((int)$ad['battery_health']) . '%'];
     }
     if (!empty($ad['condition_state'])) {
         $facts[] = ['label' => 'Stanje', 'value' => (string)$ad['condition_state']];
     }
+    if (!empty($ad['color'])) {
+        $facts[] = ['label' => 'Boja', 'value' => (string)$ad['color']];
+    }
+    if (!empty($ad['warranty_months']) && (int)$ad['warranty_months'] > 0) {
+        $facts[] = ['label' => 'Garancija', 'value' => ((int)$ad['warranty_months']) . ' mes.'];
+    }
+    if (!empty($ad['location'])) {
+        $facts[] = ['label' => 'Grad', 'value' => (string)$ad['location']];
+    }
 
     $contactPhone = trim((string)($ad['contact_phone'] ?? ''));
-    $callUrl = $contactPhone !== '' ? ('tel:' . preg_replace('/\s+/', '', $contactPhone)) : null;
+    $callUrl = ($contactPhone !== '' && (!function_exists('adAllowsContactChannel') || adAllowsContactChannel($ad, 'phone')))
+        ? (function_exists('adTelHref') ? adTelHref($contactPhone) : ('tel:' . preg_replace('/\s+/', '', $contactPhone)))
+        : null;
+    if ($callUrl === '') {
+        $callUrl = null;
+    }
+    $viberUrl = ($contactPhone !== '' && function_exists('viberChatLink') && (!function_exists('adAllowsContactChannel') || adAllowsContactChannel($ad, 'viber')))
+        ? (viberChatLink($contactPhone) ?: null)
+        : null;
+    $waMsg = 'Zdravo, zainteresovan/a sam za oglas: ' . $card['title'] . ' (' . $card['url'] . ')';
+    $whatsappUrl = ($contactPhone !== '' && function_exists('whatsappLink') && (!function_exists('adAllowsContactChannel') || adAllowsContactChannel($ad, 'whatsapp')))
+        ? (whatsappLink($contactPhone, $waMsg) ?: null)
+        : null;
+
+    $similar = [];
+    if (function_exists('getSimilarAds')) {
+        foreach (getSimilarAds($ad, 6) as $sim) {
+            $similar[] = mobileFormatAdCard($sim);
+        }
+    }
 
     return array_merge($card, [
         'description' => (string)($ad['description'] ?? ''),
@@ -133,7 +199,11 @@ function mobileFormatAdDetail(array $ad): array
         ])),
         'seller' => $seller,
         'partner_id' => $partnerId,
+        'contact_phone' => $contactPhone !== '' ? $contactPhone : null,
         'call_url' => $callUrl,
+        'viber_url' => $viberUrl,
+        'whatsapp_url' => $whatsappUrl,
+        'similar' => $similar,
         'message_path' => $partnerId > 0
             ? ('/poruke.php?ad=' . (int)$ad['id'] . '&with=' . $partnerId)
             : '/poruke.php',

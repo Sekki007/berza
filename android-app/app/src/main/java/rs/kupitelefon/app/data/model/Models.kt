@@ -1,0 +1,358 @@
+package rs.kupitelefon.app.data.model
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class AuthUser(
+    val id: Int = 0,
+    val username: String = "",
+    val name: String = "",
+    val email: String = "",
+    val location: String = "",
+    @SerialName("is_admin") val isAdmin: Boolean = false,
+    @SerialName("verified_phone") val verifiedPhone: Boolean = false,
+)
+
+@Serializable
+data class AuthResponse(
+    val ok: Boolean = false,
+    @SerialName("logged_in") val loggedIn: Boolean = false,
+    val user: AuthUser? = null,
+    val csrf: String = "",
+    @SerialName("favorites_count") val favoritesCount: Int = 0,
+    val error: String? = null,
+    val message: String? = null,
+)
+
+@Serializable
+data class RegisterResponse(
+    val ok: Boolean = false,
+    @SerialName("logged_in") val loggedIn: Boolean = false,
+    @SerialName("phone_verify_required") val phoneVerifyRequired: Boolean = false,
+    @SerialName("otp_sent") val otpSent: Boolean = false,
+    @SerialName("otp_channel") val otpChannel: String = "sms",
+    @SerialName("user_id") val userId: Int = 0,
+    val phone: String = "",
+    val csrf: String = "",
+    val error: String? = null,
+    val message: String? = null,
+)
+
+@Serializable
+data class AdCard(
+    val id: Int = 0,
+    val title: String = "",
+    val price: String = "",
+    @SerialName("price_note") val priceNote: String = "",
+    @SerialName("price_open") val priceOpen: Boolean = false,
+    val location: String = "",
+    val brand: String = "",
+    val model: String = "",
+    val storage: String = "",
+    @SerialName("condition_state") val conditionState: String = "",
+    @SerialName("battery_health") val batteryHealth: Int? = null,
+    @SerialName("photo_count") val photoCount: Int = 0,
+    val image: String? = null,
+    val path: String = "",
+    val url: String = "",
+    val type: String = "telefon",
+    @SerialName("listing_type") val listingType: String = "sell",
+    @SerialName("is_top") val isTop: Boolean = false,
+    @SerialName("is_sold") val isSold: Boolean = false,
+    @SerialName("is_active") val isActive: Boolean = true,
+    val status: String = "active",
+    @SerialName("status_label") val statusLabel: String = "Aktivan",
+    val views: Int = 0,
+    @SerialName("created_at") val createdAt: String = "",
+    val relative: String = "",
+    val favorite: Boolean = false,
+    @SerialName("seller_id") val sellerId: Int = 0,
+    @SerialName("seller_name") val sellerName: String = "",
+    @SerialName("seller_shop_slug") val sellerShopSlug: String = "",
+    @SerialName("seller_verified") val sellerVerified: Boolean = false,
+)
+
+@Serializable
+data class AdsPageResponse(
+    val ok: Boolean = false,
+    val items: List<AdCard> = emptyList(),
+    val page: Int = 1,
+    @SerialName("per_page") val perPage: Int = 24,
+    val total: Int = 0,
+    @SerialName("total_pages") val totalPages: Int = 1,
+    @SerialName("has_more") val hasMore: Boolean = false,
+    val csrf: String = "",
+)
+
+@Serializable
+data class AdFact(
+    val label: String = "",
+    val value: String = "",
+)
+
+@Serializable
+data class SellerInfo(
+    val id: Int = 0,
+    val name: String = "",
+    val username: String = "",
+    @SerialName("shop_slug") val shopSlug: String = "",
+    val location: String = "",
+    val bio: String = "",
+    @SerialName("verified_phone") val verifiedPhone: Boolean = false,
+    @SerialName("verified_seller") val verifiedSeller: Boolean = false,
+    @SerialName("rating_avg") val ratingAvg: Double = 0.0,
+    @SerialName("rating_count") val ratingCount: Int = 0,
+    @SerialName("call_url") val callUrl: String? = null,
+    @SerialName("viber_url") val viberUrl: String? = null,
+    @SerialName("whatsapp_url") val whatsappUrl: String? = null,
+)
+
+@Serializable
+data class AdDetail(
+    val id: Int = 0,
+    val title: String = "",
+    val price: String = "",
+    @SerialName("price_note") val priceNote: String = "",
+    @SerialName("price_open") val priceOpen: Boolean = false,
+    val location: String = "",
+    val brand: String = "",
+    val model: String = "",
+    val storage: String = "",
+    @SerialName("condition_state") val conditionState: String = "",
+    @SerialName("battery_health") val batteryHealth: Int? = null,
+    val image: String? = null,
+    val images: List<String> = emptyList(),
+    val url: String = "",
+    val type: String = "telefon",
+    @SerialName("listing_type") val listingType: String = "sell",
+    @SerialName("is_top") val isTop: Boolean = false,
+    @SerialName("is_sold") val isSold: Boolean = false,
+    val views: Int = 0,
+    val relative: String = "",
+    val favorite: Boolean = false,
+    val description: String = "",
+    val facts: List<AdFact> = emptyList(),
+    val chips: List<String> = emptyList(),
+    val seller: SellerInfo? = null,
+    @SerialName("partner_id") val partnerId: Int = 0,
+    @SerialName("contact_phone") val contactPhone: String? = null,
+    @SerialName("call_url") val callUrl: String? = null,
+    @SerialName("viber_url") val viberUrl: String? = null,
+    @SerialName("whatsapp_url") val whatsappUrl: String? = null,
+    val similar: List<AdCard> = emptyList(),
+)
+
+@Serializable
+data class AdDetailResponse(
+    val ok: Boolean = false,
+    val ad: AdDetail? = null,
+    val csrf: String = "",
+    val error: String? = null,
+)
+
+@Serializable
+data class ShopCounts(
+    val all: Int = 0,
+    val telefon: Int = 0,
+    val delovi: Int = 0,
+    val servis: Int = 0,
+)
+
+@Serializable
+data class ShopResponse(
+    val ok: Boolean = false,
+    val seller: SellerInfo? = null,
+    val counts: ShopCounts = ShopCounts(),
+    val items: List<AdCard> = emptyList(),
+    val page: Int = 1,
+    val total: Int = 0,
+    @SerialName("total_pages") val totalPages: Int = 1,
+    @SerialName("has_more") val hasMore: Boolean = false,
+    val csrf: String = "",
+    val error: String? = null,
+)
+
+@Serializable
+data class FavoritesResponse(
+    val ok: Boolean = false,
+    val items: List<AdCard> = emptyList(),
+    val ids: List<Int> = emptyList(),
+    val csrf: String = "",
+)
+
+@Serializable
+data class FavoriteToggleResponse(
+    val ok: Boolean = false,
+    @SerialName("ad_id") val adId: Int = 0,
+    val favorited: Boolean = false,
+    val ids: List<Int> = emptyList(),
+    val csrf: String = "",
+)
+
+@Serializable
+data class SearchSuggestion(
+    val type: String = "",
+    val label: String = "",
+    val sub: String = "",
+    val url: String = "",
+)
+
+@Serializable
+data class SearchSuggestResponse(
+    val suggestions: List<SearchSuggestion> = emptyList(),
+)
+
+@Serializable
+data class MessageThread(
+    val key: String = "",
+    @SerialName("ad_id") val adId: Int = 0,
+    @SerialName("partner_id") val partnerId: Int = 0,
+    @SerialName("partner_name") val partnerName: String = "",
+    @SerialName("ad_title") val adTitle: String = "",
+    @SerialName("last_body") val lastBody: String = "",
+    @SerialName("last_at") val lastAt: String = "",
+    val relative: String = "",
+    val unread: Int = 0,
+    val total: Int = 0,
+)
+
+@Serializable
+data class ThreadsResponse(
+    val ok: Boolean = false,
+    val unread: Int = 0,
+    @SerialName("unread_notifications") val unreadNotifications: Int = 0,
+    val threads: List<MessageThread> = emptyList(),
+    val error: String? = null,
+)
+
+@Serializable
+data class ChatMessage(
+    val id: Int = 0,
+    @SerialName("ad_id") val adId: Int = 0,
+    @SerialName("from_user_id") val fromUserId: Int = 0,
+    @SerialName("to_user_id") val toUserId: Int = 0,
+    val body: String = "",
+    @SerialName("created_at") val createdAt: String = "",
+    val relative: String = "",
+    val mine: Boolean = false,
+)
+
+@Serializable
+data class ThreadMessagesResponse(
+    val ok: Boolean = false,
+    val messages: List<ChatMessage> = emptyList(),
+    val unread: Int = 0,
+    @SerialName("unread_notifications") val unreadNotifications: Int = 0,
+    @SerialName("last_id") val lastId: Int = 0,
+    val error: String? = null,
+)
+
+@Serializable
+data class SendMessageResponse(
+    val ok: Boolean = false,
+    val message: ChatMessage? = null,
+    val unread: Int = 0,
+    val error: String? = null,
+)
+
+@Serializable
+data class UnreadResponse(
+    val ok: Boolean = false,
+    val unread: Int = 0,
+    @SerialName("unread_notifications") val unreadNotifications: Int = 0,
+)
+
+@Serializable
+data class MyAdsCounts(
+    val all: Int = 0,
+    val active: Int = 0,
+    val sold: Int = 0,
+    val inactive: Int = 0,
+)
+
+@Serializable
+data class MyAdsResponse(
+    val ok: Boolean = false,
+    val items: List<AdCard> = emptyList(),
+    val counts: MyAdsCounts = MyAdsCounts(),
+    val csrf: String = "",
+    val error: String? = null,
+)
+
+@Serializable
+data class ToggleSoldResponse(
+    val ok: Boolean = false,
+    val sold: Boolean = false,
+    val ad: AdCard? = null,
+    val csrf: String = "",
+)
+
+@Serializable
+data class AppNotification(
+    val id: Int = 0,
+    val type: String = "",
+    val title: String = "",
+    val body: String = "",
+    val link: String = "",
+    @SerialName("is_read") val isRead: Boolean = false,
+    @SerialName("created_at") val createdAt: String = "",
+    val relative: String = "",
+)
+
+@Serializable
+data class NotificationsResponse(
+    val ok: Boolean = false,
+    val items: List<AppNotification> = emptyList(),
+    val unread: Int = 0,
+    val csrf: String = "",
+    val error: String? = null,
+)
+
+@Serializable
+data class CreateAdBootstrapResponse(
+    val ok: Boolean = false,
+    val csrf: String = "",
+    @SerialName("ad_submit_token") val adSubmitToken: String = "",
+    val brands: List<String> = emptyList(),
+    val cities: List<String> = emptyList(),
+    val storages: List<String> = listOf("64GB", "128GB", "256GB", "512GB", "1TB"),
+    val conditions: List<String> = listOf("Novo", "Kao novo", "Polovno", "Oštećeno/Za delove"),
+    val error: String? = null,
+)
+
+@Serializable
+data class CreateAdResponse(
+    val ok: Boolean = false,
+    @SerialName("ad_id") val adId: Int = 0,
+    val ad: AdCard? = null,
+    val csrf: String = "",
+    @SerialName("ad_submit_token") val adSubmitToken: String? = null,
+    val error: String? = null,
+    val message: String? = null,
+    val note: String? = null,
+)
+
+@Serializable
+data class PushTokenResponse(
+    val ok: Boolean = false,
+    val registered: Boolean = false,
+)
+
+data class FeedFilters(
+    val query: String = "",
+    val category: String = "", // "", "telefon", "delovi", "oprema", "servis"
+    val listingType: String = "", // "", "sell", "buy", "trade"
+    val brand: String = "",
+    val location: String = "",
+    val condition: String = "",
+    val minPrice: String = "",
+    val maxPrice: String = "",
+    val minBattery: String = "",
+    val sort: String = "newest",
+) {
+    val activeFilterCount: Int
+        get() = listOf(
+            category, listingType, brand, location, condition, minBattery
+        ).count { it.isNotBlank() } + (if (minPrice.isNotBlank() || maxPrice.isNotBlank()) 1 else 0)
+}
