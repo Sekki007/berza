@@ -107,7 +107,7 @@ function phoneCatalogValidateBundle(array $raw): array
             $errors[] = 'Izvor ima prazan ili dupli id.';
             continue;
         }
-        if (!in_array($kind, ['manufacturer', 'wikidata', 'licensed', 'public'], true)) {
+        if (!in_array($kind, ['manufacturer', 'wikidata', 'licensed', 'public', 'ai'], true)) {
             $errors[] = 'Izvor ' . $id . ' ima nepoznat kind.';
         }
         if (preg_match('#^https://#', $url) !== 1) {
@@ -180,7 +180,13 @@ function phoneCatalogValidateBundle(array $raw): array
                     $errors[] = 'Model ' . $id . ' ima prazan red specifikacije.';
                     continue;
                 }
-                $value = trim((string)($row['value'] ?? $row['detail'] ?? $row['title'] ?? ''));
+                $value = '';
+                foreach (['value', 'detail', 'title'] as $valueKey) {
+                    $value = trim((string)($row[$valueKey] ?? ''));
+                    if ($value !== '') {
+                        break;
+                    }
+                }
                 $sourceId = trim((string)($row['source_id'] ?? ''));
                 if ($value === '' || !isset($sourceIds[$sourceId])) {
                     $errors[] = 'Model ' . $id . ' ima specifikaciju bez vrednosti ili izvora.';
@@ -427,6 +433,8 @@ function phoneCatalogFindBySlug(string $brandSlug, string $modelSlug): ?array
 function phoneCatalogFold(string $value): string
 {
     $value = mb_strtolower(trim($value));
+    // „S25+“ = „S25 Plus“, da se ne pomeša sa „S25“.
+    $value = str_replace('+', ' plus ', $value);
     $value = strtr($value, [
         'š' => 's', 'đ' => 'dj', 'č' => 'c', 'ć' => 'c', 'ž' => 'z',
         'á' => 'a', 'à' => 'a', 'ä' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ö' => 'o', 'ú' => 'u', 'ü' => 'u',
@@ -564,6 +572,9 @@ function phoneCatalogMatchAd(array $ad): array
         return $none;
     }
 
+    // Tekst oglasa bez polja marke (ako je prodavac izabrao pogrešnu marku).
+    $textTokens = phoneCatalogTokens(phoneCatalogFold((string)($ad['model'] ?? '') . ' ' . (string)($ad['title'] ?? '')));
+
     $best = null;
     $bestLen = 0;
     $tie = false;
@@ -575,6 +586,11 @@ function phoneCatalogMatchAd(array $ad): array
         }
         foreach ($model['aliases'] as $aliasTokens) {
             if (!is_array($aliasTokens) || !phoneCatalogAliasMatches($aliasTokens, $haystack)) {
+                continue;
+            }
+            // Opšti naziv („17 pro“) važi samo ako tekst oglasa pominje marku ili seriju
+            // (iPhone/Apple), inače bi „Redmi Note 17 Pro“ pao pod „iPhone 17 Pro“.
+            if (phoneCatalogAliasIsGeneric($aliasTokens) && !phoneCatalogTextMentionsBrand($modelBrand, $textTokens)) {
                 continue;
             }
             $len = count($aliasTokens);
@@ -616,6 +632,100 @@ function phoneCatalogMatchAd(array $ad): array
         'alias' => $bestAlias,
         'reason' => 'tacan_naziv',
     ];
+}
+
+/** Naziv bez ijedne prepoznatljive reči: samo brojevi, memorija i pro/max/plus… */
+function phoneCatalogAliasIsGeneric(array $aliasTokens): bool
+{
+    static $generic = ['pro', 'max', 'plus', 'mini', 'ultra', 'lite', 'fe', 'se', 'air', 'edge', 'neo', 'prime', 'note',
+        '5g', '4g', 'lte', 'e', 'sim', 'esim', 'dual', 'free', 'novo', 'nov', 'nova', 'polovan', 'vakum', 'and', 'i'];
+    foreach ($aliasTokens as $token) {
+        $token = (string)$token;
+        if (ctype_digit($token) || in_array($token, $generic, true) || preg_match('/^\d+(gb|tb|mb|bg|b)$/', $token) === 1) {
+            continue;
+        }
+        return false;
+    }
+    return true;
+}
+
+/** Da li tekst oglasa (model + naslov) pominje marku ili njenu seriju. */
+function phoneCatalogTextMentionsBrand(string $brandFolded, array $textTokens): bool
+{
+    $series = [
+        'apple' => ['apple', 'iphone'],
+        'samsung' => ['samsung', 'galaxy'],
+        'google' => ['google', 'pixel'],
+        'xiaomi' => ['xiaomi', 'redmi', 'poco', 'mi'],
+        'huawei' => ['huawei', 'mate', 'nova'],
+        'motorola' => ['motorola', 'moto', 'razr', 'edge'],
+        'oneplus' => ['oneplus', 'nord'],
+        'honor' => ['honor', 'magic'],
+    ];
+    $words = $series[$brandFolded] ?? [$brandFolded];
+    foreach ($textTokens as $token) {
+        if (in_array((string)$token, $words, true)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Ponovo proveri automatske veze oglasa (posle izmene pravila poklapanja):
+ * pogrešna veza se prebacuje na tačan model ili skida. Veze koje je prodavac
+ * izabrao iz liste se ne diraju.
+ *
+ * @return array{checked:int,ok:int,relinked:int,unlinked:int,rows:list<array<string,mixed>>}
+ */
+function phoneCatalogRecheckLinks(bool $apply): array
+{
+    $ads = readJsonFile('ads.json');
+    $report = ['checked' => 0, 'ok' => 0, 'relinked' => 0, 'unlinked' => 0, 'rows' => []];
+    $changed = false;
+    foreach ($ads as &$ad) {
+        if (!is_array($ad)) {
+            continue;
+        }
+        $current = trim((string)($ad['phone_model_id'] ?? ''));
+        $method = is_array($ad['phone_model_link'] ?? null) ? (string)($ad['phone_model_link']['method'] ?? '') : '';
+        if ($current === '' || !in_array($method, ['auto', 'migration'], true)) {
+            continue;
+        }
+        $report['checked']++;
+        $match = phoneCatalogMatchAd($ad);
+        $target = ($match['status'] ?? '') === 'linked' ? (string)$match['model_id'] : '';
+        if ($target === $current) {
+            $report['ok']++;
+            continue;
+        }
+        $row = ['id' => (int)($ad['id'] ?? 0), 'title' => (string)($ad['title'] ?? ''), 'from' => $current, 'to' => $target];
+        if (count($report['rows']) < 100) {
+            $report['rows'][] = $row;
+        }
+        if ($target !== '') {
+            $report['relinked']++;
+            if ($apply) {
+                $ad['phone_model_id'] = $target;
+                $ad['phone_variant_id'] = $match['variant_id'];
+                $ad['phone_model_link'] = ['method' => 'auto', 'confidence' => 'exact', 'at' => date('Y-m-d H:i:s'), 'model_id' => $target, 'variant_id' => $match['variant_id'], 'alias' => $match['alias']];
+                $changed = true;
+            }
+        } else {
+            $report['unlinked']++;
+            if ($apply) {
+                $ad['phone_model_id'] = null;
+                $ad['phone_variant_id'] = null;
+                $ad['phone_model_link'] = ['method' => 'recheck', 'at' => date('Y-m-d H:i:s'), 'was' => $current];
+                $changed = true;
+            }
+        }
+    }
+    unset($ad);
+    if ($apply && $changed) {
+        writeJsonFile('ads.json', $ads);
+    }
+    return $report;
 }
 
 /** @param list<string> $alias @param list<string> $haystack */
@@ -816,7 +926,12 @@ function phoneCatalogUrlForAd(array $ad): string
 function phoneCatalogSitemapPaths(): array
 {
     $paths = [phoneCatalogIndexUrl()];
+    $offers = phoneCatalogOffersByModel();
     foreach (phoneCatalogModels() as $model) {
+        // U sitemap samo modeli koje stvarno imamo u oglasima.
+        if (phoneCatalogPriceStats(phoneCatalogPhoneOffersOnly($offers[$model['id']] ?? []))['active'] < 1) {
+            continue;
+        }
         $paths[] = phoneCatalogUrl($model);
     }
     return $paths;
@@ -895,8 +1010,15 @@ function phoneCatalogAssignmentFromPost(array $post, string $adType, string $dev
     $manual['phone_storage_norm'] = $storageNorm !== '' ? $storageNorm : null;
 
     $id = trim((string)($post['phone_model_id'] ?? ''));
+    $autoMatched = false;
     if ($id === '') {
-        return $manual;
+        // Ručno ukucan model koji već postoji u katalogu → veži za njega,
+        // da „17 pro max 256gb e-sim“ ne napravi novi model pored „iPhone 17 Pro Max“.
+        $id = phoneCatalogFindExistingForTyped($brandRaw, $modelRaw, (string)($post['title'] ?? ''));
+        if ($id === '') {
+            return $manual;
+        }
+        $autoMatched = true;
     }
     $model = phoneCatalogModel($id);
     if ($model === null) {
@@ -922,8 +1044,8 @@ function phoneCatalogAssignmentFromPost(array $post, string $adType, string $dev
         'phone_variant_id' => $variantId,
         'phone_storage_norm' => $storageNorm !== '' ? $storageNorm : null,
         'phone_model_link' => [
-            'method' => 'seller',
-            'confidence' => 'selected',
+            'method' => $autoMatched ? 'auto' : 'seller',
+            'confidence' => $autoMatched ? 'typed' : 'selected',
             'at' => date('Y-m-d H:i:s'),
             'model_id' => (string)$model['id'],
             'variant_id' => $variantId,
@@ -936,6 +1058,45 @@ function phoneCatalogAssignmentFromPost(array $post, string $adType, string $dev
     }
     unset($brandRaw);
     return $fields;
+}
+
+/**
+ * Nađi postojeći model za ručno ukucanu marku i model. Prazno ako nema.
+ */
+function phoneCatalogFindExistingForTyped(string $brand, string $model, string $title = ''): string
+{
+    $brand = trim($brand);
+    $model = trim($model);
+    if ($brand === '' || $model === '' || phoneCatalogFold($brand) === 'ostalo') {
+        return '';
+    }
+    $probe = [
+        'brand' => $brand,
+        'model' => $model,
+        'title' => $title !== '' ? $title : $brand . ' ' . $model,
+        'ad_type' => 'telefon',
+        'device_type' => 'phone',
+        'category_group' => 'phones',
+    ];
+    $match = phoneCatalogMatchAd($probe);
+    if (($match['status'] ?? '') === 'linked') {
+        return (string)$match['model_id'];
+    }
+    if (!function_exists('phoneCatalogCleanModelName') || !function_exists('phoneCatalogModelKey')) {
+        return '';
+    }
+    $clean = phoneCatalogCleanModelName($brand, $model);
+    if ($clean === null) {
+        return '';
+    }
+    $key = phoneCatalogModelKey($brand, $clean);
+    $brandSlug = phoneCatalogBrandSlugFromName($brand);
+    foreach (phoneCatalogModels() as $candidate) {
+        if ($candidate['brand_slug'] === $brandSlug && phoneCatalogModelKey($candidate['brand'], $candidate['name']) === $key) {
+            return (string)$candidate['id'];
+        }
+    }
+    return '';
 }
 
 /**
@@ -1076,7 +1237,8 @@ function phoneCatalogSanitizeIndexQuery(array $query, array $offersByModel): arr
         'condition' => $condition,
         'min_battery' => $battery,
         'storage' => $storage,
-        'with_ads' => (string)($query['with_ads'] ?? '') === '1',
+        // Podrazumevano: samo modeli sa aktivnim oglasima. with_ads=0 prikazuje sve.
+        'with_ads' => (string)($query['with_ads'] ?? '1') !== '0',
         'sort' => $sort,
         'page' => $page,
         'facets' => $facets,
@@ -1111,8 +1273,8 @@ function phoneCatalogIndexQueryParams(array $filters, ?int $page = null): array
     if ($minBattery > 0) {
         $params['min_battery'] = $minBattery;
     }
-    if (!empty($filters['with_ads'])) {
-        $params['with_ads'] = 1;
+    if (array_key_exists('with_ads', $filters) && empty($filters['with_ads'])) {
+        $params['with_ads'] = 0;
     }
     $pageNum = $page ?? (int)($filters['page'] ?? 1);
     if ($pageNum > 1) {
@@ -1307,7 +1469,7 @@ function phoneCatalogIndexFiltersActive(array $filters): bool
         || (string)($filters['condition'] ?? '') !== ''
         || (int)($filters['min_battery'] ?? 0) > 0
         || (string)($filters['storage'] ?? '') !== ''
-        || !empty($filters['with_ads'])
+        || (array_key_exists('with_ads', $filters) && empty($filters['with_ads']))
         || (string)($filters['sort'] ?? 'ads') !== 'ads'
         || (int)($filters['page'] ?? 1) > 1;
 }
@@ -1467,7 +1629,7 @@ function phoneCatalogIndexMeta(): array
     ];
 }
 
-function phoneCatalogModelMeta(array $model, array $stats): array
+function phoneCatalogModelMeta(array $model, array $stats, ?array $priceSummary = null): array
 {
     $name = function_exists('seoSiteName') ? seoSiteName() : 'KupiTelefon';
     $label = $model['brand'] . ' ' . $model['name'];
@@ -1482,13 +1644,19 @@ function phoneCatalogModelMeta(array $model, array $stats): array
     } else {
         $description = $label . ': ' . $activeLabel . ' na ' . $name . '. Nema fiksne cene, oglasi su po dogovoru.';
     }
+    if ($priceSummary !== null) {
+        $description = 'Koliko vredi ' . $label . ' polovan: ' . lcfirst((string)$priceSummary['text']) . '. ' . $description;
+    }
     if ($model['specs'] === []) {
         $description .= ' Specifikacije za ovaj model nisu unete.';
     } else {
-        $description .= ' Specifikacije su iz navedenog proizvođačkog izvora.';
+        $description .= ' Specifikacije sa navedenim izvorom.';
     }
+    $isPhone = !function_exists('phoneCatalogModelIsPhone') || phoneCatalogModelIsPhone($model);
     return [
-        'title' => $label . ' — katalog telefona — ' . $name,
+        'title' => $isPhone && (int)($stats['fixed'] ?? 0) > 0
+            ? 'Koliko vredi ' . $label . ' polovan? Cene i oglasi u Srbiji | ' . $name
+            : $label . ' — katalog telefona — ' . $name,
         'description' => function_exists('seoTruncate') ? seoTruncate($description, 180) : $description,
     ];
 }
@@ -1630,15 +1798,6 @@ function phoneCatalogBrandSlugMap(): array
         'tecno' => 'tecno',
         'nothing' => 'nothing',
     ];
-    if (function_exists('phoneCatalogWikidataBrandStages')) {
-        foreach (phoneCatalogWikidataBrandStages() as $stage) {
-            $slug = (string)($stage['slug'] ?? '');
-            $brand = phoneCatalogFold((string)($stage['brand'] ?? ''));
-            if ($slug !== '' && $brand !== '') {
-                $map[$brand] = $slug;
-            }
-        }
-    }
     return $map;
 }
 
@@ -1655,18 +1814,25 @@ function phoneCatalogBrandSlugFromName(string $brand): string
     if (function_exists('slugifyTitle')) {
         return slugifyTitle($brand);
     }
-    if (function_exists('phoneCatalogWikidataSlug')) {
-        return phoneCatalogWikidataSlug($brand);
-    }
     $slug = preg_replace('/[^a-z0-9]+/u', '-', mb_strtolower(trim($brand))) ?? '';
     return trim($slug, '-');
 }
 
+/** „Samsung Galaxy S23“ sa markom Samsung → „Galaxy S23“. */
+function phoneCatalogModelNameWithoutBrand(string $brand, string $label): string
+{
+    $label = trim(preg_replace('/\s+/u', ' ', $label) ?? $label);
+    $brand = trim($brand);
+    if ($brand !== '' && preg_match('/^' . preg_quote($brand, '/') . '\s+/iu', $label) === 1) {
+        $label = trim((string)preg_replace('/^' . preg_quote($brand, '/') . '\s+/iu', '', $label));
+    }
+    return $label !== '' ? $label : $brand;
+}
+
 function phoneCatalogModelSlugFromName(string $name): string
 {
-    if (function_exists('phoneCatalogWikidataSlug')) {
-        return phoneCatalogWikidataSlug($name);
-    }
+    // „Pro+“ ≠ „Pro“: plus mora ostati u slugu da se putanje ne sudare.
+    $name = preg_replace('/\+/', ' plus ', $name) ?? $name;
     if (function_exists('slugifyTitle')) {
         return slugifyTitle($name);
     }
@@ -1708,9 +1874,10 @@ function phoneCatalogCollectAdModelGroups(?array $ads = null): array
         }
         $key = phoneCatalogFold($brand) . '|' . phoneCatalogFold($model);
         if (!isset($groups[$key])) {
-            $name = function_exists('phoneCatalogWikidataModelName')
-                ? phoneCatalogWikidataModelName($brand, $model)
-                : $model;
+            $name = phoneCatalogModelNameWithoutBrand($brand, $model);
+            if (function_exists('phoneCatalogCleanModelName')) {
+                $name = phoneCatalogCleanModelName($brand, $model) ?? $name;
+            }
             $name = trim($name) !== '' ? trim($name) : $model;
             $brandSlug = phoneCatalogBrandSlugFromName($brand);
             $slug = phoneCatalogModelSlugFromName($name);
@@ -1825,12 +1992,19 @@ function phoneCatalogAddModelsFromAds(array $keys = [], bool $apply = false, boo
     $groups = phoneCatalogCollectAdModelGroups();
     $gap = phoneCatalogAdModelGapSummary($groups);
     $wanted = [];
+    $junkSkipped = 0;
     foreach ($gap['missing'] as $group) {
         $key = (string)$group['key'];
         if ($keys !== [] && !in_array($key, $keys, true)) {
             continue;
         }
         if ((string)($group['brand_slug'] ?? '') === '' || (string)($group['slug'] ?? '') === '' || (string)($group['proposed_id'] ?? '') === '') {
+            continue;
+        }
+        // Smeće iz oglasa („Telefon“, „128GB“, „Prodajem hitno…“) ne ide u katalog.
+        if (function_exists('phoneCatalogModelLooksJunk')
+            && phoneCatalogModelLooksJunk((string)$group['brand'], (string)$group['name']) !== null) {
+            $junkSkipped++;
             continue;
         }
         $wanted[$key] = $group;
@@ -1840,7 +2014,7 @@ function phoneCatalogAddModelsFromAds(array $keys = [], bool $apply = false, boo
         'candidates' => count($wanted),
         'added' => 0,
         'skipped_existing' => 0,
-        'skipped_invalid' => 0,
+        'skipped_invalid' => $junkSkipped,
         'total' => 0,
         'added_ids' => [],
     ];
@@ -1903,12 +2077,14 @@ function phoneCatalogAddModelsFromAds(array $keys = [], bool $apply = false, boo
             continue;
         }
 
-        $aliases = array_values(array_unique(array_filter([
-            (string)$group['name'],
-            (string)$group['model'],
-            (string)$group['brand'] . ' ' . (string)$group['name'],
-            (string)$group['brand'] . ' ' . (string)$group['model'],
-        ])));
+        $aliases = function_exists('phoneCatalogAliasesFor')
+            ? phoneCatalogAliasesFor((string)$group['brand'], (string)$group['name'], (string)$group['model'])
+            : array_values(array_unique(array_filter([
+                (string)$group['name'],
+                (string)$group['model'],
+                (string)$group['brand'] . ' ' . (string)$group['name'],
+                (string)$group['brand'] . ' ' . (string)$group['model'],
+            ])));
 
         $deviceType = strtolower(trim((string)($group['device_type'] ?? 'phone')));
         if (!in_array($deviceType, ['phone', 'watch'], true)) {

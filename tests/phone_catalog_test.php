@@ -238,7 +238,10 @@ check(str_contains($index, 'rel="canonical" href="http://localhost/katalog"'), '
 
 $withAds = catalogPage('/katalog?with_ads=1');
 check(!str_contains($withAds, 'iPhone 11'), 'filter samo modeli sa oglasima sklanja modele bez oglasa');
-check(str_contains($withAds, 'noindex,follow'), 'filter kataloga je noindex');
+check(!str_contains($index, '/katalog/apple/iphone-11'), 'podrazumevana lista ne prikazuje modele bez oglasa');
+$allModels = catalogPage('/katalog?with_ads=0');
+check(str_contains($allModels, '/katalog/apple/iphone-11'), 'with_ads=0 prikazuje i modele bez oglasa');
+check(str_contains($allModels, 'noindex,follow'), 'filter kataloga je noindex');
 
 $modelPage = catalogPage('/katalog/apple/iphone-15');
 check(str_contains($modelPage, '<h1>iPhone 15</h1>') && str_contains($modelPage, 'A16 Bionic'), 'stranica modela ima naziv i proverenu specifikaciju');

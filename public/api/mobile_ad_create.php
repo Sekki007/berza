@@ -157,6 +157,9 @@ try {
     if ($submitToken !== '') {
         bindAdSubmitToken($submitToken, $adId);
     }
+    if (function_exists('phoneCatalogAutoDefer')) {
+        phoneCatalogAutoDefer($adId);
+    }
     $saved = getAdById($adId);
     mobileApiJson([
         'ok' => true,

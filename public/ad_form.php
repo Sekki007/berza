@@ -109,6 +109,17 @@ if (!$isEdit && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && function_exis
         $ad['model'] = $prefillModel['name'];
         $ad['device_type'] = 'phone';
         $ad['ad_type'] = 'telefon';
+        // Iz procene: /postavi-oglas?katalog=…&cena=1250&memorija=256GB
+        $prefillPrice = (int)($_GET['cena'] ?? 0);
+        if ($prefillPrice > 0 && $prefillPrice < 100000) {
+            $ad['price'] = $prefillPrice;
+            $ad['currency'] = 'eur';
+            $ad['price_type'] = 'fixed';
+        }
+        $prefillStorage = function_exists('phoneCatalogNormalizeStorage') ? phoneCatalogNormalizeStorage((string)($_GET['memorija'] ?? '')) : '';
+        if ($prefillStorage !== '') {
+            $ad['storage'] = $prefillStorage;
+        }
     }
 }
 
@@ -349,6 +360,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($isEdit) {
             saveAd($payload, $adId);
+            if (function_exists('phoneCatalogAutoDefer')) {
+                phoneCatalogAutoDefer((int)$adId);
+            }
             unset($_SESSION['ad_form_staged_images']);
             setFlash('success', 'Oglas je uspešno izmenjen.');
             header('Location: /nalog.php?tab=oglasi');
@@ -387,6 +401,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $newId = saveAd($payload);
         bindAdSubmitToken($submitToken, $newId);
+        if (function_exists('phoneCatalogAutoDefer')) {
+            // Posle odgovora: poveži sa katalogom i povuci AI specifikacije.
+            phoneCatalogAutoDefer($newId);
+        }
         unset($_SESSION['ad_form_staged_images']);
         clearStagedAdFormUploads($userId);
 

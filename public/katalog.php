@@ -102,8 +102,8 @@ $hiddenForHero = static function (array $filters): string {
     if ((int)$filters['min_battery'] > 0) {
         $html .= '<input type="hidden" name="min_battery" value="' . (int)$filters['min_battery'] . '">';
     }
-    if (!empty($filters['with_ads'])) {
-        $html .= '<input type="hidden" name="with_ads" value="1">';
+    if (empty($filters['with_ads'])) {
+        $html .= '<input type="hidden" name="with_ads" value="0">';
     }
     return $html;
 };
@@ -145,7 +145,7 @@ require __DIR__ . '/partials/layout-start.php';
         + ($filters['condition'] !== '' ? 1 : 0)
         + ($filters['storage'] !== '' ? 1 : 0)
         + ((int)$filters['min_battery'] > 0 ? 1 : 0)
-        + (!empty($filters['with_ads']) ? 1 : 0);
+        + (empty($filters['with_ads']) ? 1 : 0);
     ?>
     <div class="pcat-layout">
         <details class="pcat-filters">
@@ -239,6 +239,7 @@ require __DIR__ . '/partials/layout-start.php';
 
                 <label class="pcat-toggle">
                     <span>Samo modeli sa oglasima</span>
+                    <input type="hidden" name="with_ads" value="0">
                     <input type="checkbox" name="with_ads" value="1" <?= !empty($filters['with_ads']) ? 'checked' : '' ?>>
                 </label>
 
@@ -355,6 +356,7 @@ require __DIR__ . '/partials/layout-start.php';
         <div>
             <h2>Prodaješ telefon?</h2>
             <p>Izaberi model iz kataloga. Brend i naziv se popune, a stanje, cena, grad, opis i fotografije ostaju tvoji.</p>
+            <p style="margin-top:6px;"><a href="/procena">Ne znaš koliko da tražiš? Proceni telefon →</a></p>
         </div>
         <a href="<?= isLoggedIn() ? '/postavi-oglas' : '/prijava?next=' . rawurlencode('/postavi-oglas') ?>">Postavite oglas</a>
     </aside>
