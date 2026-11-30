@@ -99,9 +99,13 @@ $hasOrderBar = $shopCatalogMode && $messagesOn && !$isSold && !$shopCatalogOwn;
                     <?php endif; ?>
 
                     <?php $keywordChips = function_exists('adKeywordChips') ? array_slice(adKeywordChips($ad), 0, 2) : []; ?>
+                    <?php $condCard = trim((string)($ad['condition_state'] ?? '')); ?>
                     <div class="listing-tags listing-tags-compact">
                         <?php if ($intentBadge !== ''): ?>
                             <span class="tag tag-intent-<?= h(getAdListingType($ad)) ?>"><?= h($intentBadge) ?></span>
+                        <?php endif; ?>
+                        <?php if ($condCard !== '' && $type !== 'servis'): ?>
+                            <span class="tag tag-cond<?= $condCard === 'Novo' ? ' tag-cond-new' : '' ?>"><?= h($condCard) ?></span>
                         <?php endif; ?>
                         <span class="tag <?= $type === 'telefon' ? 'tag-cat-phone' : ($type === 'delovi' ? 'tag-cat-parts' : 'tag-cat-service') ?>">
                             <?= h($categoryLabel) ?>

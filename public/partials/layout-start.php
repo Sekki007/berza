@@ -118,6 +118,7 @@ $unreadNotifications = $user ? getUnreadNotificationCount((int)$user['id']) : 0;
                     </span>
                 </a>
                 <div class="header-user-mobile">
+                    <a class="mobile-header-katalog<?= ($activePage ?? '') === 'katalog' ? ' is-on' : '' ?>" href="/katalog">Katalog</a>
                     <button type="button" class="mobile-menu-btn nav-with-badge" data-open-account-menu aria-label="Meni" aria-expanded="false" aria-controls="mobile-account-menu">
                         <span class="mobile-menu-btn-icon" aria-hidden="true">☰</span>
                         <span class="mobile-menu-btn-label">Meni</span>

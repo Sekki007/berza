@@ -178,6 +178,11 @@ function adDisplayTitle(array $ad): string
     if ($title === '') {
         return $title;
     }
+    $title = (string)preg_replace_callback(
+        '/\b(\d+\s*(?:GB|TB))\s+\1\b/iu',
+        static fn(array $m): string => strtoupper((string)preg_replace('/\s+/', '', $m[1])),
+        $title
+    );
     $lower = mb_strtolower($title);
     $type = getAdListingType($ad);
     if ($type === 'buy') {
@@ -540,7 +545,7 @@ function suggestAdTitle(array $ad): string
             $parts[] = $model;
         }
     }
-    if ($storage !== '') {
+    if ($storage !== '' && ($model === '' || preg_match('/\b' . preg_quote($storage, '/') . '\b/iu', $model) !== 1)) {
         $parts[] = $storage;
     }
     $batteryRaw = $ad['battery_health'] ?? null;

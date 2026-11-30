@@ -511,9 +511,7 @@ $homeCats = [
 
 <div class="home-cat-wrap">
     <?php if ($showHomeIntro): ?>
-        <header class="home-intro">
-            <h1>Polovni telefoni, tableti i servis u Srbiji</h1>
-        </header>
+        <h1 class="visually-hidden">Polovni telefoni, tableti i servis u Srbiji</h1>
     <?php endif; ?>
     <nav class="home-cat-tiles" aria-label="Kategorije">
         <?php foreach ($homeCats as $cat):
@@ -530,6 +528,12 @@ $homeCats = [
                 <span class="home-cat-tile-label"><?= h($cat['label']) ?></span>
             </a>
         <?php endforeach; ?>
+        <a class="home-cat-tile is-estimate" href="/procena">
+            <span class="home-cat-tile-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>
+            </span>
+            <span class="home-cat-tile-label">Procena</span>
+        </a>
     </nav>
 </div>
 
