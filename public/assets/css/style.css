@@ -5249,17 +5249,22 @@ details[open] > summary .kp-fold-caret { transform: rotate(180deg); }
     border-color: #e2e8f0;
     box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
   }
-  .listings.view-list .kp-list-card .kp-list-link {
-    padding: 10px;
+  .listings.view-list .kp-list-card .kp-list-inner,
+  .listings.view-list .kp-list-card .listing-inner {
+    padding: 10px 10px 26px;
     gap: 10px;
+    align-items: flex-start;
   }
-  .listings.view-list .kp-list-card .kp-list-thumb-col {
-    width: 92px;
-    flex-basis: 92px;
+  .listings.view-list .kp-list-card .kp-list-media {
+    width: 96px;
+    min-width: 96px;
+    gap: 0;
   }
-  .listings.view-list .kp-list-card .kp-list-thumb {
-    width: 92px;
-    height: 92px;
+  .listings.view-list .kp-list-card .kp-list-thumb,
+  .listings.view-list .kp-list-card .listing-thumb {
+    width: 96px;
+    height: 96px;
+    min-height: 96px;
     border-radius: 9px;
   }
   .listings.view-list .kp-list-card .kp-list-body,
@@ -5278,7 +5283,7 @@ details[open] > summary .kp-fold-caret { transform: rotate(180deg); }
     font-size: 14px;
     font-weight: 700;
     color: var(--text);
-    line-height: 1.28;
+    line-height: 1.26;
   }
   .listings.view-list .kp-list-card .kp-list-price-badge {
     order: 2;
@@ -5308,7 +5313,7 @@ details[open] > summary .kp-fold-caret { transform: rotate(180deg); }
   .listings.view-list .kp-list-card .kp-list-price-badge.is-open {
     background: #fff8e8;
     border: 1px solid #f0d78c;
-    padding: 3px 8px;
+    padding: 2px 7px;
     border-radius: 6px;
   }
   .listings.view-list .kp-list-card .kp-list-price-badge.is-open .kp-list-price-main {
@@ -5323,24 +5328,35 @@ details[open] > summary .kp-fold-caret { transform: rotate(180deg); }
   }
   .listings.view-list .kp-list-card .listing-tags-compact {
     order: 3;
-    margin: 3px 0 0;
+    margin: 2px 0 0;
     gap: 4px;
+  }
+  .listings.view-list .kp-list-card .listing-tags-compact .tag {
+    font-size: 10.5px;
+    padding: 2px 6px;
+    border-radius: 5px;
   }
   .listings.view-list .kp-list-card .kp-list-shop {
     order: 4;
-    margin-top: 2px;
+    margin-top: 1px;
     font-size: 11.5px;
+    line-height: 1.2;
+  }
+  .listings.view-list .kp-list-card .kp-list-thumb-meta {
+    left: 10px;
+    bottom: 7px;
+    font-size: 11px;
   }
   .listings.view-list .kp-list-card .kp-list-fav,
   .listings.view-list .kp-list-card .listing-fav-btn {
     top: 8px;
     right: 8px;
-    width: 32px;
-    height: 32px;
-    font-size: 16px;
+    width: 30px;
+    height: 30px;
+    font-size: 15px;
   }
   .listings.view-list .kp-list-card .kp-list-time {
-    bottom: 9px;
+    bottom: 7px;
     right: 10px;
     font-size: 11px;
     color: #64748b;
