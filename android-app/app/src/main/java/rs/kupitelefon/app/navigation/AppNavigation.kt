@@ -1,8 +1,18 @@
 package rs.kupitelefon.app.navigation
 
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.outlined.Chat
@@ -17,11 +27,11 @@ import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,7 +39,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -178,63 +191,95 @@ fun KupiTelefonRoot(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             if (showBottomBar) {
-                androidx.compose.foundation.layout.Column {
-                    androidx.compose.material3.HorizontalDivider(color = androidx.compose.material3.MaterialTheme.colorScheme.outline)
-                    NavigationBar(
-                        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface,
-                        tonalElevation = 0.dp,
+                val isDark = rs.kupitelefon.app.ui.theme.LocalIsDarkTheme.current
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(28.dp),
+                        color = if (isDark) Color(0xF01C2128) else Color(0xFAFFFFFF),
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (isDark) Color(0x2EFFFFFF) else MaterialTheme.colorScheme.outline,
+                        ),
+                        shadowElevation = if (isDark) 10.dp else 8.dp,
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                    BOTTOM_TABS.forEach { tab ->
-                        val selected = currentRoute == tab.route
-                        val badgeCount = when (tab.route) {
-                            Routes.INBOX -> unreadMessages
-                            Routes.ACCOUNT -> unreadNotifs
-                            else -> 0
-                        }
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                if (!selected) {
-                                    navController.navigate(tab.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            BOTTOM_TABS.forEach { tab ->
+                                val selected = currentRoute == tab.route
+                                val badgeCount = when (tab.route) {
+                                    Routes.INBOX -> unreadMessages
+                                    Routes.ACCOUNT -> unreadNotifs
+                                    else -> 0
                                 }
-                            },
-                            colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
-                                selectedIconColor = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                                selectedTextColor = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                                indicatorColor = androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer,
-                                unselectedIconColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                            icon = {
-                                if (badgeCount > 0) {
-                                    BadgedBox(
-                                        badge = {
-                                            Badge {
-                                                Text(if (badgeCount > 99) "99+" else badgeCount.toString())
+                                val activePillBg = if (isDark) Color(0x26FFFFFF) else MaterialTheme.colorScheme.primaryContainer
+                                val activeContent = if (isDark) Color.White else MaterialTheme.colorScheme.primary
+                                val inactiveContent = MaterialTheme.colorScheme.onSurfaceVariant
+
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(22.dp))
+                                        .background(if (selected) activePillBg else Color.Transparent)
+                                        .clickable {
+                                            if (!selected) {
+                                                navController.navigate(tab.route) {
+                                                    popUpTo(navController.graph.findStartDestination().id) {
+                                                        saveState = true
+                                                    }
+                                                    launchSingleTop = true
+                                                    restoreState = true
+                                                }
                                             }
                                         }
-                                    ) {
-                                        Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = tab.label)
+                                        .padding(vertical = 6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    if (badgeCount > 0) {
+                                        BadgedBox(
+                                            badge = {
+                                                Badge(containerColor = rs.kupitelefon.app.ui.theme.KtRed, contentColor = Color.White) {
+                                                    Text(if (badgeCount > 99) "99+" else badgeCount.toString(), fontSize = 9.5.sp)
+                                                }
+                                            }
+                                        ) {
+                                            Icon(
+                                                imageVector = if (selected) tab.selectedIcon else tab.icon,
+                                                contentDescription = tab.label,
+                                                tint = if (selected) activeContent else inactiveContent,
+                                                modifier = Modifier.size(22.dp),
+                                            )
+                                        }
+                                    } else {
+                                        Icon(
+                                            imageVector = if (selected) tab.selectedIcon else tab.icon,
+                                            contentDescription = tab.label,
+                                            tint = if (selected) activeContent else inactiveContent,
+                                            modifier = Modifier.size(22.dp),
+                                        )
                                     }
-                                } else {
-                                    Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = tab.label)
+                                    Text(
+                                        text = tab.label,
+                                        fontSize = 10.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) activeContent else inactiveContent,
+                                        maxLines = 1,
+                                    )
                                 }
-                            },
-                            label = {
-                                Text(
-                                    text = tab.label,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                )
-                            },
-                        )
-                    }
+                            }
+                        }
                     }
                 }
             }

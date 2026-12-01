@@ -499,8 +499,8 @@ fun AccountScreen(
                 // 2. KREDITI & TOP ISTICANJE BANER
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = KtYellowSoft,
-                    border = BorderStroke(1.dp, KtYellow.copy(alpha = 0.6f)),
+                    color = rs.kupitelefon.app.ui.theme.KtSemanticColors.amberContainer(),
+                    border = BorderStroke(1.dp, KtYellow.copy(alpha = 0.55f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { ExternalActions.openUrl(context, "https://kupitelefon.rs/nalog.php?tab=krediti") },
@@ -520,14 +520,24 @@ fun AccountScreen(
                             Icon(Icons.Filled.AccountBalanceWallet, contentDescription = null, tint = Color(0xFF1C242B), modifier = Modifier.size(20.dp))
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Krediti i TOP isticanje", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = KtYellowText)
+                            Text(
+                                "Krediti i TOP isticanje",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.5.sp,
+                                color = rs.kupitelefon.app.ui.theme.KtSemanticColors.amberContent(),
+                            )
                             Text(
                                 text = "Stanje: $creditsText · Dopuni kredit ili istakni oglase",
                                 fontSize = 12.sp,
-                                color = KtYellowText.copy(alpha = 0.85f),
+                                color = rs.kupitelefon.app.ui.theme.KtSemanticColors.amberContent().copy(alpha = 0.85f),
                             )
                         }
-                        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = KtYellowText, modifier = Modifier.size(18.dp))
+                        Icon(
+                            Icons.AutoMirrored.Filled.OpenInNew,
+                            contentDescription = null,
+                            tint = rs.kupitelefon.app.ui.theme.KtSemanticColors.amberContent(),
+                            modifier = Modifier.size(18.dp),
+                        )
                     }
                 }
 
@@ -977,10 +987,10 @@ private fun AccountMenuRow(
             modifier = Modifier
                 .size(36.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(KtGreenSoft),
+                .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = KtGreen, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(title, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)

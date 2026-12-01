@@ -581,15 +581,15 @@ fun ChatScreen(
                         quickReplies.forEach { reply ->
                             Surface(
                                 shape = RoundedCornerShape(99.dp),
-                                color = KtGreenSoft.copy(alpha = 0.7f),
-                                border = BorderStroke(1.dp, KtGreen.copy(alpha = 0.35f)),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
                                 modifier = Modifier.clickable { draft = reply },
                             ) {
                                 Text(
                                     text = reply,
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = rs.kupitelefon.app.ui.theme.KtGreenDark,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                 )
                             }
@@ -701,14 +701,14 @@ fun ChatScreen(
                         horizontalArrangement = if (msg.mine) Arrangement.End else Arrangement.Start,
                     ) {
                         Surface(
-                            color = if (msg.mine) KtGreenSoft else MaterialTheme.colorScheme.surface,
+                            color = if (msg.mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
                             shape = RoundedCornerShape(
                                 topStart = 14.dp,
                                 topEnd = 14.dp,
                                 bottomStart = if (msg.mine) 14.dp else 4.dp,
                                 bottomEnd = if (msg.mine) 4.dp else 14.dp,
                             ),
-                            border = if (msg.mine) BorderStroke(1.dp, KtGreen.copy(alpha = 0.25f)) else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            border = if (msg.mine) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)) else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                             modifier = Modifier
                                 .widthIn(max = 290.dp)
                                 .combinedClickable(

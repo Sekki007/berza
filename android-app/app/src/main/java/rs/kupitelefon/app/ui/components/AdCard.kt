@@ -6,15 +6,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,12 +22,13 @@ import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -41,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,18 +49,20 @@ import coil.compose.AsyncImage
 import rs.kupitelefon.app.data.model.AdCard
 import rs.kupitelefon.app.ui.theme.KtBlueVerified
 import rs.kupitelefon.app.ui.theme.KtGreen
-import rs.kupitelefon.app.ui.theme.KtGreenDark
-import rs.kupitelefon.app.ui.theme.KtGreenSoft
 import rs.kupitelefon.app.ui.theme.KtRed
+import rs.kupitelefon.app.ui.theme.KtSemanticColors
 import rs.kupitelefon.app.ui.theme.KtYellow
-import rs.kupitelefon.app.ui.theme.KtYellowSoft
-import rs.kupitelefon.app.ui.theme.KtYellowText
+import rs.kupitelefon.app.ui.theme.LocalIsDarkTheme
+import java.util.Locale
 
 /**
- * Redizajnirana, čista i uravnotežena kartica oglasa za List prikaz:
- * - Puna fotografija sa leve strane od ivice do ivice (bez praznog belog prostora ispod slike)
- * - Jasna hijerarhija: naslov, istaknuta cena + dinarska vrednost, čipovi stanja/baterije/memorije
- * - Uredan donji red sa prodavcem (i verifikacijom) + gradom i vremenom u jednoj ravni
+ * Čista, moderna KP-inspirisana kartica oglasa (OLED Dark & Crisp Light):
+ * - Zaobljena kvadratna fotografija (110dp) sa leve strane
+ * - Desno 4 jasna reda bez šuma:
+ *   1. Naslov + suptilno srce gore desno
+ *   2. Grad · Prodavac ✓
+ *   3. Pregledi (👁️) · Vreme (🕒) · Stanje / BH% bedž
+ *   4. Istaknuta cena (€ + RSD preračun)
  */
 @Composable
 fun AdListCard(
@@ -73,24 +74,28 @@ fun AdListCard(
     showSeller: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
+    val isDark = LocalIsDarkTheme.current
+    val priceColor = KtSemanticColors.priceAccent()
+
     Card(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(
-            width = if (ad.isTop) 1.5.dp else 1.dp,
-            color = if (ad.isTop) KtYellow.copy(alpha = 0.85f) else MaterialTheme.colorScheme.outline,
+            width = if (ad.isTop) 1.25.dp else 0.75.dp,
+            color = if (ad.isTop) KtYellow.copy(alpha = if (isDark) 0.65f else 0.9f) else MaterialTheme.colorScheme.outline,
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.5.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 1.5.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-                .heightIn(min = 134.dp),
+                .padding(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top,
         ) {
-            // Leva puna fotografija (edge-to-edge sa zaobljenim levim uglovima)
+            // Zaobljena kvadratna fotografija (čiste ivice na sve 4 strane)
             AdThumbnail(
                 imageUrl = ad.image,
                 isTop = ad.isTop,
@@ -98,19 +103,18 @@ fun AdListCard(
                 photoCount = ad.photoCount,
                 intentBadge = intentLabel(ad.listingType),
                 modifier = Modifier
-                    .width(126.dp)
-                    .fillMaxHeight(),
+                    .size(110.dp)
+                    .clip(RoundedCornerShape(12.dp)),
             )
 
-            // Desni sadržaj kartice
+            // Desni sadržaj: jasan 4-redni ritam
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight()
-                    .padding(start = 12.dp, end = 10.dp, top = 10.dp, bottom = 9.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
+                    .height(110.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                // Red 1: Naslov + Srce
+                // Red 1: Naslov + čisto srce bez glomaznog kruga
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -119,7 +123,7 @@ fun AdListCard(
                     Text(
                         text = ad.title,
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             fontSize = 14.5.sp,
                             lineHeight = 18.5.sp,
                         ),
@@ -130,95 +134,35 @@ fun AdListCard(
                             .weight(1f)
                             .padding(end = 6.dp),
                     )
-                    FavoriteIconButton(
-                        isFavorite = isFavorite,
-                        onClick = onToggleFavorite,
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                        contentDescription = if (isFavorite) "Ukloni iz omiljenih" else "Dodaj u omiljene",
+                        tint = if (isFavorite) KtRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clickable(onClick = onToggleFavorite),
                     )
                 }
 
-                // Red 2: Cena + RSD preračun
+                // Red 2: Grad · Prodavac ✓
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    if (ad.priceOpen) {
-                        Surface(
-                            color = KtYellowSoft,
-                            shape = RoundedCornerShape(7.dp),
-                            border = BorderStroke(1.dp, KtYellow.copy(alpha = 0.5f)),
-                        ) {
-                            Text(
-                                text = ad.price.ifBlank { "Po dogovoru" },
-                                color = KtYellowText,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            )
-                        }
-                    } else {
+                    if (ad.location.isNotBlank()) {
                         Text(
-                            text = ad.price,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = KtGreen,
+                            text = ad.location,
+                            fontSize = 12.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        if (ad.priceNote.isNotBlank()) {
-                            Text(
-                                text = ad.priceNote,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
                     }
-                }
-
-                // Red 3: Specifikacije (Stanje + Baterija BH + Memorija)
-                val showStoragePill = ad.storage.isNotBlank() && !ad.title.contains(ad.storage, ignoreCase = true)
-                if (ad.conditionState.isNotBlank() || (ad.batteryHealth != null && ad.type == "telefon") || showStoragePill) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (ad.conditionState.isNotBlank()) {
-                            val (bg, fg) = conditionPillColors(ad.conditionState)
-                            MiniPill(text = ad.conditionState, bg = bg, fg = fg)
-                        }
-                        if (ad.batteryHealth != null && ad.type == "telefon") {
-                            val (bhBg, bhFg) = batteryPillColors(ad.batteryHealth)
-                            MiniPill(
-                                text = "BH ${ad.batteryHealth}%",
-                                bg = bhBg,
-                                fg = bhFg,
-                                icon = Icons.Filled.BatteryChargingFull,
-                            )
-                        }
-                        if (showStoragePill) {
-                            MiniPill(
-                                text = ad.storage,
-                                bg = MaterialTheme.colorScheme.surfaceVariant,
-                                fg = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.weight(1f))
-
-                // Red 4: Linija + Prodavac / Lokacija / Vreme
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // Prodavac (levo)
                     if (showSeller && ad.sellerName.isNotBlank()) {
+                        if (ad.location.isNotBlank()) {
+                            Text("·", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -234,45 +178,115 @@ fun AdListCard(
                         ) {
                             Text(
                                 text = ad.sellerName,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             if (ad.sellerVerified) {
                                 Icon(
                                     imageVector = Icons.Filled.Verified,
-                                    contentDescription = "Verifikovan prodavac",
-                                    tint = KtBlueVerified,
-                                    modifier = Modifier.size(13.dp),
+                                    contentDescription = "Verifikovan",
+                                    tint = if (isDark) Color(0xFF60A5FA) else KtBlueVerified,
+                                    modifier = Modifier.size(13.5.dp),
                                 )
                             }
                         }
                     }
+                }
 
-                    // Grad · Vreme (desno)
-                    val locTime = listOf(ad.location, ad.relative).filter { it.isNotBlank() }.joinToString(" · ")
-                    if (locTime.isNotBlank()) {
-                        Spacer(Modifier.width(6.dp))
+                // Red 3: Pregledi · Vreme · Stanje/BH bedž (KP meta linija!)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Visibility,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = formatCompactViews(ad.views),
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    if (ad.relative.isNotBlank()) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
-                            if (ad.location.isNotBlank()) {
-                                Icon(
-                                    imageVector = Icons.Filled.LocationOn,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                                    modifier = Modifier.size(12.dp),
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Filled.Schedule,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(12.5.dp),
+                            )
                             Text(
-                                text = locTime,
+                                text = ad.relative,
+                                fontSize = 11.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+
+                    if (ad.batteryHealth != null && ad.type == "telefon") {
+                        val (bhBg, bhFg) = batteryPillColors(ad.batteryHealth)
+                        MiniPill(
+                            text = "BH ${ad.batteryHealth}%",
+                            bg = bhBg,
+                            fg = bhFg,
+                            icon = Icons.Filled.BatteryChargingFull,
+                        )
+                    } else if (ad.conditionState.isNotBlank()) {
+                        val (bg, fg) = conditionPillColors(ad.conditionState)
+                        MiniPill(text = ad.conditionState, bg = bg, fg = fg)
+                    }
+                }
+
+                // Red 4: Velika jasna cena (€ + RSD)
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    if (ad.priceOpen) {
+                        Surface(
+                            color = KtSemanticColors.amberContainer(),
+                            shape = RoundedCornerShape(6.dp),
+                        ) {
+                            Text(
+                                text = ad.price.ifBlank { "Po dogovoru" },
+                                color = KtSemanticColors.amberContent(),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = ad.price,
+                            fontSize = 17.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = priceColor,
+                            maxLines = 1,
+                        )
+                        if (ad.priceNote.isNotBlank()) {
+                            Text(
+                                text = ad.priceNote,
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(bottom = 1.dp),
                             )
                         }
                     }
@@ -283,7 +297,7 @@ fun AdListCard(
 }
 
 /**
- * Moderna 2-kolonska galerijska kartica za Grid prikaz oglasa.
+ * Moderna 2-kolonska galerijska kartica za Grid prikaz oglasa (OLED Dark & Crisp Light).
  */
 @Composable
 fun AdGridCard(
@@ -294,16 +308,19 @@ fun AdGridCard(
     showSeller: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
+    val isDark = LocalIsDarkTheme.current
+    val priceColor = KtSemanticColors.priceAccent()
+
     Card(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(
-            width = if (ad.isTop) 1.5.dp else 1.dp,
-            color = if (ad.isTop) KtYellow.copy(alpha = 0.85f) else MaterialTheme.colorScheme.outline,
+            width = if (ad.isTop) 1.25.dp else 0.75.dp,
+            color = if (ad.isTop) KtYellow.copy(alpha = if (isDark) 0.65f else 0.9f) else MaterialTheme.colorScheme.outline,
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.5.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 1.5.dp),
     ) {
         Column {
             Box(
@@ -366,7 +383,7 @@ fun AdGridCard(
                 Text(
                     text = ad.title,
                     fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     lineHeight = 17.sp,
                     maxLines = 2,
                     minLines = 2,
@@ -379,7 +396,7 @@ fun AdGridCard(
                         text = ad.price.ifBlank { "Po dogovoru" },
                         fontSize = 16.5.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (ad.priceOpen) KtYellowText else KtGreen,
+                        color = if (ad.priceOpen) KtSemanticColors.amberContent() else priceColor,
                         maxLines = 1,
                     )
                     if (!ad.priceOpen && ad.priceNote.isNotBlank()) {
@@ -411,14 +428,12 @@ fun AdGridCard(
                             Icon(
                                 imageVector = Icons.Filled.Verified,
                                 contentDescription = null,
-                                tint = KtBlueVerified,
+                                tint = if (isDark) Color(0xFF60A5FA) else KtBlueVerified,
                                 modifier = Modifier.size(12.dp),
                             )
                         }
                     }
                 }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -434,7 +449,7 @@ fun AdGridCard(
                             Icon(
                                 imageVector = Icons.Filled.LocationOn,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                                 modifier = Modifier.size(11.dp),
                             )
                         }
@@ -479,11 +494,10 @@ fun AdThumbnail(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-            // Suptilni donji gradijent da bedževi na slici uvek budu čitljivi
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(38.dp)
+                    .height(34.dp)
                     .align(Alignment.BottomCenter)
                     .background(
                         Brush.verticalGradient(
@@ -496,16 +510,15 @@ fun AdThumbnail(
                 imageVector = Icons.Filled.Smartphone,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                modifier = Modifier.size(36.dp),
+                modifier = Modifier.size(34.dp),
             )
         }
 
-        // Gornji levi bedž (TOP ili namera Tražim/Zamena)
         if (isTop || intentBadge.isNotBlank()) {
             Row(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(6.dp),
+                    .padding(5.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 if (isTop) {
@@ -517,9 +530,9 @@ fun AdThumbnail(
                         Text(
                             text = "TOP",
                             color = Color(0xFF1C242B),
-                            fontSize = 9.5.sp,
+                            fontSize = 9.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp),
                         )
                     }
                 }
@@ -531,28 +544,27 @@ fun AdThumbnail(
                         Text(
                             text = intentBadge.uppercase(),
                             color = Color.White,
-                            fontSize = 9.sp,
+                            fontSize = 8.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp),
                         )
                     }
                 }
             }
         }
 
-        // Broj fotografija
         if (photoCount > 1) {
             Surface(
                 color = Color(0xBD0F172A),
                 shape = RoundedCornerShape(99.dp),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(6.dp),
+                    .padding(5.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp),
+                    modifier = Modifier.padding(horizontal = 5.5.dp, vertical = 2.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Filled.PhotoLibrary,
@@ -563,14 +575,13 @@ fun AdThumbnail(
                     Text(
                         text = photoCount.toString(),
                         color = Color.White,
-                        fontSize = 10.sp,
+                        fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
             }
         }
 
-        // PRODATO overlay
         if (isSold) {
             Box(
                 modifier = Modifier
@@ -585,9 +596,9 @@ fun AdThumbnail(
                     Text(
                         text = "PRODATO",
                         color = Color.White,
-                        fontSize = 11.sp,
+                        fontSize = 10.5.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp),
                     )
                 }
             }
@@ -601,10 +612,15 @@ fun FavoriteIconButton(
     onClick: () -> Unit,
     elevated: Boolean = false,
 ) {
+    val isDark = LocalIsDarkTheme.current
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = if (elevated) Color(0xF0FFFFFF) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+        color = when {
+            elevated && isDark -> Color(0xCC161B20)
+            elevated -> Color(0xF0FFFFFF)
+            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+        },
         border = if (elevated) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
         shadowElevation = if (elevated) 2.dp else 0.dp,
         modifier = Modifier.size(30.dp),
@@ -613,7 +629,7 @@ fun FavoriteIconButton(
             Icon(
                 imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
                 contentDescription = if (isFavorite) "Ukloni iz omiljenih" else "Dodaj u omiljene",
-                tint = if (isFavorite) KtRed else Color(0xFF64748B),
+                tint = if (isFavorite) KtRed else if (isDark) Color(0xFFD1D5DB) else Color(0xFF64748B),
                 modifier = Modifier.size(16.dp),
             )
         }
@@ -625,7 +641,7 @@ fun MiniPill(
     text: String,
     bg: Color,
     fg: Color,
-    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    icon: ImageVector? = null,
 ) {
     Surface(
         color = bg,
@@ -634,7 +650,7 @@ fun MiniPill(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
         ) {
             if (icon != null) {
                 Icon(
@@ -647,7 +663,7 @@ fun MiniPill(
             Text(
                 text = text,
                 color = fg,
-                fontSize = 10.5.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
             )
@@ -657,16 +673,17 @@ fun MiniPill(
 
 @Composable
 private fun conditionPillColors(condition: String): Pair<Color, Color> = when {
-    condition.equals("Novo", ignoreCase = true) -> KtGreenSoft to KtGreenDark
-    condition.equals("Kao novo", ignoreCase = true) -> Color(0xFFE0F2FE) to Color(0xFF0369A1)
-    condition.contains("Ošteć", ignoreCase = true) -> Color(0xFFFEE2E2) to Color(0xFFB91C1C)
+    condition.equals("Novo", ignoreCase = true) -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+    condition.equals("Kao novo", ignoreCase = true) -> KtSemanticColors.blueContainer() to KtSemanticColors.blueContent()
+    condition.contains("Ošteć", ignoreCase = true) -> KtSemanticColors.redContainer() to KtSemanticColors.redContent()
     else -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
 }
 
+@Composable
 private fun batteryPillColors(bh: Int): Pair<Color, Color> = when {
-    bh >= 85 -> KtGreenSoft to KtGreenDark
-    bh >= 75 -> Color(0xFFFEF3C7) to Color(0xFFB45309)
-    else -> Color(0xFFFEE2E2) to Color(0xFFB91C1C)
+    bh >= 85 -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+    bh >= 75 -> KtSemanticColors.amberContainer() to KtSemanticColors.amberContent()
+    else -> KtSemanticColors.redContainer() to KtSemanticColors.redContent()
 }
 
 private fun intentLabel(listingType: String): String = when (listingType.lowercase()) {
@@ -674,4 +691,9 @@ private fun intentLabel(listingType: String): String = when (listingType.lowerca
     "trade" -> "Zamena"
     "service" -> "Servis"
     else -> ""
+}
+
+private fun formatCompactViews(views: Int): String = when {
+    views >= 1000 -> String.format(Locale.US, "%.1fK", views / 1000.0).replace(".0K", "K")
+    else -> views.toString()
 }
