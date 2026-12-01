@@ -244,6 +244,31 @@ class KupiTelefonRepository(
         csrfToken = ""
     }
 
+    suspend fun updateProfile(
+        fullName: String,
+        shopName: String,
+        location: String,
+        phone: String,
+        shopBio: String,
+    ): Result<AuthUser> = runCatching {
+        val token = ensureCsrf()
+        val res = api.updateProfile(
+            csrfHeader = token,
+            csrf = token,
+            fullName = fullName.trim(),
+            shopName = shopName.trim(),
+            location = location.trim(),
+            phone = phone.trim(),
+            shopBio = shopBio.trim(),
+        )
+        updateCsrf(res.csrf)
+        if (!res.ok || res.user == null) {
+            throw IllegalStateException(res.message ?: "Čuvanje profila nije uspelo (ažuriraj server sa git pull).")
+        }
+        _currentUser.value = res.user
+        res.user
+    }
+
     suspend fun register(
         fullName: String,
         username: String,

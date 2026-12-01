@@ -120,13 +120,19 @@ function mobileFormatAdDetail(array $ad): array
         if (is_array($user)) {
             $partnerId = (int)($user['id'] ?? 0);
             $ratingSummary = function_exists('getSellerRatingSummary') ? getSellerRatingSummary($partnerId) : ['avg' => 0, 'count' => 0];
+            $logoRaw = trim((string)($user['shop_logo'] ?? ''));
+            $sellerLogoUrl = $logoRaw !== '' ? (str_starts_with($logoRaw, 'http') ? $logoRaw : absoluteUrl($logoRaw)) : null;
+            $sellerPhoneRaw = trim((string)($user['phone'] ?? ''));
+            $sellerPhoneDisplay = ($sellerPhoneRaw !== '' && function_exists('formatPhoneRsDisplay')) ? formatPhoneRsDisplay($sellerPhoneRaw) : $sellerPhoneRaw;
             $seller = [
                 'id' => $partnerId,
                 'name' => trim((string)($user['shop_name'] ?? $user['full_name'] ?? $user['username'] ?? 'Prodavac')),
                 'username' => (string)($user['username'] ?? ''),
                 'shop_slug' => trim((string)($user['shop_slug'] ?? $user['username'] ?? '')),
+                'logo_url' => $sellerLogoUrl,
                 'location' => trim((string)($user['location'] ?? '')),
                 'bio' => trim((string)($user['shop_bio'] ?? '')),
+                'phone_display' => $sellerPhoneDisplay,
                 'verified_phone' => function_exists('isPhoneVerified') ? isPhoneVerified($user) : false,
                 'verified_seller' => !empty($user['is_verified'])
                     || !empty($user['verified_seller'])
@@ -166,19 +172,25 @@ function mobileFormatAdDetail(array $ad): array
         $facts[] = ['label' => 'Grad', 'value' => (string)$ad['location']];
     }
 
-    $contactPhone = trim((string)($ad['contact_phone'] ?? ''));
-    $callUrl = ($contactPhone !== '' && (!function_exists('adAllowsContactChannel') || adAllowsContactChannel($ad, 'phone')))
-        ? (function_exists('adTelHref') ? adTelHref($contactPhone) : ('tel:' . preg_replace('/\s+/', '', $contactPhone)))
+    $contactPhoneRaw = trim((string)($ad['contact_phone'] ?? ''));
+    if ($contactPhoneRaw === '' && isset($user) && is_array($user)) {
+        $contactPhoneRaw = trim((string)($user['phone'] ?? ''));
+    }
+    $contactPhone = ($contactPhoneRaw !== '' && function_exists('formatPhoneRsDisplay'))
+        ? formatPhoneRsDisplay($contactPhoneRaw)
+        : $contactPhoneRaw;
+    $callUrl = ($contactPhoneRaw !== '' && (!function_exists('adAllowsContactChannel') || adAllowsContactChannel($ad, 'phone')))
+        ? (function_exists('adTelHref') ? adTelHref($contactPhoneRaw) : ('tel:' . preg_replace('/\s+/', '', $contactPhoneRaw)))
         : null;
     if ($callUrl === '') {
         $callUrl = null;
     }
-    $viberUrl = ($contactPhone !== '' && function_exists('viberChatLink') && (!function_exists('adAllowsContactChannel') || adAllowsContactChannel($ad, 'viber')))
-        ? (viberChatLink($contactPhone) ?: null)
+    $viberUrl = ($contactPhoneRaw !== '' && function_exists('viberChatLink') && (!function_exists('adAllowsContactChannel') || adAllowsContactChannel($ad, 'viber')))
+        ? (viberChatLink($contactPhoneRaw) ?: null)
         : null;
     $waMsg = 'Zdravo, zainteresovan/a sam za oglas: ' . $card['title'] . ' (' . $card['url'] . ')';
-    $whatsappUrl = ($contactPhone !== '' && function_exists('whatsappLink') && (!function_exists('adAllowsContactChannel') || adAllowsContactChannel($ad, 'whatsapp')))
-        ? (whatsappLink($contactPhone, $waMsg) ?: null)
+    $whatsappUrl = ($contactPhoneRaw !== '' && function_exists('whatsappLink') && (!function_exists('adAllowsContactChannel') || adAllowsContactChannel($ad, 'whatsapp')))
+        ? (whatsappLink($contactPhoneRaw, $waMsg) ?: null)
         : null;
 
     $similar = [];

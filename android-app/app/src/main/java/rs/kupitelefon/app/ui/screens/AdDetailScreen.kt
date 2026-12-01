@@ -405,80 +405,187 @@ fun AdDetailScreen(
                         }
                     }
 
-                    // Seller card (tappable -> Izlog)
-                    if (detail.seller != null) {
+                    // Seller & Visible Contact Phone Card
+                    val visiblePhone = formatPhoneNicely(
+                        detail.contactPhone?.trim().orEmpty()
+                            .ifBlank { detail.seller?.phoneDisplay?.trim().orEmpty() }
+                            .ifBlank { detail.callUrl?.removePrefix("tel:")?.trim().orEmpty() }
+                    )
+
+                    if (detail.seller != null || visiblePhone.isNotBlank()) {
                         item {
                             val seller = detail.seller
+                            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
                             Card(
-                                onClick = { onOpenShop(seller.shopSlug, seller.id) },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 12.dp),
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(46.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primary),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            text = seller.name.firstOrNull()?.uppercase() ?: "P",
-                                            color = MaterialTheme.colorScheme.onPrimary,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 18.sp,
-                                        )
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            Text(
-                                                text = seller.name,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 15.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            if (seller.verifiedSeller) {
-                                                Icon(Icons.Filled.Verified, contentDescription = "Verifikovan", tint = KtBlueVerified, modifier = Modifier.size(16.dp))
-                                            }
-                                        }
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            if (seller.location.isNotBlank()) {
-                                                Text(seller.location, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            }
-                                            if (seller.ratingCount > 0) {
-                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                    Icon(Icons.Filled.Star, contentDescription = null, tint = KtYellow, modifier = Modifier.size(14.dp))
-                                                    Text(
-                                                        text = String.format(Locale.US, "%.1f (%d)", seller.ratingAvg, seller.ratingCount),
-                                                        fontSize = 12.5.sp,
-                                                        fontWeight = FontWeight.SemiBold,
+                                Column {
+                                    if (seller != null) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable { onOpenShop(seller.shopSlug, seller.id) }
+                                                .padding(14.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(48.dp)
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.primary),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                if (!seller.logoUrl.isNullOrBlank()) {
+                                                    AsyncImage(
+                                                        model = seller.logoUrl,
+                                                        contentDescription = seller.name,
+                                                        contentScale = ContentScale.Crop,
+                                                        modifier = Modifier.fillMaxSize(),
                                                     )
+                                                } else {
+                                                    Text(
+                                                        text = seller.name.firstOrNull()?.uppercase() ?: "P",
+                                                        color = MaterialTheme.colorScheme.onPrimary,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        fontSize = 18.sp,
+                                                    )
+                                                }
+                                            }
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                    Text(
+                                                        text = seller.name,
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 15.5.sp,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                    if (seller.verifiedSeller) {
+                                                        Icon(Icons.Filled.Verified, contentDescription = "Verifikovan", tint = KtBlueVerified, modifier = Modifier.size(16.dp))
+                                                    }
+                                                }
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    if (seller.location.isNotBlank()) {
+                                                        Text(seller.location, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    }
+                                                    if (seller.ratingCount > 0) {
+                                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                            Icon(Icons.Filled.Star, contentDescription = null, tint = KtYellow, modifier = Modifier.size(14.dp))
+                                                            Text(
+                                                                text = String.format(Locale.US, "%.1f (%d)", seller.ratingAvg, seller.ratingCount),
+                                                                fontSize = 12.5.sp,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            Surface(
+                                                color = MaterialTheme.colorScheme.primaryContainer,
+                                                shape = RoundedCornerShape(9.dp),
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                ) {
+                                                    Icon(Icons.Filled.Storefront, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(15.dp))
+                                                    Text("Izlog", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                                 }
                                             }
                                         }
                                     }
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        shape = RoundedCornerShape(8.dp),
-                                    ) {
+
+                                    // Vidljiv broj telefona prodavca sa Kopiraj & Pozovi dugmadima
+                                    if (visiblePhone.isNotBlank()) {
+                                        if (seller != null) {
+                                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                                        }
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f))
+                                                .padding(horizontal = 14.dp, vertical = 11.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
                                         ) {
-                                            Icon(Icons.Filled.Storefront, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(15.dp))
-                                            Text("Izlog", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clickable {
+                                                        val dialTarget = detail.callUrl ?: "tel:${visiblePhone.replace(" ", "")}"
+                                                        ExternalActions.dial(context, dialTarget)
+                                                    },
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(36.dp)
+                                                        .clip(CircleShape)
+                                                        .background(KtGreen),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    Icon(Icons.Filled.Call, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                                }
+                                                Column {
+                                                    Text(
+                                                        text = "Kontakt telefon",
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
+                                                    Text(
+                                                        text = visiblePhone,
+                                                        fontSize = 17.sp,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        letterSpacing = 0.3.sp,
+                                                    )
+                                                }
+                                            }
+
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Surface(
+                                                    onClick = {
+                                                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(visiblePhone))
+                                                        onShowMessage("Broj $visiblePhone je kopiran.")
+                                                    },
+                                                    shape = RoundedCornerShape(9.dp),
+                                                    color = MaterialTheme.colorScheme.surface,
+                                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                                ) {
+                                                    Text(
+                                                        text = "Kopiraj",
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                                    )
+                                                }
+                                                Surface(
+                                                    onClick = {
+                                                        val dialTarget = detail.callUrl ?: "tel:${visiblePhone.replace(" ", "")}"
+                                                        ExternalActions.dial(context, dialTarget)
+                                                    },
+                                                    shape = RoundedCornerShape(9.dp),
+                                                    color = KtGreen,
+                                                ) {
+                                                    Text(
+                                                        text = "Pozovi",
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color.White,
+                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -655,5 +762,21 @@ private fun FullscreenGalleryDialog(
                 )
             }
         }
+    }
+}
+
+private fun formatPhoneNicely(raw: String): String {
+    val clean = raw.trim()
+    if (clean.isBlank()) return ""
+    val digits = clean.filter(Char::isDigit)
+    val local = when {
+        digits.startsWith("381") && digits.length >= 11 -> "0" + digits.drop(3)
+        digits.startsWith("00381") && digits.length >= 13 -> "0" + digits.drop(5)
+        else -> digits
+    }
+    return when {
+        local.startsWith("06") && local.length == 10 -> "${local.substring(0, 3)} ${local.substring(3, 6)} ${local.substring(6)}"
+        local.startsWith("06") && local.length == 9 -> "${local.substring(0, 3)} ${local.substring(3, 6)} ${local.substring(6)}"
+        else -> clean
     }
 }

@@ -97,6 +97,19 @@ interface KupiTelefonApi {
     ): AuthResponse
 
     @FormUrlEncoded
+    @POST("api/mobile_auth.php")
+    suspend fun updateProfile(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "update_profile",
+        @Field("full_name") fullName: String,
+        @Field("shop_name") shopName: String,
+        @Field("location") location: String,
+        @Field("phone") phone: String,
+        @Field("shop_bio") shopBio: String,
+    ): AuthResponse
+
+    @FormUrlEncoded
     @POST("api/mobile_register.php")
     suspend fun register(
         @Header("X-CSRF-Token") csrfHeader: String,

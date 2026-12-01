@@ -287,6 +287,7 @@ fun KupiTelefonRoot(
                         onOpenMyAds = { navController.navigate(Routes.MY_ADS) },
                         onOpenFavorites = { navController.navigate(Routes.FAVORITES) },
                         onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
+                        onOpenMessages = { navController.navigate(Routes.INBOX) },
                         onOpenMyShop = { slug, sellerId -> navController.navigate(Routes.shop(slug, sellerId)) },
                         onShowMessage = ::showMessage,
                     )
