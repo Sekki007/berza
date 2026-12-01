@@ -97,10 +97,15 @@ data class SellerInfo(
     val name: String = "",
     val username: String = "",
     @SerialName("shop_slug") val shopSlug: String = "",
+    @SerialName("shop_url") val shopUrl: String = "",
+    @SerialName("logo_url") val logoUrl: String? = null,
+    @SerialName("cover_url") val coverUrl: String? = null,
     val location: String = "",
     val bio: String = "",
+    @SerialName("phone_display") val phoneDisplay: String = "",
     @SerialName("verified_phone") val verifiedPhone: Boolean = false,
     @SerialName("verified_seller") val verifiedSeller: Boolean = false,
+    @SerialName("is_business") val isBusiness: Boolean = false,
     @SerialName("rating_avg") val ratingAvg: Double = 0.0,
     @SerialName("rating_count") val ratingCount: Int = 0,
     @SerialName("call_url") val callUrl: String? = null,
@@ -160,10 +165,20 @@ data class ShopCounts(
 )
 
 @Serializable
+data class ShopCategoryItem(
+    val id: String = "",
+    val slug: String = "",
+    val name: String = "",
+    val count: Int = 0,
+)
+
+@Serializable
 data class ShopResponse(
     val ok: Boolean = false,
     val seller: SellerInfo? = null,
     val counts: ShopCounts = ShopCounts(),
+    val brands: List<String> = emptyList(),
+    @SerialName("shop_categories") val shopCategories: List<ShopCategoryItem> = emptyList(),
     val items: List<AdCard> = emptyList(),
     val page: Int = 1,
     val total: Int = 0,

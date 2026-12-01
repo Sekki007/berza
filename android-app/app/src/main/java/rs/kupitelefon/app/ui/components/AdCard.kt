@@ -70,6 +70,7 @@ fun AdListCard(
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     onSellerClick: (() -> Unit)? = null,
+    showSeller: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     Card(
@@ -217,7 +218,7 @@ fun AdListCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // Prodavac (levo)
-                    if (ad.sellerName.isNotBlank()) {
+                    if (showSeller && ad.sellerName.isNotBlank()) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -290,6 +291,7 @@ fun AdGridCard(
     isFavorite: Boolean,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
+    showSeller: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     Card(
@@ -391,7 +393,7 @@ fun AdGridCard(
                     }
                 }
 
-                if (ad.sellerName.isNotBlank()) {
+                if (showSeller && ad.sellerName.isNotBlank()) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(3.dp),

@@ -165,6 +165,9 @@ class KupiTelefonRepository(
         sellerId: Int?,
         type: String = "",
         query: String = "",
+        brand: String = "",
+        cat: String = "",
+        sort: String = "newest",
         page: Int = 1,
     ): Result<ShopResponse> = runCatching {
         val res = api.getShop(
@@ -172,6 +175,9 @@ class KupiTelefonRepository(
             sellerId = sellerId?.takeIf { it > 0 },
             type = type.ifBlank { null },
             query = query.ifBlank { null },
+            brand = brand.ifBlank { null },
+            cat = cat.ifBlank { null },
+            sort = sort.ifBlank { null },
             page = page,
         )
         updateCsrf(res.csrf)

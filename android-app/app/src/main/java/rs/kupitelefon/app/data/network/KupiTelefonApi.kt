@@ -60,6 +60,9 @@ interface KupiTelefonApi {
         @Query("seller_id") sellerId: Int? = null,
         @Query("type") type: String? = null,
         @Query("q") query: String? = null,
+        @Query("brand") brand: String? = null,
+        @Query("cat") cat: String? = null,
+        @Query("sort") sort: String? = null,
         @Query("page") page: Int = 1,
     ): ShopResponse
 

@@ -27,8 +27,8 @@ android {
         applicationId = "rs.kupitelefon.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 17
-        versionName = "2.2.0"
+        versionCode = 18
+        versionName = "2.3.0"
 
         buildConfigField("String", "API_BASE_URL", "\"https://kupitelefon.rs/\"")
         buildConfigField("boolean", "FCM_CONFIGURED", hasGoogleServices.toString())
