@@ -257,6 +257,15 @@ data class SendMessageResponse(
 )
 
 @Serializable
+data class DeleteMessageResponse(
+    val ok: Boolean = false,
+    val deleted: Int = 0,
+    val unread: Int = 0,
+    @SerialName("unread_notifications") val unreadNotifications: Int = 0,
+    val error: String? = null,
+)
+
+@Serializable
 data class UnreadResponse(
     val ok: Boolean = false,
     val unread: Int = 0,

@@ -161,6 +161,35 @@ interface KupiTelefonApi {
         @Field("message") message: String,
     ): SendMessageResponse
 
+    @FormUrlEncoded
+    @POST("api/messages.php")
+    suspend fun deleteThread(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "delete_thread",
+        @Field("ad_id") adId: Int,
+        @Field("partner_id") partnerId: Int,
+    ): rs.kupitelefon.app.data.model.DeleteMessageResponse
+
+    @FormUrlEncoded
+    @POST("poruke.php")
+    suspend fun deleteThreadWebFallback(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "delete_thread",
+        @Field("ad_id") adId: Int,
+        @Field("with_user_id") withUserId: Int,
+    ): retrofit2.Response<okhttp3.ResponseBody>
+
+    @FormUrlEncoded
+    @POST("api/messages.php")
+    suspend fun deleteMessage(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "delete_message",
+        @Field("message_id") messageId: Int,
+    ): rs.kupitelefon.app.data.model.DeleteMessageResponse
+
     @GET("api/messages.php")
     suspend fun getUnreadCounts(
         @Query("action") action: String = "unread",

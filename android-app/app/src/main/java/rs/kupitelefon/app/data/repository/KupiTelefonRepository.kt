@@ -312,6 +312,49 @@ class KupiTelefonRepository(
         res.message ?: throw IllegalStateException("Poruka nije poslata.")
     }
 
+    suspend fun deleteThread(adId: Int, partnerId: Int): Result<Unit> = runCatching {
+        val token = ensureCsrf()
+        val apiAttempt = runCatching {
+            api.deleteThread(
+                csrfHeader = token,
+                csrf = token,
+                adId = adId,
+                partnerId = partnerId,
+            )
+        }
+        val res = apiAttempt.getOrNull()
+        if (res != null && res.ok) {
+            _unreadMessages.value = res.unread
+            _unreadNotifications.value = res.unreadNotifications
+            return@runCatching
+        }
+        // Fallback na postojeći /poruke.php POST ako server još nije povukao novi api/messages.php
+        val fallback = api.deleteThreadWebFallback(
+            csrfHeader = token,
+            csrf = token,
+            adId = adId,
+            withUserId = partnerId,
+        )
+        if (!fallback.isSuccessful) {
+            throw IllegalStateException("Brisanje razgovora nije uspelo.")
+        }
+        refreshUnreadCounts()
+    }
+
+    suspend fun deleteMessage(messageId: Int): Result<Unit> = runCatching {
+        val token = ensureCsrf()
+        val res = api.deleteMessage(
+            csrfHeader = token,
+            csrf = token,
+            messageId = messageId,
+        )
+        if (!res.ok) {
+            throw IllegalStateException("Brisanje pojedinačne poruke zahteva ažuriranje servera (git pull).")
+        }
+        _unreadMessages.value = res.unread
+        _unreadNotifications.value = res.unreadNotifications
+    }
+
     suspend fun getMyAds(filter: String = "all"): Result<MyAdsResponse> = runCatching {
         val res = api.getMyAds(filter)
         updateCsrf(res.csrf)

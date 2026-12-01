@@ -275,6 +275,7 @@ fun KupiTelefonRoot(
                             navController.navigate(Routes.chat(adId, partnerId, partnerName, adTitle))
                         },
                         onRequireLogin = { navController.navigate(Routes.LOGIN) },
+                        onShowMessage = ::showMessage,
                     )
                 }
 

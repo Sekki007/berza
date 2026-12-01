@@ -1584,6 +1584,30 @@ function deleteThread(int $userId, int $adId, int $partnerId): int
     return $deleted;
 }
 
+function deleteMessageById(int $userId, int $messageId): bool
+{
+    if ($userId <= 0 || $messageId <= 0) {
+        return false;
+    }
+    $messages = readJsonFile('messages.json');
+    $found = false;
+    $kept = [];
+    foreach ($messages as $msg) {
+        $id = (int)($msg['id'] ?? 0);
+        $from = (int)($msg['from_user_id'] ?? 0);
+        $to = (int)($msg['to_user_id'] ?? 0);
+        if ($id === $messageId && ($from === $userId || $to === $userId)) {
+            $found = true;
+            continue;
+        }
+        $kept[] = $msg;
+    }
+    if ($found) {
+        writeJsonFile('messages.json', $kept);
+    }
+    return $found;
+}
+
 function saveMessage(array $payload): ?int
 {
     $from = (int)($payload['from_user_id'] ?? 0);

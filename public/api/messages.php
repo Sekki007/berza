@@ -87,6 +87,45 @@ if ($action === 'send' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     ]);
 }
 
+if ($action === 'delete_thread' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!verifyCsrf()) {
+        jsonOut(['ok' => false, 'error' => 'csrf'], 403);
+    }
+    $adId = (int)($_POST['ad_id'] ?? 0);
+    $partnerId = (int)($_POST['partner_id'] ?? $_POST['with_user_id'] ?? 0);
+    if ($adId <= 0 || $partnerId <= 0) {
+        jsonOut(['ok' => false, 'error' => 'invalid'], 400);
+    }
+    $deleted = deleteThread($userId, $adId, $partnerId);
+    if (function_exists('markMessageNotificationsRead')) {
+        markMessageNotificationsRead($userId, $adId, $partnerId);
+    }
+    jsonOut([
+        'ok' => true,
+        'deleted' => $deleted,
+        'unread' => getUnreadMessageCount($userId),
+        'unread_notifications' => getUnreadNotificationCount($userId),
+    ]);
+}
+
+if ($action === 'delete_message' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!verifyCsrf()) {
+        jsonOut(['ok' => false, 'error' => 'csrf'], 403);
+    }
+    $messageId = (int)($_POST['message_id'] ?? $_POST['id'] ?? 0);
+    if ($messageId <= 0) {
+        jsonOut(['ok' => false, 'error' => 'invalid'], 400);
+    }
+    $deleted = function_exists('deleteMessageById') ? deleteMessageById($userId, $messageId) : false;
+    jsonOut([
+        'ok' => $deleted,
+        'deleted' => $deleted ? 1 : 0,
+        'error' => $deleted ? null : 'not_found',
+        'unread' => getUnreadMessageCount($userId),
+        'unread_notifications' => getUnreadNotificationCount($userId),
+    ], $deleted ? 200 : 404);
+}
+
 if ($action === 'threads') {
     $threads = getMessageThreads($userId);
     jsonOut([
