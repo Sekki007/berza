@@ -310,6 +310,39 @@ data class NotificationsResponse(
 )
 
 @Serializable
+data class CatalogVariant(
+    val id: String = "",
+    val storage: String = "",
+)
+
+@Serializable
+data class CatalogModel(
+    val id: String = "",
+    val brand: String = "",
+    val name: String = "",
+    val label: String = "",
+    val variants: List<CatalogVariant> = emptyList(),
+    val colors: List<String> = emptyList(),
+    val ram: String = "",
+    @SerialName("device_type") val deviceType: String = "phone",
+    val source: String = "catalog",
+)
+
+@Serializable
+data class KeyLabelOption(
+    val key: String = "",
+    val label: String = "",
+)
+
+@Serializable
+data class PartsKindOption(
+    val key: String = "",
+    val label: String = "",
+    @SerialName("category_group") val categoryGroup: String = "other_parts",
+    @SerialName("equipment_type") val equipmentType: String = "",
+)
+
+@Serializable
 data class CreateAdBootstrapResponse(
     val ok: Boolean = false,
     val csrf: String = "",
@@ -317,7 +350,23 @@ data class CreateAdBootstrapResponse(
     val brands: List<String> = emptyList(),
     val cities: List<String> = emptyList(),
     val storages: List<String> = listOf("64GB", "128GB", "256GB", "512GB", "1TB"),
+    @SerialName("ram_options") val ramOptions: List<String> = listOf("4GB", "6GB", "8GB", "12GB", "16GB"),
     val conditions: List<String> = listOf("Novo", "Kao novo", "Polovno", "Oštećeno/Za delove"),
+    @SerialName("parts_conditions") val partsConditions: List<String> = listOf("Novo", "Polovno"),
+    @SerialName("sim_statuses") val simStatuses: List<String> = listOf("SIM Free", "Zaključan na mrežu", "Dual SIM/eSIM"),
+    @SerialName("originality_options") val originalityOptions: List<String> = listOf("Original", "Kopija/A klasa", "Univerzalno", "Ne znam"),
+    @SerialName("device_types") val deviceTypes: List<KeyLabelOption> = emptyList(),
+    val accessories: List<KeyLabelOption> = emptyList(),
+    @SerialName("parts_kinds") val partsKinds: List<PartsKindOption> = emptyList(),
+    @SerialName("service_types") val serviceTypes: List<KeyLabelOption> = emptyList(),
+    @SerialName("service_extras") val serviceExtras: List<KeyLabelOption> = emptyList(),
+    val catalog: List<CatalogModel> = emptyList(),
+    @SerialName("db_models") val dbModels: List<CatalogModel> = emptyList(),
+    @SerialName("eur_rsd_rate") val eurRsdRate: Double = 117.0,
+    @SerialName("user_phone") val userPhone: String = "",
+    @SerialName("user_location") val userLocation: String = "",
+    @SerialName("can_post_service") val canPostService: Boolean = true,
+    @SerialName("shop_categories") val shopCategories: List<KeyLabelOption> = emptyList(),
     val error: String? = null,
 )
 

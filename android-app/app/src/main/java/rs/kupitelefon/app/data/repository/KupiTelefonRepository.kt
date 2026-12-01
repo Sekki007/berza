@@ -357,10 +357,32 @@ class KupiTelefonRepository(
         batteryHealth: Int?,
         price: String,
         priceOpen: Boolean,
+        currency: String = "eur",
         location: String,
         contactPhone: String,
         description: String,
         imageUris: List<Uri>,
+        phoneModelId: String = "",
+        phoneVariantId: String = "",
+        deviceType: String = "phone",
+        ram: String = "",
+        color: String = "",
+        simStatus: String = "",
+        hasWarranty: Boolean = false,
+        warrantyMonths: String = "",
+        accessories: List<String> = emptyList(),
+        tradeFor: String = "",
+        partsKind: String = "",
+        categoryGroup: String = "",
+        equipmentType: String = "",
+        compatibleModels: String = "",
+        originality: String = "",
+        serviceTypes: List<String> = emptyList(),
+        supportedBrands: List<String> = emptyList(),
+        serviceExtras: List<String> = emptyList(),
+        hasWorkWarranty: Boolean = false,
+        workWarrantyMonths: String = "",
+        shopCategoryId: String = "",
     ): Result<CreateAdResponse> = runCatching {
         val token = ensureCsrf()
         fun part(v: String): RequestBody = v.toRequestBody("text/plain".toMediaType())
@@ -377,10 +399,39 @@ class KupiTelefonRepository(
             put("condition_state", part(conditionState.trim()))
             if (batteryHealth != null) put("battery_health", part(batteryHealth.toString()))
             put("price", part(if (priceOpen) "" else price.trim()))
-            put("price_type", part(if (priceOpen) "open" else "fixed"))
+            put("price_type", part(if (priceOpen) "negotiable" else "fixed"))
+            put("currency", part(currency.lowercase()))
             put("location", part(location.trim()))
             put("contact_phone", part(contactPhone.trim()))
             put("description", part(description.trim()))
+            put("device_type", part(deviceType.ifBlank { "phone" }))
+
+            if (phoneModelId.isNotBlank()) put("phone_model_id", part(phoneModelId))
+            if (phoneVariantId.isNotBlank()) put("phone_variant_id", part(phoneVariantId))
+            if (ram.isNotBlank()) put("ram", part(ram))
+            if (color.isNotBlank()) put("color", part(color.trim()))
+            if (simStatus.isNotBlank()) put("sim_status", part(simStatus))
+            if (hasWarranty) {
+                put("has_warranty", part("1"))
+                if (warrantyMonths.isNotBlank()) put("warranty_months", part(warrantyMonths.trim()))
+            }
+            if (accessories.isNotEmpty()) put("accessories", part(accessories.joinToString(",")))
+            if (tradeFor.isNotBlank()) put("trade_for", part(tradeFor.trim()))
+
+            if (partsKind.isNotBlank()) put("parts_kind", part(partsKind))
+            if (categoryGroup.isNotBlank()) put("category_group", part(categoryGroup))
+            if (equipmentType.isNotBlank()) put("equipment_type", part(equipmentType))
+            if (compatibleModels.isNotBlank()) put("compatible_models", part(compatibleModels.trim()))
+            if (originality.isNotBlank()) put("originality", part(originality))
+
+            if (serviceTypes.isNotEmpty()) put("service_types", part(serviceTypes.joinToString(",")))
+            if (supportedBrands.isNotEmpty()) put("supported_brands", part(supportedBrands.joinToString(",")))
+            if (serviceExtras.isNotEmpty()) put("service_extras", part(serviceExtras.joinToString(",")))
+            if (hasWorkWarranty) {
+                put("has_work_warranty", part("1"))
+                if (workWarrantyMonths.isNotBlank()) put("work_warranty_months", part(workWarrantyMonths.trim()))
+            }
+            if (shopCategoryId.isNotBlank()) put("shop_category_id", part(shopCategoryId))
         }
 
         val parts = imageUris.mapIndexedNotNull { idx, uri ->
