@@ -10,9 +10,12 @@ mobile/android/keystore/
 mobile/android/keystore.properties
 mobile/android/app/google-services.json
 android-app/.gradle/
+android-app/.kotlin/
 android-app/build/
 android-app/app/build/
+android-app/dist/
 android-app/local.properties
+android-app/keystore/
 android-app/keystore.properties
 android-app/app/google-services.json
 mobile/dist/
