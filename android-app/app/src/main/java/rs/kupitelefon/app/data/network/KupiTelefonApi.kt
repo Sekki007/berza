@@ -225,6 +225,100 @@ interface KupiTelefonApi {
         @Field("ad_id") adId: Int,
     ): ToggleSoldResponse
 
+    @FormUrlEncoded
+    @POST("api/mobile_my_ads.php")
+    suspend fun toggleAdActive(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "toggle_active",
+        @Field("ad_id") adId: Int,
+    ): rs.kupitelefon.app.data.model.ToggleActiveResponse
+
+    @FormUrlEncoded
+    @POST("api/mobile_my_ads.php")
+    suspend fun quickEditAd(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "quick_edit",
+        @Field("ad_id") adId: Int,
+        @Field("title") title: String,
+        @Field("price") price: String,
+        @Field("price_type") priceType: String,
+        @Field("currency") currency: String,
+        @Field("condition_state") conditionState: String,
+        @Field("description") description: String,
+    ): rs.kupitelefon.app.data.model.QuickEditAdResponse
+
+    @FormUrlEncoded
+    @POST("api/mobile_my_ads.php")
+    suspend fun renewAd(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "renew",
+        @Field("ad_id") adId: Int,
+    ): rs.kupitelefon.app.data.model.RenewAdResponse
+
+    @FormUrlEncoded
+    @POST("api/mobile_my_ads.php")
+    suspend fun deleteMyAd(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "delete",
+        @Field("ad_id") adId: Int,
+    ): rs.kupitelefon.app.data.model.DeleteAdResponse
+
+    @GET("api/mobile_saved_searches.php")
+    suspend fun getSavedSearches(): rs.kupitelefon.app.data.model.SavedSearchesResponse
+
+    @FormUrlEncoded
+    @POST("api/mobile_saved_searches.php")
+    suspend fun createSavedSearch(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "create",
+        @Field("name") name: String,
+        @Field("q") query: String,
+        @Field("type") type: String,
+        @Field("listing_type") listingType: String,
+        @Field("brand") brand: String,
+        @Field("location") location: String,
+        @Field("condition") condition: String,
+        @Field("min_price") minPrice: String,
+        @Field("max_price") maxPrice: String,
+        @Field("min_battery") minBattery: String,
+    ): rs.kupitelefon.app.data.model.SavedSearchMutationResponse
+
+    @FormUrlEncoded
+    @POST("api/mobile_saved_searches.php")
+    suspend fun toggleSavedSearchAlert(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "toggle_alert",
+        @Field("id") id: Int,
+        @Field("alert_enabled") alertEnabled: String,
+    ): rs.kupitelefon.app.data.model.SavedSearchMutationResponse
+
+    @FormUrlEncoded
+    @POST("api/mobile_saved_searches.php")
+    suspend fun deleteSavedSearch(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "delete",
+        @Field("id") id: Int,
+    ): rs.kupitelefon.app.data.model.SavedSearchMutationResponse
+
+    @GET("api/mobile_price_estimate.php")
+    suspend fun getPriceEstimateBootstrap(): rs.kupitelefon.app.data.model.PriceEstimateBootstrapResponse
+
+    @GET("api/mobile_price_estimate.php")
+    suspend fun calculatePriceEstimate(
+        @Query("model") modelId: String,
+        @Query("storage") storage: String? = null,
+        @Query("condition") condition: String = "like",
+        @Query("battery") battery: String = "unknown",
+        @Query("adj") adj: String? = null,
+    ): rs.kupitelefon.app.data.model.PriceEstimateResultResponse
+
     @GET("api/mobile_notifications.php")
     suspend fun getNotifications(): NotificationsResponse
 

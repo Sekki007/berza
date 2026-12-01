@@ -5,6 +5,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -554,59 +556,98 @@ fun ChatScreen(
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 6.dp,
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .imePadding()
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .imePadding(),
                 ) {
-                    OutlinedTextField(
-                        value = draft,
-                        onValueChange = { draft = it },
-                        placeholder = { Text("Napiši poruku…") },
-                        maxLines = 4,
-                        shape = RoundedCornerShape(22.dp),
-                        modifier = Modifier.weight(1f),
-                    )
-                    Surface(
-                        onClick = {
-                            val text = draft.trim()
-                            if (text.isEmpty() || isSending) return@Surface
-                            scope.launch {
-                                isSending = true
-                                repository.sendMessage(adId, partnerId, text)
-                                    .onSuccess { msg ->
-                                        draft = ""
-                                        if (messages.none { it.id == msg.id }) {
-                                            messages = messages + msg
-                                            lastId = maxOf(lastId, msg.id)
-                                        }
-                                    }
-                                    .onFailure { onShowMessage(repository.parseError(it)) }
-                                isSending = false
-                            }
-                        },
-                        shape = CircleShape,
-                        color = KtGreen,
-                        modifier = Modifier.size(48.dp),
+                    val quickReplies = remember {
+                        listOf(
+                            "Da, telefon je dostupan.",
+                            "Cena je fiksna.",
+                            "Može lično preuzimanje ili slanje kurirskom.",
+                            "Nisam zainteresovan za zamenu.",
+                            "Pozovite me na broj iz oglasa.",
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            if (isSending) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    color = Color.White,
-                                    strokeWidth = 2.dp,
+                        quickReplies.forEach { reply ->
+                            Surface(
+                                shape = RoundedCornerShape(99.dp),
+                                color = KtGreenSoft.copy(alpha = 0.7f),
+                                border = BorderStroke(1.dp, KtGreen.copy(alpha = 0.35f)),
+                                modifier = Modifier.clickable { draft = reply },
+                            ) {
+                                Text(
+                                    text = reply,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = rs.kupitelefon.app.ui.theme.KtGreenDark,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                 )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Send,
-                                    contentDescription = "Pošalji",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp),
-                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = draft,
+                            onValueChange = { draft = it },
+                            placeholder = { Text("Napiši poruku…") },
+                            maxLines = 4,
+                            shape = RoundedCornerShape(22.dp),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Surface(
+                            onClick = {
+                                val text = draft.trim()
+                                if (text.isEmpty() || isSending) return@Surface
+                                scope.launch {
+                                    isSending = true
+                                    repository.sendMessage(adId, partnerId, text)
+                                        .onSuccess { msg ->
+                                            draft = ""
+                                            if (messages.none { it.id == msg.id }) {
+                                                messages = messages + msg
+                                                lastId = maxOf(lastId, msg.id)
+                                            }
+                                        }
+                                        .onFailure { onShowMessage(repository.parseError(it)) }
+                                    isSending = false
+                                }
+                            },
+                            shape = CircleShape,
+                            color = KtGreen,
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                if (isSending) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        color = Color.White,
+                                        strokeWidth = 2.dp,
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.Send,
+                                        contentDescription = "Pošalji",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
                             }
                         }
                     }

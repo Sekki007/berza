@@ -33,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.ViewAgenda
@@ -452,6 +453,64 @@ fun FeedScreen(
                             modifier = Modifier.size(18.dp),
                         )
                     }
+                }
+            }
+        }
+
+        // Brzo čuvanje aktivne pretrage za obaveštenja
+        if (filters.query.isNotBlank() || filters.activeFilterCount > 0) {
+            val currentUser by repository.currentUser.collectAsState()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    onClick = {
+                        if (currentUser == null) {
+                            onShowMessage("Prijavi se u Moj nalog da sačuvaš pretragu za obaveštenja.")
+                        } else {
+                            scope.launch {
+                                repository.createSavedSearch(filters)
+                                    .onSuccess { msg -> onShowMessage(msg) }
+                                    .onFailure { err -> onShowMessage(repository.parseError(err)) }
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.NotificationsActive,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = "Sačuvaj ovu pretragu (alarm)",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
+                TextButton(
+                    onClick = {
+                        searchInput = ""
+                        filters = FeedFilters()
+                    },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                ) {
+                    Text("Poništi", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

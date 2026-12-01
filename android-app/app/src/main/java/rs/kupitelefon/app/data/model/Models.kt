@@ -92,6 +92,9 @@ data class AdCard(
     @SerialName("seller_name") val sellerName: String = "",
     @SerialName("seller_shop_slug") val sellerShopSlug: String = "",
     @SerialName("seller_verified") val sellerVerified: Boolean = false,
+    val description: String = "",
+    @SerialName("price_raw") val priceRaw: Int = 0,
+    val currency: String = "eur",
 )
 
 @Serializable
@@ -314,6 +317,7 @@ data class MyAdsCounts(
     val active: Int = 0,
     val sold: Int = 0,
     val inactive: Int = 0,
+    @SerialName("total_views") val totalViews: Int = 0,
 )
 
 @Serializable
@@ -321,6 +325,9 @@ data class MyAdsResponse(
     val ok: Boolean = false,
     val items: List<AdCard> = emptyList(),
     val counts: MyAdsCounts = MyAdsCounts(),
+    val brands: List<String> = emptyList(),
+    @SerialName("renewal_credits") val renewalCredits: Int = 0,
+    @SerialName("user_credits") val userCredits: Int = 0,
     val csrf: String = "",
     val error: String? = null,
 )
@@ -331,6 +338,134 @@ data class ToggleSoldResponse(
     val sold: Boolean = false,
     val ad: AdCard? = null,
     val csrf: String = "",
+)
+
+@Serializable
+data class ToggleActiveResponse(
+    val ok: Boolean = false,
+    val active: Boolean = true,
+    val ad: AdCard? = null,
+    val csrf: String = "",
+    val message: String? = null,
+)
+
+@Serializable
+data class QuickEditAdResponse(
+    val ok: Boolean = false,
+    val ad: AdCard? = null,
+    val csrf: String = "",
+    val message: String? = null,
+    val error: String? = null,
+)
+
+@Serializable
+data class RenewAdResponse(
+    val ok: Boolean = false,
+    val cost: Int = 0,
+    val ad: AdCard? = null,
+    @SerialName("user_credits") val userCredits: Int = 0,
+    val csrf: String = "",
+    val message: String? = null,
+    val error: String? = null,
+)
+
+@Serializable
+data class DeleteAdResponse(
+    val ok: Boolean = false,
+    val deleted: Boolean = false,
+    val csrf: String = "",
+    val message: String? = null,
+)
+
+@Serializable
+data class SavedSearchItem(
+    val id: Int = 0,
+    val name: String = "",
+    val summary: String = "",
+    @SerialName("alert_enabled") val alertEnabled: Boolean = true,
+    @SerialName("match_count") val matchCount: Int = 0,
+    val q: String = "",
+    val type: String = "",
+    val brand: String = "",
+    val location: String = "",
+    val condition: String = "",
+    @SerialName("min_price") val minPrice: String = "",
+    @SerialName("max_price") val maxPrice: String = "",
+    @SerialName("min_battery") val minBattery: String = "",
+    @SerialName("created_at") val createdAt: String = "",
+    val relative: String = "",
+)
+
+@Serializable
+data class SavedSearchesResponse(
+    val ok: Boolean = false,
+    val items: List<SavedSearchItem> = emptyList(),
+    val csrf: String = "",
+    val error: String? = null,
+)
+
+@Serializable
+data class SavedSearchMutationResponse(
+    val ok: Boolean = false,
+    val item: SavedSearchItem? = null,
+    @SerialName("alert_enabled") val alertEnabled: Boolean = true,
+    val deleted: Boolean = false,
+    val csrf: String = "",
+    val message: String? = null,
+    val error: String? = null,
+)
+
+@Serializable
+data class PriceEstimateModelOption(
+    val id: String = "",
+    val brand: String = "",
+    val name: String = "",
+    val label: String = "",
+    val count: Int = 0,
+    val storages: List<String> = emptyList(),
+)
+
+@Serializable
+data class PriceEstimateAdjustment(
+    val key: String = "",
+    val label: String = "",
+    val group: String = "extra",
+    val pct: Int = 0,
+)
+
+@Serializable
+data class PriceEstimateBootstrapResponse(
+    val ok: Boolean = false,
+    val models: List<PriceEstimateModelOption> = emptyList(),
+    val conditions: List<KeyLabelOption> = emptyList(),
+    @SerialName("battery_bands") val batteryBands: List<KeyLabelOption> = emptyList(),
+    val adjustments: List<PriceEstimateAdjustment> = emptyList(),
+    @SerialName("eur_rsd_rate") val eurRsdRate: Double = 117.0,
+)
+
+@Serializable
+data class PriceEstimateLine(
+    val label: String = "",
+    val value: String = "",
+)
+
+@Serializable
+data class PriceEstimateResultResponse(
+    val ok: Boolean = false,
+    @SerialName("model_label") val modelLabel: String = "",
+    val storage: String = "",
+    @SerialName("mixed_storage") val mixedStorage: Boolean = false,
+    val value: Int = 0,
+    val low: Int = 0,
+    val high: Int = 0,
+    @SerialName("quick_sale") val quickSale: Int = 0,
+    val count: Int = 0,
+    val confidence: String = "",
+    @SerialName("eur_rsd_rate") val eurRsdRate: Double = 117.0,
+    val lines: List<PriceEstimateLine> = emptyList(),
+    val similar: List<AdCard> = emptyList(),
+    val reason: String? = null,
+    val message: String? = null,
 )
 
 @Serializable

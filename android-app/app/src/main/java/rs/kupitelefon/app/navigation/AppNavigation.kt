@@ -56,7 +56,9 @@ import rs.kupitelefon.app.ui.screens.InboxScreen
 import rs.kupitelefon.app.ui.screens.LoginScreen
 import rs.kupitelefon.app.ui.screens.MyAdsScreen
 import rs.kupitelefon.app.ui.screens.NotificationsScreen
+import rs.kupitelefon.app.ui.screens.PriceEstimateScreen
 import rs.kupitelefon.app.ui.screens.RegisterScreen
+import rs.kupitelefon.app.ui.screens.SavedSearchesScreen
 import rs.kupitelefon.app.ui.screens.ShopScreen
 
 object Routes {
@@ -69,6 +71,8 @@ object Routes {
     const val REGISTER = "register"
     const val MY_ADS = "my_ads"
     const val NOTIFICATIONS = "notifications"
+    const val SAVED_SEARCHES = "saved_searches"
+    const val PRICE_ESTIMATE = "price_estimate"
     const val AD_DETAIL = "ad/{id}"
     const val SHOP = "shop?slug={slug}&sellerId={sellerId}"
     const val CHAT = "chat/{adId}/{partnerId}?partnerName={partnerName}&adTitle={adTitle}"
@@ -288,6 +292,8 @@ fun KupiTelefonRoot(
                         onOpenFavorites = { navController.navigate(Routes.FAVORITES) },
                         onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
                         onOpenMessages = { navController.navigate(Routes.INBOX) },
+                        onOpenSavedSearches = { navController.navigate(Routes.SAVED_SEARCHES) },
+                        onOpenPriceEstimate = { navController.navigate(Routes.PRICE_ESTIMATE) },
                         onOpenMyShop = { slug, sellerId -> navController.navigate(Routes.shop(slug, sellerId)) },
                         onShowMessage = ::showMessage,
                     )
@@ -329,6 +335,23 @@ fun KupiTelefonRoot(
                     NotificationsScreen(
                         repository = repository,
                         onBack = { navController.popBackStack() },
+                        onShowMessage = ::showMessage,
+                    )
+                }
+
+                composable(Routes.SAVED_SEARCHES) {
+                    SavedSearchesScreen(
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                        onShowMessage = ::showMessage,
+                    )
+                }
+
+                composable(Routes.PRICE_ESTIMATE) {
+                    PriceEstimateScreen(
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                        onAdClick = { id -> navController.navigate(Routes.adDetail(id)) },
                         onShowMessage = ::showMessage,
                     )
                 }

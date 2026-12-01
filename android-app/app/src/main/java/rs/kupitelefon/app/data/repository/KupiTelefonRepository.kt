@@ -399,6 +399,121 @@ class KupiTelefonRepository(
         res.sold
     }
 
+    suspend fun toggleAdActive(adId: Int): Result<Boolean> = runCatching {
+        val token = ensureCsrf()
+        val res = api.toggleAdActive(csrfHeader = token, csrf = token, adId = adId)
+        updateCsrf(res.csrf)
+        if (!res.ok) throw IllegalStateException(res.message ?: "Promena statusa nije uspela (ažuriraj server sa git pull).")
+        res.active
+    }
+
+    suspend fun quickEditAd(
+        adId: Int,
+        title: String,
+        price: String,
+        priceOpen: Boolean,
+        currency: String,
+        conditionState: String,
+        description: String,
+    ): Result<String> = runCatching {
+        val token = ensureCsrf()
+        val res = api.quickEditAd(
+            csrfHeader = token,
+            csrf = token,
+            adId = adId,
+            title = title.trim(),
+            price = if (priceOpen) "" else price.trim(),
+            priceType = if (priceOpen) "negotiable" else "fixed",
+            currency = currency.lowercase(),
+            conditionState = conditionState.trim(),
+            description = description.trim(),
+        )
+        updateCsrf(res.csrf)
+        if (!res.ok) throw IllegalStateException(res.message ?: "Izmena oglasa nije uspela.")
+        res.message ?: "Oglas je uspešno izmenjen!"
+    }
+
+    suspend fun renewAd(adId: Int): Result<String> = runCatching {
+        val token = ensureCsrf()
+        val res = api.renewAd(csrfHeader = token, csrf = token, adId = adId)
+        updateCsrf(res.csrf)
+        if (!res.ok) throw IllegalStateException(res.message ?: "Obnova nije uspela.")
+        res.message ?: "Oglas je obnovljen!"
+    }
+
+    suspend fun deleteMyAd(adId: Int): Result<Unit> = runCatching {
+        val token = ensureCsrf()
+        val res = api.deleteMyAd(csrfHeader = token, csrf = token, adId = adId)
+        updateCsrf(res.csrf)
+        if (!res.ok) throw IllegalStateException(res.message ?: "Brisanje oglasa nije uspelo.")
+    }
+
+    suspend fun getSavedSearches(): Result<List<rs.kupitelefon.app.data.model.SavedSearchItem>> = runCatching {
+        val res = api.getSavedSearches()
+        updateCsrf(res.csrf)
+        res.items
+    }
+
+    suspend fun createSavedSearch(filters: FeedFilters, name: String = ""): Result<String> = runCatching {
+        val token = ensureCsrf()
+        val res = api.createSavedSearch(
+            csrfHeader = token,
+            csrf = token,
+            name = name.trim(),
+            query = filters.query.trim(),
+            type = filters.category,
+            listingType = filters.listingType,
+            brand = filters.brand,
+            location = filters.location,
+            condition = filters.condition,
+            minPrice = filters.minPrice,
+            maxPrice = filters.maxPrice,
+            minBattery = filters.minBattery,
+        )
+        updateCsrf(res.csrf)
+        if (!res.ok) throw IllegalStateException(res.message ?: "Čuvanje pretrage nije uspelo.")
+        res.message ?: "Pretraga je sačuvana!"
+    }
+
+    suspend fun toggleSavedSearchAlert(id: Int, enabled: Boolean): Result<Boolean> = runCatching {
+        val token = ensureCsrf()
+        val res = api.toggleSavedSearchAlert(
+            csrfHeader = token,
+            csrf = token,
+            id = id,
+            alertEnabled = if (enabled) "1" else "0",
+        )
+        updateCsrf(res.csrf)
+        res.alertEnabled
+    }
+
+    suspend fun deleteSavedSearch(id: Int): Result<Unit> = runCatching {
+        val token = ensureCsrf()
+        val res = api.deleteSavedSearch(csrfHeader = token, csrf = token, id = id)
+        updateCsrf(res.csrf)
+        if (!res.ok) throw IllegalStateException("Brisanje nije uspelo.")
+    }
+
+    suspend fun getPriceEstimateBootstrap(): Result<rs.kupitelefon.app.data.model.PriceEstimateBootstrapResponse> = runCatching {
+        api.getPriceEstimateBootstrap()
+    }
+
+    suspend fun calculatePriceEstimate(
+        modelId: String,
+        storage: String,
+        condition: String,
+        battery: String,
+        adjustments: List<String>,
+    ): Result<rs.kupitelefon.app.data.model.PriceEstimateResultResponse> = runCatching {
+        api.calculatePriceEstimate(
+            modelId = modelId,
+            storage = storage.ifBlank { null },
+            condition = condition,
+            battery = battery,
+            adj = adjustments.takeIf { it.isNotEmpty() }?.joinToString(","),
+        )
+    }
+
     suspend fun getNotifications(): Result<List<AppNotification>> = runCatching {
         val res = api.getNotifications()
         updateCsrf(res.csrf)

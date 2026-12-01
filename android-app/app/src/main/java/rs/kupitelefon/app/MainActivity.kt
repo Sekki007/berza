@@ -10,10 +10,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
 import rs.kupitelefon.app.navigation.KupiTelefonRoot
 import rs.kupitelefon.app.ui.theme.KupiTelefonTheme
+import rs.kupitelefon.app.ui.theme.ThemeMode
+import rs.kupitelefon.app.ui.theme.ThemePreference
 
 class MainActivity : ComponentActivity() {
 
@@ -29,9 +33,16 @@ class MainActivity : ComponentActivity() {
         captureDeepLink(intent)
         askNotificationPermissionIfNeeded()
 
+        ThemePreference.init(this)
         val app = application as KupiTelefonApp
         setContent {
-            KupiTelefonTheme {
+            val themeMode by ThemePreference.mode.collectAsState()
+            val isDark = when (themeMode) {
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+                ThemeMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
+            }
+            KupiTelefonTheme(darkTheme = isDark) {
                 KupiTelefonRoot(
                     repository = app.repository,
                     deepLinkUri = pendingDeepLink.value,
