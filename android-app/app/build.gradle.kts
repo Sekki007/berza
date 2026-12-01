@@ -21,14 +21,14 @@ if (hasReleaseKeystore) {
 
 android {
     namespace = "rs.kupitelefon.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "rs.kupitelefon.app"
         minSdk = 24
-        targetSdk = 35
-        versionCode = 23
-        versionName = "2.7.1"
+        targetSdk = 36
+        versionCode = 24
+        versionName = "2.7.2"
 
         buildConfigField("String", "API_BASE_URL", "\"https://kupitelefon.rs/\"")
         buildConfigField("boolean", "FCM_CONFIGURED", hasGoogleServices.toString())
