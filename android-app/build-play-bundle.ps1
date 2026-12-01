@@ -8,7 +8,7 @@ $repoRoot = Split-Path -Parent $androidApp
 $legacyAndroid = Join-Path $repoRoot 'mobile\android'
 $distDir = Join-Path $androidApp 'dist'
 
-Write-Host '=== KupiTelefon Native Android — Google Play AAB Build ===' -ForegroundColor Green
+Write-Host '=== KupiTelefon Native Android - Google Play AAB Build ===' -ForegroundColor Green
 
 # 1. Automatski preuzmi postojeci Google Play keystore iz mobile\android ako vec nije u android-app
 $targetProps = Join-Path $androidApp 'keystore.properties'
@@ -16,7 +16,7 @@ $legacyProps = Join-Path $legacyAndroid 'keystore.properties'
 
 if (-not (Test-Path $targetProps)) {
     if (Test-Path $legacyProps) {
-        Write-Host 'Pronadjen postojeci keystore.properties u mobile\android — kopiram...' -ForegroundColor Cyan
+        Write-Host 'Pronadjen postojeci keystore.properties u mobile\android - kopiram...' -ForegroundColor Cyan
         Copy-Item $legacyProps $targetProps -Force
 
         # Ako je storeFile relativna putanja (npr. keystore/kupitelefon-release.jks), kopiraj i fajl
@@ -69,7 +69,7 @@ $env:ANDROID_HOME = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { 'C:\Andr
 $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
 
 if (-not (Test-Path $env:JAVA_HOME)) {
-    Write-Warning "JAVA_HOME ($env:JAVA_HOME) nije pronadjen — proverite putanju do Android Studio JDK-a."
+    Write-Warning "JAVA_HOME ($env:JAVA_HOME) nije pronadjen - proverite putanju do Android Studio JDK-a."
 }
 
 # Izvuci versionName iz app/build.gradle.kts za lepo ime fajla
