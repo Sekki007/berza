@@ -879,6 +879,15 @@ fun CreateAdScreen(
                             }
                         }
 
+                        // Naslov oglasa odmah ispod modela, iznad memorije (uživo se ažurira dok biraš čipove!)
+                        TitlePreviewCard(
+                            title = title,
+                            isEditing = showTitleEditor,
+                            onToggleEdit = { showTitleEditor = !showTitleEditor },
+                            onTitleChange = { title = it; titleEditedManually = true },
+                            onResetAuto = { titleEditedManually = false; title = composeSuggestedTitle() },
+                        )
+
                         // Memorija (1 red čipova)
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1065,15 +1074,6 @@ fun CreateAdScreen(
                                 )
                             }
                         }
-
-                        // Live pregled naslova
-                        TitlePreviewCard(
-                            title = title,
-                            isEditing = showTitleEditor,
-                            onToggleEdit = { showTitleEditor = !showTitleEditor },
-                            onTitleChange = { title = it; titleEditedManually = true },
-                            onResetAuto = { titleEditedManually = false; title = composeSuggestedTitle() },
-                        )
                     }
                 }
             } else {
@@ -1264,6 +1264,14 @@ fun CreateAdScreen(
                                 )
                             }
                         }
+
+                        TitlePreviewCard(
+                            title = title,
+                            isEditing = showTitleEditor,
+                            onToggleEdit = { showTitleEditor = !showTitleEditor },
+                            onTitleChange = { title = it; titleEditedManually = true },
+                            onResetAuto = { titleEditedManually = false; title = composeSuggestedTitle() },
+                        )
 
                         FieldLabel("Memorija")
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1508,13 +1516,15 @@ fun CreateAdScreen(
                         }
                     }
 
-                    TitlePreviewCard(
-                        title = title,
-                        isEditing = showTitleEditor,
-                        onToggleEdit = { showTitleEditor = !showTitleEditor },
-                        onTitleChange = { title = it; titleEditedManually = true },
-                        onResetAuto = { titleEditedManually = false; title = composeSuggestedTitle() },
-                    )
+                    if (adType != "telefon") {
+                        TitlePreviewCard(
+                            title = title,
+                            isEditing = showTitleEditor,
+                            onToggleEdit = { showTitleEditor = !showTitleEditor },
+                            onTitleChange = { title = it; titleEditedManually = true },
+                            onResetAuto = { titleEditedManually = false; title = composeSuggestedTitle() },
+                        )
+                    }
                 }
 
                 // Sekcija 2: Fotografije
