@@ -95,7 +95,10 @@ if ($method === 'GET') {
     foreach ($ads as $ad) {
         $formatted = mobileFormatAdCard($ad);
         $rawImgs = array_values(array_filter(array_map('strval', (array)($ad['images'] ?? [])), static fn($p) => $p !== ''));
-        $imgUrls = array_values(array_map(static fn(string $p): string => function_exists('adImageUrl') ? adImageUrl($p) : $p, $rawImgs));
+        $imgUrls = array_values(array_map(static function (string $p): string {
+            $norm = str_starts_with($p, 'http') ? $p : ('/' . ltrim($p, '/'));
+            return function_exists('absoluteUrl') ? absoluteUrl($norm) : $norm;
+        }, $rawImgs));
         $formatted['images'] = $rawImgs;
         $formatted['images_urls'] = $imgUrls;
         $formatted['description'] = (string)($ad['description'] ?? '');
@@ -284,7 +287,10 @@ if ($action === 'quick_edit' || $action === 'full_edit') {
     if (is_array($fresh) && is_array($freshCard)) {
         $rawImgs = array_values(array_filter(array_map('strval', (array)($fresh['images'] ?? [])), static fn($p) => $p !== ''));
         $freshCard['images'] = $rawImgs;
-        $freshCard['images_urls'] = array_values(array_map(static fn(string $p): string => function_exists('adImageUrl') ? adImageUrl($p) : $p, $rawImgs));
+        $freshCard['images_urls'] = array_values(array_map(static function (string $p): string {
+            $norm = str_starts_with($p, 'http') ? $p : ('/' . ltrim($p, '/'));
+            return function_exists('absoluteUrl') ? absoluteUrl($norm) : $norm;
+        }, $rawImgs));
         $freshCard['description'] = (string)($fresh['description'] ?? '');
         $freshCard['price_raw'] = isset($fresh['price']) && is_numeric($fresh['price']) ? (int)$fresh['price'] : 0;
         $freshCard['currency'] = (string)($fresh['currency'] ?? 'eur');

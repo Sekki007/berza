@@ -9,6 +9,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -100,6 +101,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -110,9 +112,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -1640,20 +1646,76 @@ private fun QuickEditAdSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Fotografije (${photos.size}/8)", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                Text("Klikni sliku za rotaciju / naslovnu", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Drži i prevuci za naslovnu", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (photos.isNotEmpty()) {
+                val density = LocalDensity.current
+                val itemStepPx = remember(density) { with(density) { 94.dp.toPx() } }
+                var draggingIndex by remember { mutableIntStateOf(-1) }
+                var dragOffsetX by remember { mutableFloatStateOf(0f) }
+
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.horizontalScroll(rememberScrollState(), enabled = draggingIndex == -1),
                 ) {
                     photos.forEachIndexed { idx, photo ->
                         val model: Any? = photo.localUri ?: photo.existingUrl
+                        val isDragging = draggingIndex == idx
                         Box(
                             modifier = Modifier
                                 .size(86.dp)
+                                .zIndex(if (isDragging) 2f else 0f)
+                                .graphicsLayer {
+                                    translationX = if (isDragging) dragOffsetX else 0f
+                                    scaleX = if (isDragging) 1.07f else 1f
+                                    scaleY = if (isDragging) 1.07f else 1f
+                                }
                                 .clip(RoundedCornerShape(12.dp))
-                                .border(if (idx == 0) 2.dp else 1.dp, if (idx == 0) KtGreen else MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                                .border(
+                                    width = if (isDragging || idx == 0) 2.dp else 1.dp,
+                                    color = if (isDragging || idx == 0) KtGreen else MaterialTheme.colorScheme.outline,
+                                    shape = RoundedCornerShape(12.dp),
+                                )
+                                .pointerInput(photos.size, idx) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = {
+                                            draggingIndex = idx
+                                            dragOffsetX = 0f
+                                        },
+                                        onDragEnd = {
+                                            draggingIndex = -1
+                                            dragOffsetX = 0f
+                                        },
+                                        onDragCancel = {
+                                            draggingIndex = -1
+                                            dragOffsetX = 0f
+                                        },
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            if (draggingIndex == -1) return@detectDragGesturesAfterLongPress
+                                            dragOffsetX += dragAmount.x
+                                            if (dragOffsetX > itemStepPx * 0.55f && draggingIndex < photos.lastIndex) {
+                                                val from = draggingIndex
+                                                val to = from + 1
+                                                val list = photos.toMutableList()
+                                                val moved = list.removeAt(from)
+                                                list.add(to, moved)
+                                                photos = list
+                                                draggingIndex = to
+                                                dragOffsetX -= itemStepPx
+                                            } else if (dragOffsetX < -itemStepPx * 0.55f && draggingIndex > 0) {
+                                                val from = draggingIndex
+                                                val to = from - 1
+                                                val list = photos.toMutableList()
+                                                val moved = list.removeAt(from)
+                                                list.add(to, moved)
+                                                photos = list
+                                                draggingIndex = to
+                                                dragOffsetX += itemStepPx
+                                            }
+                                        },
+                                    )
+                                }
                                 .clickable { inspectingIndex = idx },
                         ) {
                             AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
