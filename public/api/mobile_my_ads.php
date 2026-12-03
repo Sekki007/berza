@@ -94,9 +94,14 @@ if ($method === 'GET') {
     $items = [];
     foreach ($ads as $ad) {
         $formatted = mobileFormatAdCard($ad);
+        $rawImgs = array_values(array_filter(array_map('strval', (array)($ad['images'] ?? [])), static fn($p) => $p !== ''));
+        $imgUrls = array_values(array_map(static fn(string $p): string => function_exists('adImageUrl') ? adImageUrl($p) : $p, $rawImgs));
+        $formatted['images'] = $rawImgs;
+        $formatted['images_urls'] = $imgUrls;
         $formatted['description'] = (string)($ad['description'] ?? '');
         $formatted['price_raw'] = isset($ad['price']) && is_numeric($ad['price']) ? (int)$ad['price'] : 0;
         $formatted['currency'] = (string)($ad['currency'] ?? 'eur');
+        $formatted['contact_phone'] = (string)($ad['contact_phone'] ?? '');
         $items[] = $formatted;
     }
 
@@ -163,7 +168,7 @@ if ($action === 'toggle_active') {
     ]);
 }
 
-if ($action === 'quick_edit') {
+if ($action === 'quick_edit' || $action === 'full_edit') {
     $payload = $ad;
     if (isset($_POST['title'])) {
         $title = mb_substr(trim((string)$_POST['title']), 0, 120);
@@ -174,7 +179,7 @@ if ($action === 'quick_edit') {
     }
     if (isset($_POST['description'])) {
         $desc = trim((string)$_POST['description']);
-        if (mb_strlen($desc) >= 5) {
+        if ($desc !== '') {
             $payload['description'] = $desc;
         }
     }
@@ -182,6 +187,27 @@ if ($action === 'quick_edit') {
         $cond = trim((string)$_POST['condition_state']);
         if ($cond !== '') {
             $payload['condition_state'] = $cond;
+        }
+    }
+    if (isset($_POST['storage'])) {
+        $payload['storage'] = mb_substr(trim((string)$_POST['storage']), 0, 32);
+    }
+    if (isset($_POST['location'])) {
+        $loc = mb_substr(trim((string)$_POST['location']), 0, 80);
+        if ($loc !== '') {
+            $payload['location'] = $loc;
+        }
+    }
+    if (isset($_POST['contact_phone'])) {
+        $payload['contact_phone'] = mb_substr(trim((string)$_POST['contact_phone']), 0, 40);
+    }
+    if (isset($_POST['battery_health'])) {
+        $bhRaw = preg_replace('/[^\d]/', '', (string)$_POST['battery_health']);
+        if ($bhRaw !== '' && (int)$bhRaw >= 50 && (int)$bhRaw <= 100) {
+            $payload['battery_health'] = (int)$bhRaw;
+            $payload['battery_unknown'] = false;
+        } elseif ($bhRaw === '') {
+            $payload['battery_health'] = null;
         }
     }
     if (isset($_POST['price_type'])) {
@@ -207,11 +233,66 @@ if ($action === 'quick_edit') {
             $payload['currency'] = $cur;
         }
     }
+
+    // Normalizuj $_FILES['images'] ako je poslat pojedinačan fajl
+    if (isset($_FILES['images']) && !is_array($_FILES['images']['name'] ?? null) && trim((string)($_FILES['images']['name'] ?? '')) !== '') {
+        $_FILES['images'] = [
+            'name' => [$_FILES['images']['name']],
+            'type' => [$_FILES['images']['type'] ?? ''],
+            'tmp_name' => [$_FILES['images']['tmp_name'] ?? ''],
+            'error' => [$_FILES['images']['error'] ?? UPLOAD_ERR_NO_FILE],
+            'size' => [$_FILES['images']['size'] ?? 0],
+        ];
+    }
+
+    $uploadedNew = [];
+    if (isset($_FILES['images']) && function_exists('handleAdImageUploads')) {
+        $uploadedNew = handleAdImageUploads($adId, []);
+    }
+
+    $orderJson = trim((string)($_POST['images_order_json'] ?? ''));
+    if ($orderJson !== '') {
+        $orderList = json_decode($orderJson, true);
+        if (is_array($orderList)) {
+            $existingAllowed = array_flip(array_map('strval', (array)($ad['images'] ?? [])));
+            $finalImages = [];
+            foreach ($orderList as $entry) {
+                if (!is_array($entry)) continue;
+                $kind = (string)($entry['kind'] ?? '');
+                if ($kind === 'existing') {
+                    $path = (string)($entry['path'] ?? '');
+                    if ($path !== '' && isset($existingAllowed[$path])) {
+                        $finalImages[] = $path;
+                    }
+                } elseif ($kind === 'new') {
+                    $newIdx = (int)($entry['index'] ?? -1);
+                    if ($newIdx >= 0 && isset($uploadedNew[$newIdx])) {
+                        $finalImages[] = $uploadedNew[$newIdx];
+                    }
+                }
+                if (count($finalImages) >= 8) break;
+            }
+            $payload['images'] = $finalImages;
+        }
+    } elseif ($uploadedNew !== []) {
+        $payload['images'] = array_slice(array_merge(array_values((array)($ad['images'] ?? [])), $uploadedNew), 0, 8);
+    }
+
     saveAd($payload, $adId);
     $fresh = getAdById($adId);
+    $freshCard = $fresh ? mobileFormatAdCard($fresh) : null;
+    if (is_array($fresh) && is_array($freshCard)) {
+        $rawImgs = array_values(array_filter(array_map('strval', (array)($fresh['images'] ?? [])), static fn($p) => $p !== ''));
+        $freshCard['images'] = $rawImgs;
+        $freshCard['images_urls'] = array_values(array_map(static fn(string $p): string => function_exists('adImageUrl') ? adImageUrl($p) : $p, $rawImgs));
+        $freshCard['description'] = (string)($fresh['description'] ?? '');
+        $freshCard['price_raw'] = isset($fresh['price']) && is_numeric($fresh['price']) ? (int)$fresh['price'] : 0;
+        $freshCard['currency'] = (string)($fresh['currency'] ?? 'eur');
+        $freshCard['contact_phone'] = (string)($fresh['contact_phone'] ?? '');
+    }
     mobileApiJson([
         'ok' => true,
-        'ad' => $fresh ? mobileFormatAdCard($fresh) : null,
+        'ad' => $freshCard,
         'message' => 'Oglas je uspešno izmenjen.',
         'csrf' => csrfToken(),
     ]);

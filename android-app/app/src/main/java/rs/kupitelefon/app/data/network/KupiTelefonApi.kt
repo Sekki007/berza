@@ -249,6 +249,14 @@ interface KupiTelefonApi {
         @Field("description") description: String,
     ): rs.kupitelefon.app.data.model.QuickEditAdResponse
 
+    @Multipart
+    @POST("api/mobile_my_ads.php")
+    suspend fun fullEditAd(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @PartMap fields: Map<String, @JvmSuppressWildcards RequestBody>,
+        @Part images: List<MultipartBody.Part>,
+    ): rs.kupitelefon.app.data.model.QuickEditAdResponse
+
     @FormUrlEncoded
     @POST("api/mobile_my_ads.php")
     suspend fun renewAd(
@@ -358,5 +366,15 @@ interface KupiTelefonApi {
         @Field("_csrf") csrf: String,
         @Field("action") action: String = "unregister",
         @Field("token") token: String = "",
+    ): PushTokenResponse
+
+    @FormUrlEncoded
+    @POST("api/mobile_analytics.php")
+    suspend fun trackAnalytics(
+        @Field("client_id") clientId: String,
+        @Field("screen") screen: String,
+        @Field("screen_title") screenTitle: String,
+        @Field("event") event: String = "screen_view",
+        @Field("app_version") appVersion: String,
     ): PushTokenResponse
 }

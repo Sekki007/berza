@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -48,6 +49,8 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.RotateLeft
+import androidx.compose.material.icons.filled.RotateRight
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Star
@@ -81,6 +84,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -101,6 +105,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
@@ -112,6 +118,7 @@ import rs.kupitelefon.app.data.model.CatalogModel
 import rs.kupitelefon.app.data.model.CatalogVariant
 import rs.kupitelefon.app.data.model.KeyLabelOption
 import rs.kupitelefon.app.data.model.PartsKindOption
+import rs.kupitelefon.app.data.network.ImageCompressor
 import rs.kupitelefon.app.data.repository.KupiTelefonRepository
 import rs.kupitelefon.app.ui.components.EmptyState
 import rs.kupitelefon.app.ui.theme.KtGreen
@@ -234,6 +241,8 @@ fun CreateAdScreen(
     var showTitleEditor by remember { mutableStateOf(false) }
     var selectedImages by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var editingImageIndex by remember { mutableIntStateOf(-1) }
+    var rotatingImageIndex by remember { mutableIntStateOf(-1) }
 
     var price by remember { mutableStateOf("") }
     var priceOpen by remember { mutableStateOf(false) }
@@ -716,6 +725,23 @@ fun CreateAdScreen(
         }
     }
 
+    fun rotateSelectedImage(index: Int, degrees: Float) {
+        val current = selectedImages.getOrNull(index) ?: return
+        if (rotatingImageIndex != -1) return
+        scope.launch {
+            rotatingImageIndex = index
+            val rotatedUri = ImageCompressor.rotateImageToCache(context, current, degrees)
+            if (rotatedUri != null && index in selectedImages.indices) {
+                val updated = selectedImages.toMutableList()
+                updated[index] = rotatedUri
+                selectedImages = updated
+            } else if (rotatedUri == null) {
+                onShowMessage("Rotacija slike nije uspela.")
+            }
+            rotatingImageIndex = -1
+        }
+    }
+
     Scaffold(
         topBar = {
             Column {
@@ -802,20 +828,17 @@ fun CreateAdScreen(
                 PhotoPickerCard(
                     selectedImages = selectedImages,
                     compact = true,
+                    rotatingIndex = rotatingImageIndex,
                     onPickGallery = {
                         galleryPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     },
                     onLaunchCamera = ::launchCamera,
-                    onRemove = { idx -> selectedImages = selectedImages.filterIndexed { i, _ -> i != idx } },
-                    onSetCover = { idx ->
-                        if (idx > 0) {
-                            val list = selectedImages.toMutableList()
-                            val picked = list.removeAt(idx)
-                            list.add(0, picked)
-                            selectedImages = list
-                            onShowMessage("Slika je postavljena kao naslovna.")
-                        }
+                    onRemove = { idx ->
+                        selectedImages = selectedImages.filterIndexed { i, _ -> i != idx }
+                        if (editingImageIndex == idx) editingImageIndex = -1
                     },
+                    onRotateRight = { idx -> rotateSelectedImage(idx, 90f) },
+                    onInspect = { idx -> editingImageIndex = idx },
                 )
 
                 // 2. Uređaj, memorija, stanje i cena — sve u jednoj kompaktnoj kartici
@@ -1531,18 +1554,15 @@ fun CreateAdScreen(
                 PhotoPickerCard(
                     selectedImages = selectedImages,
                     compact = false,
+                    rotatingIndex = rotatingImageIndex,
                     onPickGallery = { galleryPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     onLaunchCamera = ::launchCamera,
-                    onRemove = { idx -> selectedImages = selectedImages.filterIndexed { i, _ -> i != idx } },
-                    onSetCover = { idx ->
-                        if (idx > 0) {
-                            val list = selectedImages.toMutableList()
-                            val picked = list.removeAt(idx)
-                            list.add(0, picked)
-                            selectedImages = list
-                            onShowMessage("Slika je postavljena kao naslovna.")
-                        }
+                    onRemove = { idx ->
+                        selectedImages = selectedImages.filterIndexed { i, _ -> i != idx }
+                        if (editingImageIndex == idx) editingImageIndex = -1
                     },
+                    onRotateRight = { idx -> rotateSelectedImage(idx, 90f) },
+                    onInspect = { idx -> editingImageIndex = idx },
                 )
 
                 // Sekcija 3: Cena, lokacija, kontakt, opis
@@ -1727,6 +1747,33 @@ fun CreateAdScreen(
 
             Spacer(Modifier.height(14.dp))
         }
+
+        val editIdx = editingImageIndex
+        if (editIdx in selectedImages.indices) {
+            PhotoEditorDialog(
+                uri = selectedImages[editIdx],
+                index = editIdx,
+                total = selectedImages.size,
+                isCover = editIdx == 0,
+                isRotating = rotatingImageIndex == editIdx,
+                onRotate = { deg -> rotateSelectedImage(editIdx, deg) },
+                onSetCover = {
+                    if (editIdx > 0) {
+                        val list = selectedImages.toMutableList()
+                        val picked = list.removeAt(editIdx)
+                        list.add(0, picked)
+                        selectedImages = list
+                        editingImageIndex = 0
+                        onShowMessage("Slika je postavljena kao naslovna.")
+                    }
+                },
+                onRemove = {
+                    selectedImages = selectedImages.filterIndexed { i, _ -> i != editIdx }
+                    editingImageIndex = -1
+                },
+                onDismiss = { editingImageIndex = -1 },
+            )
+        }
     }
 }
 
@@ -1906,10 +1953,12 @@ private fun SmartBadge(text: String) {
 private fun PhotoPickerCard(
     selectedImages: List<Uri>,
     compact: Boolean,
+    rotatingIndex: Int = -1,
     onPickGallery: () -> Unit,
     onLaunchCamera: () -> Unit,
     onRemove: (Int) -> Unit,
-    onSetCover: (Int) -> Unit,
+    onRotateRight: (Int) -> Unit,
+    onInspect: (Int) -> Unit,
 ) {
     Card(
         shape = RoundedCornerShape(16.dp),
@@ -1927,7 +1976,7 @@ private fun PhotoPickerCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Fotografije (${selectedImages.size}/8)", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
-                Text("Prva je naslovna", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Klikni sliku za rotaciju / naslovnu", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
             if (selectedImages.isEmpty() && !compact) {
@@ -1946,7 +1995,7 @@ private fun PhotoPickerCard(
                             Icon(Icons.Filled.AddAPhoto, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp))
                         }
                         Text("Dodaj fotografije uređaja", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Text("Automatska kompresija · do 8 slika", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Automatska kompresija · rotacija 360° · do 8 slika", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -1959,17 +2008,38 @@ private fun PhotoPickerCard(
                     selectedImages.forEachIndexed { idx, uri ->
                         Box(
                             modifier = Modifier
-                                .size(90.dp)
+                                .size(94.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .border(if (idx == 0) 2.dp else 1.dp, if (idx == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
-                                .clickable { onSetCover(idx) },
+                                .clickable { onInspect(idx) },
                         ) {
                             AsyncImage(model = uri, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            if (rotatingIndex == idx) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize().background(Color(0x88000000)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = Color.White)
+                                }
+                            }
+                            // 1-klik rotacija za +90° (360° u krug)
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(4.dp)
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xCC000000))
+                                    .clickable { onRotateRight(idx) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Filled.RotateRight, contentDescription = "Rotiraj 90°", tint = Color.White, modifier = Modifier.size(14.dp))
+                            }
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
                                     .padding(4.dp)
-                                    .size(22.dp)
+                                    .size(24.dp)
                                     .clip(CircleShape)
                                     .background(Color(0xCC000000))
                                     .clickable { onRemove(idx) },
@@ -2018,6 +2088,153 @@ private fun PhotoPickerCard(
                     Icon(Icons.Filled.AddAPhoto, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Kamera", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhotoEditorDialog(
+    uri: Uri,
+    index: Int,
+    total: Int,
+    isCover: Boolean,
+    isRotating: Boolean,
+    onRotate: (Float) -> Unit,
+    onSetCover: () -> Unit,
+    onRemove: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            color = Color(0xFF0A0D10),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Fotografija ${index + 1} / $total",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Filled.Close, contentDescription = "Zatvori", tint = Color.White)
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AsyncImage(
+                        model = uri,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    if (isRotating) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xBB000000))
+                                .padding(16.dp),
+                        ) {
+                            CircularProgressIndicator(color = KtGreen, strokeWidth = 3.dp)
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = { onRotate(-90f) },
+                            enabled = !isRotating,
+                            border = BorderStroke(1.dp, Color(0x44FFFFFF)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Filled.RotateLeft, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("-90°", fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = { onRotate(90f) },
+                            enabled = !isRotating,
+                            border = BorderStroke(1.dp, Color(0x44FFFFFF)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Filled.RotateRight, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("+90°", fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = { onRotate(180f) },
+                            enabled = !isRotating,
+                            border = BorderStroke(1.dp, Color(0x44FFFFFF)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("180°", fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (!isCover) {
+                            OutlinedButton(
+                                onClick = onSetCover,
+                                border = BorderStroke(1.dp, KtGreen),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF34D399)),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Naslovna", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = onRemove,
+                            border = BorderStroke(1.dp, Color(0xFFEF4444)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFCA5A5)),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Ukloni", fontWeight = FontWeight.Bold)
+                        }
+                        Button(
+                            onClick = onDismiss,
+                            colors = ButtonDefaults.buttonColors(containerColor = KtGreen, contentColor = Color.White),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Gotovo", fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
         }

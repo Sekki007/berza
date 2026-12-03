@@ -3,7 +3,11 @@ package rs.kupitelefon.app.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +32,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
@@ -705,14 +711,32 @@ private fun FullscreenGalleryDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { images.size })
+        val scope = rememberCoroutineScope()
+        var currentPageScale by remember { mutableFloatStateOf(1f) }
+
+        LaunchedEffect(pagerState.currentPage) {
+            currentPageScale = 1f
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black),
         ) {
-            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+            HorizontalPager(
+                state = pagerState,
+                userScrollEnabled = currentPageScale <= 1.05f,
+                modifier = Modifier.fillMaxSize(),
+            ) { page ->
                 var scale by remember { mutableFloatStateOf(1f) }
                 var offset by remember { mutableStateOf(Offset.Zero) }
+
+                LaunchedEffect(pagerState.currentPage) {
+                    if (pagerState.currentPage != page) {
+                        scale = 1f
+                        offset = Offset.Zero
+                    }
+                }
 
                 AsyncImage(
                     model = images[page],
@@ -720,11 +744,41 @@ private fun FullscreenGalleryDialog(
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .fillMaxSize()
-                        .pointerInput(Unit) {
-                            detectTransformGestures { _, pan, zoom, _ ->
-                                val nextScale = (scale * zoom).coerceIn(1f, 4f)
-                                scale = nextScale
-                                offset = if (nextScale > 1f) offset + pan else Offset.Zero
+                        .pointerInput(page) {
+                            detectTapGestures(
+                                onDoubleTap = {
+                                    if (scale > 1.05f) {
+                                        scale = 1f
+                                        offset = Offset.Zero
+                                    } else {
+                                        scale = 2.5f
+                                    }
+                                    if (pagerState.currentPage == page) {
+                                        currentPageScale = scale
+                                    }
+                                },
+                            )
+                        }
+                        .pointerInput(page) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false)
+                                do {
+                                    val event = awaitPointerEvent()
+                                    val pointerCount = event.changes.count { it.pressed }
+                                    val zoomChange = event.calculateZoom()
+                                    val panChange = event.calculatePan()
+
+                                    // Propusti jednoprstno prevlačenje HorizontalPager-u dok slika nije zumirana!
+                                    if (pointerCount >= 2 || scale > 1.05f) {
+                                        val nextScale = (scale * zoomChange).coerceIn(1f, 4f)
+                                        scale = nextScale
+                                        offset = if (nextScale > 1.05f) offset + panChange else Offset.Zero
+                                        if (pagerState.currentPage == page) {
+                                            currentPageScale = nextScale
+                                        }
+                                        event.changes.forEach { it.consume() }
+                                    }
+                                } while (event.changes.any { it.pressed })
                             }
                         }
                         .graphicsLayer(
@@ -745,6 +799,36 @@ private fun FullscreenGalleryDialog(
                     .background(Color(0x99000000)),
             ) {
                 Icon(Icons.Filled.Close, contentDescription = "Zatvori", tint = Color.White)
+            }
+
+            if (images.size > 1 && pagerState.currentPage > 0) {
+                IconButton(
+                    onClick = {
+                        scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 10.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x88000000)),
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Prethodna", tint = Color.White)
+                }
+            }
+
+            if (images.size > 1 && pagerState.currentPage < images.lastIndex) {
+                IconButton(
+                    onClick = {
+                        scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 10.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x88000000)),
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Sledeća", tint = Color.White)
+                }
             }
 
             Surface(

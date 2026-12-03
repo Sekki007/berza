@@ -167,6 +167,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'google_tag_ads_id' => strtoupper(trim((string)($_POST['google_tag_ads_id'] ?? $current['google_tag_ads_id'] ?? ''))),
         'google_tag_require_consent' => (string)($_POST['google_tag_require_consent'] ?? '0') === '1',
         'ga4_property_id' => preg_replace('/\D+/', '', (string)($_POST['ga4_property_id'] ?? $current['ga4_property_id'] ?? '')) ?? '',
+        'ga4_api_secret' => trim((string)($_POST['ga4_api_secret'] ?? $current['ga4_api_secret'] ?? '')),
         'openai_pixel_enabled' => (string)($_POST['openai_pixel_enabled'] ?? '0') === '1',
         'openai_pixel_id' => preg_replace('/[^A-Za-z0-9_-]/', '', (string)($_POST['openai_pixel_id'] ?? $current['openai_pixel_id'] ?? '')) ?? '',
         'openai_pixel_require_consent' => (string)($_POST['openai_pixel_require_consent'] ?? '0') === '1',
@@ -619,9 +620,14 @@ require __DIR__ . '/partials/layout-start.php';
                         <label>GA4 Property ID (za admin statistiku)</label>
                         <input name="ga4_property_id" value="<?= h((string)($settings['ga4_property_id'] ?? '')) ?>" placeholder="npr. 123456789" inputmode="numeric">
                     </div>
+                    <div class="form-group">
+                        <label>GA4 API Secret (za Android app uživo u GA4)</label>
+                        <input name="ga4_api_secret" value="<?= h((string)($settings['ga4_api_secret'] ?? '')) ?>" placeholder="npr. AbCdEf123456_xyz">
+                    </div>
                 </div>
                 <p class="form-hint" style="margin-top:-8px;">
                     Measurement ID: Admin → Data streams. Property ID: Admin → Property settings (samo brojevi).
+                    API Secret (za praćenje Android aplikacije uživo u GA4): GA4 → Admin → Data streams → tvoj Web stream → <strong>Measurement Protocol API secrets</strong> → Create.
                     Za čitanje poseta u adminu: Google Cloud → uključi <strong>Google Analytics Data API</strong>,
                     pa service account email dodaj u GA4 → Property access (Viewer). Env: <code>GA_SERVICE_ACCOUNT_JSON</code>
                     (ili isti JSON kao FCM). Pregled: <a href="/admin_analytics.php">Posete (GA)</a>.

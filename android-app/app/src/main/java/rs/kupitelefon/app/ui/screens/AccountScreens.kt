@@ -1,5 +1,9 @@
 package rs.kupitelefon.app.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -35,6 +39,7 @@ import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Call
@@ -50,9 +55,12 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PauseCircleOutline
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.RotateLeft
+import androidx.compose.material.icons.filled.RotateRight
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
@@ -110,9 +118,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import rs.kupitelefon.app.BuildConfig
+import rs.kupitelefon.app.data.network.ImageCompressor
+import java.io.File
 import rs.kupitelefon.app.data.CatalogDefaults
 import rs.kupitelefon.app.data.model.AdCard
 import rs.kupitelefon.app.data.model.AppNotification
@@ -1148,22 +1161,29 @@ fun MyAdsScreen(
         )
     }
 
-    // Brza izmena oglasa (cena, naslov, stanje, opis)
+    // Kompletna izmena oglasa (slike + rotacija 360°, naslov, cena, memorija, baterija, grad, telefon, opis)
     editingAd?.let { target ->
         QuickEditAdSheet(
             ad = target,
+            isSaving = isBusy,
+            onShowMessage = onShowMessage,
             onDismiss = { editingAd = null },
-            onSave = { title, price, priceOpen, currency, condition, description ->
+            onSave = { title, price, priceOpen, currency, condition, storage, batteryHealth, location, contactPhone, description, photos ->
                 scope.launch {
                     isBusy = true
-                    repository.quickEditAd(
+                    repository.fullEditAd(
                         adId = target.id,
                         title = title,
                         price = price,
                         priceOpen = priceOpen,
                         currency = currency,
                         conditionState = condition,
+                        storage = storage,
+                        batteryHealth = batteryHealth,
+                        location = location,
+                        contactPhone = contactPhone,
                         description = description,
+                        photos = photos,
                     ).onSuccess { msg ->
                         editingAd = null
                         onShowMessage(msg)
@@ -1500,17 +1520,108 @@ fun MyAdsScreen(
 @Composable
 private fun QuickEditAdSheet(
     ad: AdCard,
+    isSaving: Boolean,
+    onShowMessage: (String) -> Unit,
     onDismiss: () -> Unit,
-    onSave: (title: String, price: String, priceOpen: Boolean, currency: String, condition: String, description: String) -> Unit,
+    onSave: (
+        title: String,
+        price: String,
+        priceOpen: Boolean,
+        currency: String,
+        condition: String,
+        storage: String,
+        batteryHealth: String,
+        location: String,
+        contactPhone: String,
+        description: String,
+        photos: List<KupiTelefonRepository.EditablePhoto>,
+    ) -> Unit,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
     var title by remember { mutableStateOf(ad.title) }
     val initialPrice = if (ad.priceRaw > 0) ad.priceRaw.toString() else ad.price.filter(Char::isDigit)
     var price by remember { mutableStateOf(initialPrice) }
     var priceOpen by remember { mutableStateOf(ad.priceOpen) }
     var currency by remember { mutableStateOf(ad.currency.ifBlank { "eur" }) }
     var condition by remember { mutableStateOf(ad.conditionState.ifBlank { "Polovno" }) }
+    var storage by remember { mutableStateOf(ad.storage) }
+    var batteryHealth by remember { mutableStateOf(ad.batteryHealth?.toString() ?: "") }
+    var location by remember { mutableStateOf(ad.location) }
+    var contactPhone by remember { mutableStateOf(ad.contactPhone) }
     var description by remember { mutableStateOf(ad.description) }
+
+    val initialPhotos = remember(ad.id) {
+        val paths = ad.images
+        val urls = ad.imagesUrls
+        if (paths.isNotEmpty() && urls.size == paths.size) {
+            paths.mapIndexed { idx, p ->
+                KupiTelefonRepository.EditablePhoto(existingPath = p, existingUrl = urls[idx])
+            }
+        } else if (!ad.image.isNullOrBlank()) {
+            listOf(KupiTelefonRepository.EditablePhoto(existingPath = paths.firstOrNull(), existingUrl = ad.image))
+        } else {
+            emptyList()
+        }
+    }
+    var photos by remember(ad.id) { mutableStateOf(initialPhotos) }
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var rotatingIndex by remember { mutableIntStateOf(-1) }
+    var inspectingIndex by remember { mutableIntStateOf(-1) }
+
+    val galleryPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(8)
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            val added = uris.map { KupiTelefonRepository.EditablePhoto(localUri = it) }
+            photos = (photos + added).take(8)
+        }
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val uri = pendingCameraUri
+        if (success && uri != null) {
+            photos = (photos + KupiTelefonRepository.EditablePhoto(localUri = uri)).take(8)
+        }
+        pendingCameraUri = null
+    }
+
+    fun launchCamera() {
+        runCatching {
+            val dir = File(context.cacheDir, "camera").apply { mkdirs() }
+            val file = File(dir, "edit_capture_${System.currentTimeMillis()}.jpg")
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            pendingCameraUri = uri
+            cameraLauncher.launch(uri)
+        }.onFailure {
+            onShowMessage("Nije moguće pokrenuti kameru.")
+        }
+    }
+
+    fun rotatePhoto(index: Int, degrees: Float) {
+        val target = photos.getOrNull(index) ?: return
+        if (rotatingIndex != -1) return
+        scope.launch {
+            rotatingIndex = index
+            val rotatedUri = when {
+                target.localUri != null -> ImageCompressor.rotateImageToCache(context, target.localUri, degrees)
+                !target.existingUrl.isNullOrBlank() -> ImageCompressor.downloadAndRotateToCache(context, target.existingUrl, degrees)
+                else -> null
+            }
+            if (rotatedUri != null && index in photos.indices) {
+                val updated = photos.toMutableList()
+                updated[index] = KupiTelefonRepository.EditablePhoto(localUri = rotatedUri)
+                photos = updated
+            } else {
+                onShowMessage("Rotacija slike nije uspela.")
+            }
+            rotatingIndex = -1
+        }
+    }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
@@ -1520,7 +1631,97 @@ private fun QuickEditAdSheet(
                 .padding(horizontal = 16.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(11.dp),
         ) {
-            Text("Brza izmena oglasa", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Izmeni oglas", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+
+            // Fotografije oglasa (dodavanje, brisanje, naslovna, rotacija 360°)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Fotografije (${photos.size}/8)", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                Text("Klikni sliku za rotaciju / naslovnu", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (photos.isNotEmpty()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                ) {
+                    photos.forEachIndexed { idx, photo ->
+                        val model: Any? = photo.localUri ?: photo.existingUrl
+                        Box(
+                            modifier = Modifier
+                                .size(86.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .border(if (idx == 0) 2.dp else 1.dp, if (idx == 0) KtGreen else MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                                .clickable { inspectingIndex = idx },
+                        ) {
+                            AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            if (rotatingIndex == idx) {
+                                Box(modifier = Modifier.fillMaxSize().background(Color(0x88000000)), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(4.dp)
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xCC000000))
+                                    .clickable { rotatePhoto(idx, 90f) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Filled.RotateRight, contentDescription = "Rotiraj 90°", tint = Color.White, modifier = Modifier.size(13.dp))
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(4.dp)
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xCC000000))
+                                    .clickable {
+                                        photos = photos.filterIndexed { i, _ -> i != idx }
+                                        if (inspectingIndex == idx) inspectingIndex = -1
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Filled.Close, contentDescription = "Ukloni", tint = Color.White, modifier = Modifier.size(12.dp))
+                            }
+                            if (idx == 0) {
+                                Box(
+                                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(KtGreen.copy(alpha = 0.92f)).padding(vertical = 2.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text("NASLOVNA", color = Color.White, fontSize = 8.5.sp, fontWeight = FontWeight.ExtraBold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = { galleryPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Filled.PhotoLibrary, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("Galerija", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                }
+                OutlinedButton(
+                    onClick = ::launchCamera,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Filled.AddAPhoto, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("Kamera", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
@@ -1575,6 +1776,17 @@ private fun QuickEditAdSheet(
                     }
                 }
             }
+            Text("Memorija", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+            ) {
+                listOf("64GB", "128GB", "256GB", "512GB", "1TB").forEach { st ->
+                    MyAdsPill(st, storage.equals(st, ignoreCase = true)) {
+                        storage = if (storage.equals(st, ignoreCase = true)) "" else st
+                    }
+                }
+            }
             Text("Stanje", fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1584,10 +1796,41 @@ private fun QuickEditAdSheet(
                     MyAdsPill(c, condition == c) { condition = c }
                 }
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = batteryHealth,
+                    onValueChange = { batteryHealth = it.filter(Char::isDigit).take(3) },
+                    label = { Text("Baterija (BH %)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = KtGreen, focusedLabelColor = KtGreen),
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                    value = location,
+                    onValueChange = { location = it },
+                    label = { Text("Grad") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = KtGreen, focusedLabelColor = KtGreen),
+                    modifier = Modifier.weight(1.4f),
+                )
+            }
+            OutlinedTextField(
+                value = contactPhone,
+                onValueChange = { contactPhone = it },
+                label = { Text("Kontakt telefon") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = KtGreen, focusedLabelColor = KtGreen),
+                modifier = Modifier.fillMaxWidth(),
+            )
             OutlinedTextField(
                 value = description,
                 onValueChange = { description = it },
-                label = { Text("Opis (opciono izmeni)") },
+                label = { Text("Opis oglasa") },
                 minLines = 3,
                 maxLines = 6,
                 shape = RoundedCornerShape(12.dp),
@@ -1598,19 +1841,142 @@ private fun QuickEditAdSheet(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutlinedButton(onClick = onDismiss, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = onDismiss, enabled = !isSaving, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
                     Text("Otkaži")
                 }
                 Button(
-                    onClick = { onSave(title, price, priceOpen, currency, condition, description) },
+                    onClick = {
+                        onSave(title, price, priceOpen, currency, condition, storage, batteryHealth, location, contactPhone, description, photos)
+                    },
+                    enabled = !isSaving,
                     colors = ButtonDefaults.buttonColors(containerColor = KtGreen, contentColor = Color.White),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1.5f),
                 ) {
+                    if (isSaving) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                        Spacer(Modifier.width(8.dp))
+                    }
                     Text("Sačuvaj promene", fontWeight = FontWeight.Bold)
                 }
             }
             Spacer(Modifier.height(16.dp))
+        }
+    }
+
+    val idx = inspectingIndex
+    if (idx in photos.indices) {
+        val photo = photos[idx]
+        Dialog(
+            onDismissRequest = { inspectingIndex = -1 },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Surface(color = Color(0xFF0A0D10), modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(14.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Fotografija ${idx + 1} / ${photos.size}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        IconButton(onClick = { inspectingIndex = -1 }) {
+                            Icon(Icons.Filled.Close, contentDescription = "Zatvori", tint = Color.White)
+                        }
+                    }
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                        AsyncImage(
+                            model = photo.localUri ?: photo.existingUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        if (rotatingIndex == idx) {
+                            CircularProgressIndicator(color = KtGreen, strokeWidth = 3.dp)
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = { rotatePhoto(idx, -90f) },
+                                enabled = rotatingIndex == -1,
+                                border = BorderStroke(1.dp, Color(0x44FFFFFF)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(Icons.Filled.RotateLeft, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("-90°", fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = { rotatePhoto(idx, 90f) },
+                                enabled = rotatingIndex == -1,
+                                border = BorderStroke(1.dp, Color(0x44FFFFFF)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(Icons.Filled.RotateRight, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("+90°", fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = { rotatePhoto(idx, 180f) },
+                                enabled = rotatingIndex == -1,
+                                border = BorderStroke(1.dp, Color(0x44FFFFFF)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("180°", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (idx > 0) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val list = photos.toMutableList()
+                                        val picked = list.removeAt(idx)
+                                        list.add(0, picked)
+                                        photos = list
+                                        inspectingIndex = 0
+                                        onShowMessage("Slika je postavljena kao naslovna.")
+                                    },
+                                    border = BorderStroke(1.dp, KtGreen),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF34D399)),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(17.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Naslovna", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    photos = photos.filterIndexed { i, _ -> i != idx }
+                                    inspectingIndex = -1
+                                },
+                                border = BorderStroke(1.dp, Color(0xFFEF4444)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFCA5A5)),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Ukloni", fontWeight = FontWeight.Bold)
+                            }
+                            Button(
+                                onClick = { inspectingIndex = -1 },
+                                colors = ButtonDefaults.buttonColors(containerColor = KtGreen, contentColor = Color.White),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("Gotovo", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -95,6 +95,9 @@ data class AdCard(
     val description: String = "",
     @SerialName("price_raw") val priceRaw: Int = 0,
     val currency: String = "eur",
+    val images: List<String> = emptyList(),
+    @SerialName("images_urls") val imagesUrls: List<String> = emptyList(),
+    @SerialName("contact_phone") val contactPhone: String = "",
 )
 
 @Serializable

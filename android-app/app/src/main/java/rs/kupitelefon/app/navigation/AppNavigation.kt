@@ -187,6 +187,33 @@ fun KupiTelefonRoot(
     val currentRoute = navBackStackEntry?.destination?.route
     val showBottomBar = currentRoute in BOTTOM_TABS.map { it.route }
 
+    // Live analytics: screen_view na svaku promenu ekrana + 60s heartbeat dok je aplikacija otvorena
+    LaunchedEffect(currentRoute) {
+        val route = currentRoute ?: return@LaunchedEffect
+        val (screenKey, screenTitle) = when {
+            route == Routes.FEED -> "feed" to "Oglasi"
+            route == Routes.FAVORITES -> "favorites" to "Omiljeni"
+            route == Routes.CREATE -> "create_ad" to "Postavi oglas"
+            route == Routes.INBOX -> "inbox" to "Poruke"
+            route == Routes.ACCOUNT -> "account" to "Nalog"
+            route == Routes.LOGIN -> "login" to "Prijava"
+            route == Routes.REGISTER -> "register" to "Registracija"
+            route == Routes.MY_ADS -> "my_ads" to "Moji oglasi"
+            route == Routes.NOTIFICATIONS -> "notifications" to "Obaveštenja"
+            route == Routes.SAVED_SEARCHES -> "saved_searches" to "Sačuvane pretrage"
+            route == Routes.PRICE_ESTIMATE -> "price_estimate" to "Procena cene"
+            route.startsWith("ad/") -> "ad_detail" to "Detalj oglasa"
+            route.startsWith("shop") -> "shop" to "Izlog"
+            route.startsWith("chat/") -> "chat" to "Čet"
+            else -> route.substringBefore("/").substringBefore("?") to route
+        }
+        repository.trackScreen(screenKey, screenTitle, event = "screen_view")
+        while (true) {
+            delay(60_000)
+            repository.trackScreen(screenKey, screenTitle, event = "heartbeat")
+        }
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {

@@ -45,6 +45,76 @@ require __DIR__ . '/partials/layout-start.php';
             </div>
         </div>
 
+        <?php
+        $appRtFile = dataPath('mobile_realtime.json');
+        $appRtRaw = is_file($appRtFile) ? @file_get_contents($appRtFile) : false;
+        $appRtData = is_string($appRtRaw) ? json_decode($appRtRaw, true) : null;
+        $appClients = is_array($appRtData['clients'] ?? null) ? $appRtData['clients'] : [];
+        $appNow = time();
+        $appOnline5m = 0;
+        $appActive30m = 0;
+        $appScreens = [];
+        $appVersions = [];
+        foreach ($appClients as $c) {
+            if (!is_array($c)) continue;
+            $seen = (int)($c['last_seen'] ?? 0);
+            if ($seen < $appNow - 1800) continue;
+            $appActive30m++;
+            if ($seen >= $appNow - 300) {
+                $appOnline5m++;
+            }
+            $scr = (string)($c['screen_title'] ?? $c['screen'] ?? 'Oglasi');
+            $appScreens[$scr] = ($appScreens[$scr] ?? 0) + 1;
+            $ver = (string)($c['app_version'] ?? '');
+            if ($ver !== '') {
+                $appVersions[$ver] = ($appVersions[$ver] ?? 0) + 1;
+            }
+        }
+        arsort($appScreens);
+        arsort($appVersions);
+        ?>
+
+        <div class="form-card" style="margin-bottom:14px;padding:16px;border-left:4px solid #16a34a;">
+            <div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;">
+                <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-end;">
+                    <div>
+                        <div class="label" style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">Online u Android aplikaciji (5 min)</div>
+                        <div style="font-size:34px;font-weight:700;line-height:1;color:#15803d;">
+                            <?= $appOnline5m ?>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="label" style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">Aktivni u poslednjih 30 min</div>
+                        <div style="font-size:26px;font-weight:700;line-height:1;color:var(--text-main);">
+                            <?= $appActive30m ?>
+                        </div>
+                    </div>
+                </div>
+                <div style="font-size:12px;color:var(--text-muted);">
+                    GA4 prosleđivanje:
+                    <?= !empty(siteSettings()['ga4_api_secret']) && googleTagEnabled() && googleTagGa4Id() !== ''
+                        ? '<strong style="color:#15803d;">uključeno</strong>'
+                        : '<a href="/admin_settings.php?tab=marketing">dodaj GA4 API Secret</a>' ?>
+                </div>
+            </div>
+            <?php if ($appScreens || $appVersions): ?>
+                <div style="display:flex;flex-wrap:wrap;gap:18px;margin-top:12px;font-size:12px;color:var(--text-muted);">
+                    <?php if ($appScreens): ?>
+                        <div>
+                            <strong>Ekrani sada:</strong>
+                            <?= h(implode(' · ', array_map(static fn($k, $v) => "$k ($v)", array_slice(array_keys($appScreens), 0, 5), array_slice($appScreens, 0, 5)))) ?>
+                        </div>
+                    <?php endif; ?>
+                    <?php if ($appVersions): ?>
+                        <div>
+                            <strong>Verzije:</strong>
+                            <?= h(implode(', ', array_map(static fn($k, $v) => "v$k ($v)", array_keys($appVersions), $appVersions))) ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
+        </div>
+
         <?php if (empty($stats['ok'])): ?>
             <div class="form-card" style="padding:16px;">
                 <p style="margin:0 0 10px;color:#b45309;"><strong>Statistika još nije dostupna.</strong></p>

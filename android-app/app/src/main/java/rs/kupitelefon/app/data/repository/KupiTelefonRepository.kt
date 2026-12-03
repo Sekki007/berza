@@ -433,6 +433,78 @@ class KupiTelefonRepository(
         res.message ?: "Oglas je uspešno izmenjen!"
     }
 
+    data class EditablePhoto(
+        val existingPath: String? = null,
+        val existingUrl: String? = null,
+        val localUri: Uri? = null,
+    )
+
+    suspend fun fullEditAd(
+        adId: Int,
+        title: String,
+        price: String,
+        priceOpen: Boolean,
+        currency: String,
+        conditionState: String,
+        storage: String,
+        batteryHealth: String,
+        location: String,
+        contactPhone: String,
+        description: String,
+        photos: List<EditablePhoto>,
+    ): Result<String> = runCatching {
+        val token = ensureCsrf()
+        val textPlain = "text/plain".toMediaType()
+        fun part(v: String): RequestBody = v.toRequestBody(textPlain)
+
+        val newParts = mutableListOf<okhttp3.MultipartBody.Part>()
+        val orderArray = org.json.JSONArray()
+
+        photos.take(8).forEach { p ->
+            when {
+                p.localUri != null -> {
+                    val compressed = ImageCompressor.toMultipartPart(context, p.localUri, newParts.size)
+                    if (compressed != null) {
+                        val idx = newParts.size
+                        newParts.add(compressed)
+                        orderArray.put(org.json.JSONObject().apply {
+                            put("kind", "new")
+                            put("index", idx)
+                        })
+                    }
+                }
+                !p.existingPath.isNullOrBlank() -> {
+                    orderArray.put(org.json.JSONObject().apply {
+                        put("kind", "existing")
+                        put("path", p.existingPath)
+                    })
+                }
+            }
+        }
+
+        val fields = linkedMapOf<String, RequestBody>(
+            "_csrf" to part(token),
+            "action" to part("full_edit"),
+            "ad_id" to part(adId.toString()),
+            "title" to part(title.trim()),
+            "price" to part(if (priceOpen) "" else price.trim()),
+            "price_type" to part(if (priceOpen) "negotiable" else "fixed"),
+            "currency" to part(currency.lowercase()),
+            "condition_state" to part(conditionState.trim()),
+            "storage" to part(storage.trim()),
+            "battery_health" to part(batteryHealth.filter(Char::isDigit)),
+            "location" to part(location.trim()),
+            "contact_phone" to part(contactPhone.trim()),
+            "description" to part(description.trim()),
+            "images_order_json" to part(orderArray.toString()),
+        )
+
+        val res = api.fullEditAd(csrfHeader = token, fields = fields, images = newParts)
+        updateCsrf(res.csrf)
+        if (!res.ok) throw IllegalStateException(res.message ?: "Izmena oglasa nije uspela.")
+        res.message ?: "Oglas je uspešno izmenjen!"
+    }
+
     suspend fun renewAd(adId: Int): Result<String> = runCatching {
         val token = ensureCsrf()
         val res = api.renewAd(csrfHeader = token, csrf = token, adId = adId)
@@ -640,6 +712,27 @@ class KupiTelefonRepository(
         runCatching {
             val token = ensureCsrf()
             api.registerPushToken(csrfHeader = token, csrf = token, token = fcmToken)
+        }
+    }
+
+    private fun analyticsClientId(): String {
+        val prefs = context.getSharedPreferences("kt_analytics", Context.MODE_PRIVATE)
+        val existing = prefs.getString("client_id", null)
+        if (!existing.isNullOrBlank()) return existing
+        val created = java.util.UUID.randomUUID().toString()
+        prefs.edit().putString("client_id", created).apply()
+        return created
+    }
+
+    suspend fun trackScreen(screen: String, screenTitle: String, event: String = "screen_view") {
+        runCatching {
+            api.trackAnalytics(
+                clientId = analyticsClientId(),
+                screen = screen,
+                screenTitle = screenTitle,
+                event = event,
+                appVersion = rs.kupitelefon.app.BuildConfig.VERSION_NAME,
+            )
         }
     }
 }

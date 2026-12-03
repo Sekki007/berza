@@ -1,0 +1,19 @@
+[
+    {
+        "id": "reel_6_20261119092914_58bec8",
+        "ad_id": 6,
+        "status": "done",
+        "force": true,
+        "created_at": "2026-11-19T09:29:14+00:00",
+        "updated_at": "2026-11-19T09:29:19+00:00",
+        "attempts": 1,
+        "error": "isključeno",
+        "telegram": {
+            "ok": false,
+            "sent": 0,
+            "error": "isključeno"
+        },
+        "reel_public": "\/uploads\/ads\/6\/reel\/reel.mp4",
+        "completed_at": "2026-11-19T09:29:19+00:00"
+    }
+]
