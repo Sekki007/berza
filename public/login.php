@@ -78,6 +78,7 @@ unset($_SESSION['login_last_username']);
 
 $pageTitle = 'Prijava — KupiTelefon';
 $canonicalUrl = absoluteUrl('/prijava');
+$robotsMeta = 'noindex,follow';
 $activePage = 'nalog';
 $minimalHeader = true;
 $showSearch = false;

@@ -1653,11 +1653,22 @@ function phoneCatalogModelMeta(array $model, array $stats, ?array $priceSummary 
         $description .= ' Specifikacije sa navedenim izvorom.';
     }
     $isPhone = !function_exists('phoneCatalogModelIsPhone') || phoneCatalogModelIsPhone($model);
+    $modelTitle = trim((string)($model['name'] ?? ''));
+    if ($modelTitle === '') {
+        $modelTitle = $label;
+    }
+    // Kad ima fiksnih cena, ostaje naslov sa main-a („Koliko vredi … polovan?“).
+    // Inače kraći SEO naslov „cena i polovni oglasi“.
+    if ($isPhone && (int)($stats['fixed'] ?? 0) > 0) {
+        $title = 'Koliko vredi ' . $label . ' polovan? Cene i oglasi u Srbiji | ' . $name;
+    } else {
+        $title = function_exists('seoFitTitle')
+            ? seoFitTitle($modelTitle . ' cena i polovni oglasi')
+            : ($modelTitle . ' cena i polovni oglasi | ' . $name);
+    }
     return [
-        'title' => $isPhone && (int)($stats['fixed'] ?? 0) > 0
-            ? 'Koliko vredi ' . $label . ' polovan? Cene i oglasi u Srbiji | ' . $name
-            : $label . ' — katalog telefona — ' . $name,
-        'description' => function_exists('seoTruncate') ? seoTruncate($description, 180) : $description,
+        'title' => $title,
+        'description' => function_exists('seoFitDescription') ? seoFitDescription($description) : (function_exists('seoTruncate') ? seoTruncate($description, 180) : $description),
     ];
 }
 
