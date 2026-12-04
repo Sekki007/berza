@@ -37,3 +37,27 @@ jobs:
             -destination "generic/platform=iOS Simulator" \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      - name: Build unsigned IPA for iPhone (Sideloadly / AltStore)
+        working-directory: ios-app
+        run: |
+          xcodebuild \
+            -project KupiTelefon.xcodeproj \
+            -scheme KupiTelefon \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build-device \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+          mkdir -p Payload
+          cp -R build-device/Build/Products/Release-iphoneos/KupiTelefon.app Payload/
+          zip -qry KupiTelefon-unsigned.ipa Payload
+
+      - name: Upload KupiTelefon-unsigned.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: KupiTelefon-unsigned-ipa
+          path: ios-app/KupiTelefon-unsigned.ipa
+          retention-days: 14
