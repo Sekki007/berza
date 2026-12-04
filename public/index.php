@@ -22,11 +22,16 @@ if ($cleanListingRedirect !== null) {
 }
 
 // Radi i bez nginx rewrite pravila: nepoznate putanje stižu ovde preko try_files.
-if (preg_match('#^/(?:vodici|blog)/?$#', $requestPath) === 1) {
+$blogTarget = guideLegacyBlogTarget(rtrim($requestPath, '/') ?: '/');
+if ($blogTarget !== null && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) {
+    header('Location: ' . $blogTarget, true, 301);
+    exit;
+}
+if (preg_match('#^/vodici/?$#', $requestPath) === 1) {
     require __DIR__ . '/vodici.php';
     exit;
 }
-if (preg_match('#^/(?:vodic|blog)/([^/]+)/?$#', $requestPath, $guideMatch) === 1) {
+if (preg_match('#^/vodic/([^/]+)/?$#', $requestPath, $guideMatch) === 1) {
     $_GET['slug'] = rawurldecode((string)$guideMatch[1]);
     require __DIR__ . '/vodic.php';
     exit;
@@ -51,7 +56,49 @@ if (preg_match('#^/procena/?$#', $requestPath) === 1) {
     require __DIR__ . '/procena.php';
     exit;
 }
+if (preg_match('#^/cene-polovnih-telefona/?$#', $requestPath) === 1) {
+    require __DIR__ . '/cene.php';
+    exit;
+}
+if (preg_match('#^/koliko-vredi-moj-telefon/?$#', $requestPath) === 1) {
+    require __DIR__ . '/koliko-vredi.php';
+    exit;
+}
+if ($requestPath === '/servis-telefona' || $requestPath === '/servis-telefona/') {
+    $_GET['tip'] = 'service';
+    require __DIR__ . '/servisi.php';
+    exit;
+}
+if (preg_match('#^/servis-telefona/([^/]+)/?$#', $requestPath, $serviceMatch) === 1) {
+    $_GET['city'] = rawurldecode((string)$serviceMatch[1]);
+    $_GET['tip'] = 'service';
+    require __DIR__ . '/servisi.php';
+    exit;
+}
+if ($requestPath === '/prodavnice-telefona' || $requestPath === '/prodavnice-telefona/') {
+    $_GET['tip'] = 'shop';
+    require __DIR__ . '/servisi.php';
+    exit;
+}
+if (preg_match('#^/prodavnice-telefona/([^/]+)/?$#', $requestPath, $shopMatch) === 1) {
+    $_GET['city'] = rawurldecode((string)$shopMatch[1]);
+    $_GET['tip'] = 'shop';
+    require __DIR__ . '/servisi.php';
+    exit;
+}
+if (preg_match('#^/sitemap(?:-(pages|oglasi|landing|katalog|servisi|izlozi))?\.xml$#', $requestPath, $sitemapMatch) === 1) {
+    $_GET['part'] = $sitemapMatch[1] ?? 'index';
+    require __DIR__ . '/sitemap.php';
+    exit;
+}
 if (preg_match('#^/katalog/?$#', $requestPath) === 1 || $requestPath === '/katalog.php') {
+    require __DIR__ . '/katalog.php';
+    exit;
+}
+if (preg_match('#^/katalog/([^/]+)/([^/]+)/([^/]+)/?$#', $requestPath, $catalogCityMatch) === 1) {
+    $_GET['brand_slug'] = rawurldecode((string)$catalogCityMatch[1]);
+    $_GET['model_slug'] = rawurldecode((string)$catalogCityMatch[2]);
+    $_GET['city_slug'] = rawurldecode((string)$catalogCityMatch[3]);
     require __DIR__ . '/katalog.php';
     exit;
 }
