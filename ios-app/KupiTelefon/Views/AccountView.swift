@@ -37,14 +37,45 @@ struct AccountView: View {
                             .padding(.vertical, 4)
                         }
 
-                        Section("Statistika") {
-                            HStack {
-                                Text("Krediti")
-                                Spacer()
-                                Text(user.creditsLabel?.isEmpty == false ? (user.creditsLabel ?? "") : "\(user.credits ?? 0) din")
-                                    .fontWeight(.semibold)
-                                    .foregroundStyle(KtTheme.green)
+                        Section("Usluge i podrška") {
+                            NavigationLink {
+                                SupportChatView()
+                            } label: {
+                                Label("Podrška (Live Chat)", systemImage: "headphones")
                             }
+
+                            NavigationLink {
+                                ImeiCheckView()
+                            } label: {
+                                Label("Provera IMEI broja", systemImage: "barcode.viewfinder")
+                            }
+
+                            NavigationLink {
+                                WalletView()
+                            } label: {
+                                HStack {
+                                    Label("Novčanik i krediti", systemImage: "wallet.pass")
+                                    Spacer()
+                                    Text(user.creditsLabel?.isEmpty == false ? (user.creditsLabel ?? "") : "\(user.credits ?? 0) din")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(KtTheme.green)
+                                }
+                            }
+
+                            NavigationLink {
+                                NotificationsView()
+                            } label: {
+                                Label("Obaveštenja", systemImage: "bell")
+                            }
+
+                            NavigationLink {
+                                ProfileSettingsView()
+                            } label: {
+                                Label("Podešavanja profila", systemImage: "gearshape")
+                            }
+                        }
+
+                        Section("Statistika") {
                             HStack {
                                 Text("Aktivni oglasi")
                                 Spacer()
@@ -119,6 +150,20 @@ struct AccountView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 12))
                             }
                             .disabled(isSubmitting || identity.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty)
+
+                            Divider().padding(.vertical, 4)
+
+                            NavigationLink {
+                                ImeiCheckView()
+                            } label: {
+                                Label("Brza provera IMEI broja", systemImage: "barcode.viewfinder")
+                                    .font(.subheadline.weight(.semibold))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 12)
+                                    .background(KtTheme.cardBackground)
+                                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(KtTheme.border))
+                            }
                         }
                         .padding(18)
                     }
