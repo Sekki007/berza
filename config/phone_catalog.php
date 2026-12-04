@@ -923,12 +923,23 @@ function phoneCatalogUrlForAd(array $ad): string
 }
 
 /** @return list<string> */
+function phoneCatalogModelIsVerified(array $model): bool
+{
+    $sources = array_map('strval', (array)($model['source_ids'] ?? []));
+    foreach ($sources as $source) {
+        if ($source !== '' && $source !== 'site-ads') {
+            return true;
+        }
+    }
+    return $sources === [] && ($model['specs'] ?? []) !== [];
+}
+
 function phoneCatalogSitemapPaths(): array
 {
     $paths = [phoneCatalogIndexUrl()];
     $offers = phoneCatalogOffersByModel();
     foreach (phoneCatalogModels() as $model) {
-        // U sitemap samo modeli koje stvarno imamo u oglasima.
+        // U sitemap samo modeli koje stvarno imamo u oglasima (ponašanje sa main-a).
         if (phoneCatalogPriceStats(phoneCatalogPhoneOffersOnly($offers[$model['id']] ?? []))['active'] < 1) {
             continue;
         }
@@ -2144,6 +2155,8 @@ function phoneCatalogAddModelsFromAds(array $keys = [], bool $apply = false, boo
         return ['ok' => true, 'summary' => $summary];
     }
 
+    // Main i dalje dozvoljava ručno dodavanje modela iz oglasa (admin i AI).
+    // Automatsko smeće se čisti alatom tools/catalog_cleanup.php (dry-run po defaultu).
     phoneCatalogWriteBundle($normalized);
 
     $linked = null;
