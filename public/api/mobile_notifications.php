@@ -34,10 +34,13 @@ if ($method === 'GET') {
                 : '',
         ];
     }
+    $brands = function_exists('getBrands') ? array_values(array_slice(getBrands(), 0, 12)) : [];
     mobileApiJson([
         'ok' => true,
         'items' => $items,
         'unread' => getUnreadNotificationCount($userId),
+        'prefs' => function_exists('getUserNotificationPrefs') ? getUserNotificationPrefs($userId) : null,
+        'available_brands' => $brands,
         'csrf' => csrfToken(),
     ]);
 }
@@ -62,6 +65,25 @@ if ($action === 'mark_read') {
     mobileApiJson([
         'ok' => $ok,
         'unread' => getUnreadNotificationCount($userId),
+        'csrf' => csrfToken(),
+    ]);
+}
+
+if ($action === 'save_prefs' && function_exists('saveUserNotificationPrefs')) {
+    $brandsRaw = trim((string)($_POST['alert_brands'] ?? ''));
+    $brandsList = $brandsRaw !== ''
+        ? array_values(array_filter(array_map('trim', explode(',', $brandsRaw))))
+        : [];
+    $saved = saveUserNotificationPrefs($userId, [
+        'new_ad_alerts_enabled' => (string)($_POST['new_ad_alerts_enabled'] ?? '0') === '1',
+        'price_drop_alerts_enabled' => (string)($_POST['price_drop_alerts_enabled'] ?? '1') === '1',
+        'alert_brands' => $brandsList,
+        'alert_city' => trim((string)($_POST['alert_city'] ?? '')),
+    ]);
+    mobileApiJson([
+        'ok' => true,
+        'prefs' => $saved,
+        'message' => 'Podešavanja obaveštenja su sačuvana.',
         'csrf' => csrfToken(),
     ]);
 }

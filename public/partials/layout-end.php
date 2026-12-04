@@ -85,6 +85,7 @@ if ($user) {
                         <a href="/kako-radi">Pomoć</a>
                     <?php endif; ?>
                     <a href="mailto:<?= h($footerEmail) ?>">Podrška</a>
+                    <a href="https://play.google.com/store/apps/details?id=rs.kupitelefon.app" target="_blank" rel="noopener noreferrer">Android aplikacija</a>
                     <a href="/uslovi">Uslovi korišćenja</a>
                     <a href="/privatnost">Politika privatnosti</a>
                 </div>
@@ -336,7 +337,7 @@ if ($user) {
 
     <div class="pwa-install" data-pwa-install hidden>
         <div class="pwa-install-text">
-            <strong>Dodaj KupiTelefon na telefon</strong>
+            <strong data-pwa-install-title>Dodaj KupiTelefon na telefon</strong>
             <span data-pwa-install-hint>Brži pristup kao aplikacija — početni ekran.</span>
             <ol class="pwa-install-steps" data-pwa-install-steps hidden>
                 <li>Tapni <strong>Share</strong> (□↑) u Safari traci</li>
@@ -345,6 +346,7 @@ if ($user) {
             </ol>
         </div>
         <div class="pwa-install-actions">
+            <a class="btn-sm btn-sm-primary" data-pwa-play-btn href="https://play.google.com/store/apps/details?id=rs.kupitelefon.app" target="_blank" rel="noopener noreferrer" hidden>Google Play</a>
             <button type="button" class="btn-sm btn-sm-primary" data-pwa-install-btn>Dodaj</button>
             <button type="button" class="btn-sm btn-sm-primary" data-pwa-ios-help hidden>Kako?</button>
             <button type="button" class="btn-sm" data-pwa-install-dismiss aria-label="Zatvori">Ne sad</button>

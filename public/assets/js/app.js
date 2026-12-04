@@ -3449,6 +3449,8 @@
     navigator.serviceWorker.register('/sw.js').catch(function () {});
 
     var banner = one('[data-pwa-install]');
+    var titleEl = one('[data-pwa-install-title]');
+    var playBtn = one('[data-pwa-play-btn]');
     var installBtn = one('[data-pwa-install-btn]');
     var iosHelpBtn = one('[data-pwa-ios-help]');
     var dismissBtn = one('[data-pwa-install-dismiss]');
@@ -3459,11 +3461,25 @@
     var mode = 'android';
     var pendingPwaMode = null;
 
+    function isAndroidBrowser() {
+      var ua = navigator.userAgent || '';
+      return /Android/i.test(ua) && !(typeof isNativeApp === 'function' && isNativeApp());
+    }
+
     function dismissed() {
-      try { return localStorage.getItem(dismissKey) === '1'; } catch (e) { return false; }
+      try {
+        var raw = localStorage.getItem(dismissKey);
+        if (!raw) return false;
+        if (raw === '1') return true;
+        var ts = parseInt(raw, 10);
+        if (!isNaN(ts)) {
+          return (Date.now() - ts) < (14 * 86400 * 1000);
+        }
+        return true;
+      } catch (e) { return false; }
     }
     function setDismissed() {
-      try { localStorage.setItem(dismissKey, '1'); } catch (e) {}
+      try { localStorage.setItem(dismissKey, String(Date.now())); } catch (e) {}
     }
 
     function cookieBannerOpen() {
@@ -3486,14 +3502,23 @@
         return;
       }
       mode = nextMode || 'android';
+      if (titleEl) {
+        titleEl.textContent = mode === 'play'
+          ? 'Preuzmi KupiTelefon aplikaciju'
+          : 'Dodaj KupiTelefon na telefon';
+      }
       if (hint) {
-        hint.textContent = mode === 'ios'
-          ? 'Na iPhone-u Apple ne dozvoljava jedan-klik instalaciju — koristi Share meni.'
-          : 'Brži pristup kao aplikacija — početni ekran.';
+        if (mode === 'play') {
+          hint.textContent = 'Brže poruke, push obaveštenja i provera IMEI broja.';
+        } else if (mode === 'ios') {
+          hint.textContent = 'Na iPhone-u Apple ne dozvoljava jedan-klik instalaciju — koristi Share meni.';
+        } else {
+          hint.textContent = 'Brži pristup kao aplikacija — početni ekran.';
+        }
       }
       if (steps) steps.hidden = true;
-      // iOS: sakrij „Dodaj“ (ne radi), prikaži „Kako?“
-      setBtnVisible(installBtn, mode !== 'ios');
+      setBtnVisible(playBtn, mode === 'play');
+      setBtnVisible(installBtn, mode !== 'ios' && mode !== 'play');
       setBtnVisible(iosHelpBtn, mode === 'ios');
       banner.hidden = false;
     }
@@ -3516,11 +3541,18 @@
     window.addEventListener('beforeinstallprompt', function (e) {
       e.preventDefault();
       deferredPrompt = e;
-      showBanner('android');
+      if (isAndroidBrowser()) {
+        showBanner('play');
+      } else {
+        showBanner('android');
+      }
     });
 
-    // iOS (Safari / Chrome na iOS-u): samo uputstvo
-    if (isIosDevice() && !isStandalonePwa()) {
+    // Android pregledač -> ponudi Google Play aplikaciju
+    if (isAndroidBrowser() && !isStandalonePwa()) {
+      setTimeout(function () { showBanner('play'); }, 1200);
+    } else if (isIosDevice() && !isStandalonePwa()) {
+      // iOS (Safari / Chrome na iOS-u): samo uputstvo
       showBanner('ios');
     }
 

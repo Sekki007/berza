@@ -63,6 +63,7 @@ $ad = [
 ];
 
 $profile = findUserById($userId) ?? currentUser();
+$ownerProfile = $profile;
 
 if ($isEdit) {
     $found = getAdById($adId);
@@ -72,6 +73,14 @@ if ($isEdit) {
         exit;
     }
     $ad = array_merge($ad, $found);
+    $ownerId = (int)($ad['created_by'] ?? 0);
+    if ($ownerId > 0) {
+        $ownerProfile = findUserById($ownerId) ?? $profile;
+    }
+    $adminDisplayName = trim((string)(($profile['shop_name'] ?? '') ?: getSellerShopName($profile)));
+    if ($ownerId > 0 && $ownerId !== $userId && trim((string)($ad['shop_name'] ?? '')) === $adminDisplayName) {
+        $ad['shop_name'] = trim((string)(($ownerProfile['shop_name'] ?? '') ?: getSellerShopName($ownerProfile)));
+    }
 } else {
     $ad['contact_phone'] = trim((string)($profile['phone'] ?? ''));
     $ad['shop_name'] = trim((string)(($profile['shop_name'] ?? '') ?: getSellerShopName($profile)));
@@ -352,7 +361,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($formError === '') {
         if ($payload['shop_name'] === '') {
-            $payload['shop_name'] = trim((string)(($profile['shop_name'] ?? '') ?: getSellerShopName($profile)));
+            $payload['shop_name'] = trim((string)(($ownerProfile['shop_name'] ?? '') ?: getSellerShopName($ownerProfile)));
         }
         if ($payload['title'] === '') {
             $payload['title'] = 'Oglas';

@@ -5,9 +5,11 @@ $openReports = function_exists('getOpenReportsCount') ? getOpenReportsCount() : 
 $pendingTop = function_exists('getPendingTopOrdersCount') ? getPendingTopOrdersCount() : 0;
 $pendingCredits = function_exists('getPendingCreditDepositsCount') ? getPendingCreditDepositsCount() : 0;
 $expiringSoon = function_exists('getAdsExpiringSoonCount') ? getAdsExpiringSoonCount(7) : 0;
+$unreadSupport = function_exists('getUnreadSupportThreadsCount') ? getUnreadSupportThreadsCount() : 0;
 
 $adminLinks = [
     ['id' => 'dashboard', 'href' => '/dashboard.php', 'label' => 'Dashboard'],
+    ['id' => 'support', 'href' => '/admin_support.php', 'label' => 'Podrška' . ($unreadSupport > 0 ? " ($unreadSupport)" : '')],
     ['id' => 'reports', 'href' => '/admin_reports.php', 'label' => 'Prijave' . ($openReports > 0 ? " ($openReports)" : '')],
     ['id' => 'users', 'href' => '/admin_users.php', 'label' => 'Korisnici'],
     ['id' => 'ads', 'href' => '/ads.php', 'label' => 'Oglasi'],

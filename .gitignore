@@ -42,3 +42,6 @@ Thumbs.db
 /data/phone_catalog_ai.json
 /data/phone_price_history.json
 /data/mobile_realtime.json
+/data/notification_prefs.json
+/data/user_favorites_map.json
+/data/support_chats.json

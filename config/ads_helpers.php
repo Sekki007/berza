@@ -313,7 +313,7 @@ function handleAdImageUploads(int $adId, array $existing = []): array
         $images = $ordered;
     }
 
-    $keep = $_POST['keep_images'] ?? [];
+    $keep = $_POST['keep_images'] ?? null;
     if (is_array($keep)) {
         $images = array_values(array_filter($images, static fn($img) => in_array($img, $keep, true)));
     }
@@ -972,12 +972,19 @@ function favoriteIds(): array
 function toggleFavorite(int $adId): bool
 {
     $favorites = favoriteIds();
+    $uid = (function_exists('isLoggedIn') && isLoggedIn()) ? (int)(currentUser()['id'] ?? 0) : 0;
     if (in_array($adId, $favorites, true)) {
         $_SESSION['favorites'] = array_values(array_filter($favorites, static fn($id) => $id !== $adId));
+        if ($uid > 0 && function_exists('trackUserFavoriteForPriceDrop')) {
+            trackUserFavoriteForPriceDrop($uid, $adId, false);
+        }
         return false;
     }
     $favorites[] = $adId;
     $_SESSION['favorites'] = $favorites;
+    if ($uid > 0 && function_exists('trackUserFavoriteForPriceDrop')) {
+        trackUserFavoriteForPriceDrop($uid, $adId, true);
+    }
     return true;
 }
 

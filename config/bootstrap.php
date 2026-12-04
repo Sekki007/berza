@@ -1118,6 +1118,8 @@ function saveAd(array $payload, ?int $adId = null): int
         foreach ($ads as &$ad) {
             if ((int)$ad['id'] === $adId) {
                 $wasActive = (int)($ad['is_active'] ?? 0) === 1;
+                $oldPrice = (int)($ad['price'] ?? 0);
+                $oldCurrency = (string)($ad['currency'] ?? 'eur');
                 $payload['id'] = $adId;
                 $payload['created_by'] = $ad['created_by'] ?? (currentUser()['id'] ?? 1);
                 $payload['created_at'] = $ad['created_at'] ?? date('Y-m-d H:i:s');
@@ -1137,8 +1139,15 @@ function saveAd(array $payload, ?int $adId = null): int
                 $ad = $payload;
                 writeJsonFile('ads.json', $ads);
                 $isActiveNow = (int)($payload['is_active'] ?? 0) === 1;
+                $newPrice = (int)($payload['price'] ?? 0);
+                if ($isActiveNow && $oldPrice > 0 && $newPrice > 0 && $newPrice < $oldPrice && strcasecmp($oldCurrency, (string)($payload['currency'] ?? 'eur')) === 0 && function_exists('notifyFavoritePriceDrop')) {
+                    notifyFavoritePriceDrop($payload, $oldPrice, $newPrice);
+                }
                 if (!$wasActive && $isActiveNow && function_exists('notifySavedSearchesForAd')) {
                     notifySavedSearchesForAd($adId);
+                }
+                if (!$wasActive && $isActiveNow && function_exists('notifySubscribersNewAd')) {
+                    notifySubscribersNewAd($payload);
                 }
                 if (!$wasActive && $isActiveNow && function_exists('telegramNotifyChannelNewAd')) {
                     telegramNotifyChannelNewAd($payload);
@@ -1198,6 +1207,9 @@ function saveAd(array $payload, ?int $adId = null): int
     writeJsonFile('ads.json', $ads);
     if ((int)($payload['is_active'] ?? 0) === 1 && function_exists('notifySavedSearchesForAd')) {
         notifySavedSearchesForAd($newId);
+    }
+    if ((int)($payload['is_active'] ?? 0) === 1 && function_exists('notifySubscribersNewAd')) {
+        notifySubscribersNewAd($payload);
     }
     if ((int)($payload['is_active'] ?? 0) === 1 && function_exists('telegramNotifyChannelNewAd')) {
         telegramNotifyChannelNewAd($payload);
@@ -1731,6 +1743,7 @@ require_once __DIR__ . '/google_tag.php';
 require_once __DIR__ . '/openai_pixel.php';
 require_once __DIR__ . '/google_analytics.php';
 require_once __DIR__ . '/imei_check.php';
+require_once __DIR__ . '/support_chat.php';
 
 ensureJsonDataFiles();
 tryRememberLogin();

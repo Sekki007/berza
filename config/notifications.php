@@ -624,3 +624,200 @@ function processAdExpirations(bool $force = false): array
 
     return $result;
 }
+
+function getAllNotificationPrefsMap(): array
+{
+    $file = dataPath('notification_prefs.json');
+    if (!is_file($file)) {
+        return [];
+    }
+    $raw = json_decode((string)@file_get_contents($file), true);
+    return is_array($raw) ? $raw : [];
+}
+
+function getUserNotificationPrefs(int $userId): array
+{
+    $defaults = [
+        'new_ad_alerts_enabled' => false,
+        'price_drop_alerts_enabled' => true,
+        'alert_brands' => [],
+        'alert_city' => '',
+    ];
+    if ($userId <= 0) {
+        return $defaults;
+    }
+    $all = getAllNotificationPrefsMap();
+    $row = $all[(string)$userId] ?? null;
+    if (!is_array($row)) {
+        return $defaults;
+    }
+    $brands = array_values(array_filter(array_map(static fn($b) => trim((string)$b), (array)($row['alert_brands'] ?? []))));
+    return [
+        'new_ad_alerts_enabled' => !empty($row['new_ad_alerts_enabled']),
+        'price_drop_alerts_enabled' => !array_key_exists('price_drop_alerts_enabled', $row) || !empty($row['price_drop_alerts_enabled']),
+        'alert_brands' => $brands,
+        'alert_city' => trim((string)($row['alert_city'] ?? '')),
+    ];
+}
+
+function saveUserNotificationPrefs(int $userId, array $prefs): array
+{
+    $clean = [
+        'new_ad_alerts_enabled' => !empty($prefs['new_ad_alerts_enabled']),
+        'price_drop_alerts_enabled' => !array_key_exists('price_drop_alerts_enabled', $prefs) || !empty($prefs['price_drop_alerts_enabled']),
+        'alert_brands' => array_values(array_unique(array_filter(array_map(static fn($b) => trim((string)$b), (array)($prefs['alert_brands'] ?? []))))),
+        'alert_city' => mb_substr(trim((string)($prefs['alert_city'] ?? '')), 0, 60),
+        'updated_at' => date('Y-m-d H:i:s'),
+    ];
+    if ($userId <= 0) {
+        return $clean;
+    }
+    $file = dataPath('notification_prefs.json');
+    $fp = @fopen($file, 'c+');
+    if ($fp !== false) {
+        if (@flock($fp, LOCK_EX)) {
+            $raw = stream_get_contents($fp);
+            $all = is_string($raw) && $raw !== '' ? json_decode($raw, true) : [];
+            if (!is_array($all)) {
+                $all = [];
+            }
+            $all[(string)$userId] = $clean;
+            $json = json_encode($all, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+            if (is_string($json)) {
+                ftruncate($fp, 0);
+                rewind($fp);
+                fwrite($fp, $json);
+                fflush($fp);
+            }
+            @flock($fp, LOCK_UN);
+        }
+        fclose($fp);
+    }
+    return $clean;
+}
+
+function trackUserFavoriteForPriceDrop(int $userId, int $adId, bool $favorited): void
+{
+    if ($userId <= 0 || $adId <= 0) {
+        return;
+    }
+    $file = dataPath('user_favorites_map.json');
+    $fp = @fopen($file, 'c+');
+    if ($fp === false) {
+        return;
+    }
+    if (@flock($fp, LOCK_EX)) {
+        $raw = stream_get_contents($fp);
+        $map = is_string($raw) && $raw !== '' ? json_decode($raw, true) : [];
+        if (!is_array($map)) {
+            $map = [];
+        }
+        $key = (string)$adId;
+        $users = array_values(array_unique(array_map('intval', (array)($map[$key] ?? []))));
+        if ($favorited) {
+            if (!in_array($userId, $users, true)) {
+                $users[] = $userId;
+            }
+            $map[$key] = $users;
+        } else {
+            $users = array_values(array_filter($users, static fn(int $u): bool => $u !== $userId));
+            if ($users === []) {
+                unset($map[$key]);
+            } else {
+                $map[$key] = $users;
+            }
+        }
+        $json = json_encode($map, JSON_UNESCAPED_UNICODE);
+        if (is_string($json)) {
+            ftruncate($fp, 0);
+            rewind($fp);
+            fwrite($fp, $json);
+            fflush($fp);
+        }
+        @flock($fp, LOCK_UN);
+    }
+    fclose($fp);
+}
+
+function notifySubscribersNewAd(array $ad): void
+{
+    $adId = (int)($ad['id'] ?? 0);
+    if ($adId <= 0 || (int)($ad['is_active'] ?? 0) !== 1) {
+        return;
+    }
+    $allPrefs = getAllNotificationPrefsMap();
+    if ($allPrefs === []) {
+        return;
+    }
+    $ownerId = (int)($ad['created_by'] ?? 0);
+    $brand = mb_strtolower(trim((string)($ad['brand'] ?? '')));
+    $city = mb_strtolower(trim((string)($ad['location'] ?? '')));
+    $title = trim((string)($ad['title'] ?? 'Novi oglas'));
+    $priceLabel = function_exists('formatAdPrice') ? formatAdPrice($ad) : '';
+    $link = function_exists('adUrl') ? adUrl($ad) : ('/oglas/' . $adId);
+    $body = $title . ($priceLabel !== '' ? ' · ' . $priceLabel : '') . ($city !== '' ? ' (' . trim((string)$ad['location']) . ')' : '');
+
+    foreach ($allPrefs as $uidStr => $row) {
+        if (!is_array($row) || empty($row['new_ad_alerts_enabled'])) {
+            continue;
+        }
+        $uid = (int)$uidStr;
+        if ($uid <= 0 || $uid === $ownerId) {
+            continue;
+        }
+        $brandsFilter = array_values(array_filter(array_map(static fn($b) => mb_strtolower(trim((string)$b)), (array)($row['alert_brands'] ?? []))));
+        if ($brandsFilter !== [] && ($brand === '' || !in_array($brand, $brandsFilter, true))) {
+            continue;
+        }
+        $cityFilter = mb_strtolower(trim((string)($row['alert_city'] ?? '')));
+        if ($cityFilter !== '' && ($city === '' || !str_contains($city, $cityFilter))) {
+            continue;
+        }
+        if (function_exists('notifyUser')) {
+            notifyUser($uid, 'new_ad', 'Novi oglas na KupiTelefon', $body, $link);
+        } else {
+            createNotification($uid, 'new_ad', 'Novi oglas na KupiTelefon', $body, $link);
+        }
+    }
+}
+
+function notifyFavoritePriceDrop(array $ad, int $oldPrice, int $newPrice): void
+{
+    $adId = (int)($ad['id'] ?? 0);
+    if ($adId <= 0 || $oldPrice <= 0 || $newPrice <= 0 || $newPrice >= $oldPrice) {
+        return;
+    }
+    $file = dataPath('user_favorites_map.json');
+    if (!is_file($file)) {
+        return;
+    }
+    $map = json_decode((string)@file_get_contents($file), true);
+    $users = is_array($map[(string)$adId] ?? null) ? $map[(string)$adId] : [];
+    if ($users === []) {
+        return;
+    }
+
+    $ownerId = (int)($ad['created_by'] ?? 0);
+    $cur = strtolower(trim((string)($ad['currency'] ?? 'eur'))) === 'rsd' ? 'din' : '€';
+    $diff = $oldPrice - $newPrice;
+    $title = trim((string)($ad['title'] ?? 'Omiljeni oglas'));
+    $link = function_exists('adUrl') ? adUrl($ad) : ('/oglas/' . $adId);
+    $body = "{$title} — cena spuštena za {$diff} {$cur} (sada {$newPrice} {$cur})";
+
+    foreach ($users as $uidRaw) {
+        $uid = (int)$uidRaw;
+        if ($uid <= 0 || $uid === $ownerId) {
+            continue;
+        }
+        $prefs = getUserNotificationPrefs($uid);
+        if (empty($prefs['price_drop_alerts_enabled'])) {
+            continue;
+        }
+        if (function_exists('notifyUser')) {
+            notifyUser($uid, 'price_drop', 'Cena je spuštena!', $body, $link);
+        } else {
+            createNotification($uid, 'price_drop', 'Cena je spuštena!', $body, $link);
+        }
+    }
+}
+
