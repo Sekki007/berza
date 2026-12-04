@@ -1,0 +1,33 @@
+name: KupiTelefon
+options:
+  bundleIdPrefix: rs.kupitelefon
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "16.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+
+targets:
+  KupiTelefon:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: KupiTelefon
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: rs.kupitelefon.app
+        INFOPLIST_KEY_CFBundleDisplayName: KupiTelefon
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait"
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Potreban je pristup fotografijama za dodavanje slika oglasa."
+        INFOPLIST_KEY_NSCameraUsageDescription: "Potreban je pristup kameri za slikanje uređaja za oglas."
+        GENERATE_INFOPLIST_FILE: YES
