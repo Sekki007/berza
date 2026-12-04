@@ -1657,15 +1657,18 @@ function phoneCatalogModelMeta(array $model, array $stats, ?array $priceSummary 
     if ($modelTitle === '') {
         $modelTitle = $label;
     }
+    // Kad ima fiksnih cena, ostaje naslov sa main-a („Koliko vredi … polovan?“).
+    // Inače kraći SEO naslov „cena i polovni oglasi“.
     if ($isPhone && (int)($stats['fixed'] ?? 0) > 0) {
-        $titleLead = 'Koliko vredi ' . $modelTitle . ' polovan';
+        $title = 'Koliko vredi ' . $label . ' polovan? Cene i oglasi u Srbiji | ' . $name;
     } else {
-        $titleLead = $modelTitle . ' cena i polovni oglasi';
+        $title = function_exists('seoFitTitle')
+            ? seoFitTitle($modelTitle . ' cena i polovni oglasi')
+            : ($modelTitle . ' cena i polovni oglasi | ' . $name);
     }
-    $title = function_exists('seoFitTitle') ? seoFitTitle($titleLead) : ($titleLead . ' | ' . $name);
     return [
         'title' => $title,
-        'description' => function_exists('seoFitDescription') ? seoFitDescription($description) : (function_exists('seoTruncate') ? seoTruncate($description, 160) : $description),
+        'description' => function_exists('seoFitDescription') ? seoFitDescription($description) : (function_exists('seoTruncate') ? seoTruncate($description, 180) : $description),
     ];
 }
 

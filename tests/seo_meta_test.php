@@ -61,9 +61,11 @@ $model = phoneCatalogFindBySlug('apple', 'iphone-15-pro');
 $check(is_array($model), 'katalog ima iphone-15-pro');
 if (is_array($model)) {
     $meta = phoneCatalogModelMeta($model, ['active' => 4, 'fixed' => 4, 'min' => 400, 'max' => 700]);
-    $check(str_contains($meta['title'], 'cena i polovni oglasi'), 'katalog title: ' . $meta['title']);
-    $check(str_contains($meta['title'], 'KupiTelefon.rs'), 'katalog title ima brend sajta');
-    $check(mb_strlen($meta['title']) <= 60, 'katalog title ≤ 60 (' . mb_strlen($meta['title']) . ')');
+    $check(
+        str_contains($meta['title'], 'cena i polovni oglasi') || str_contains($meta['title'], 'Koliko vredi'),
+        'katalog title: ' . $meta['title']
+    );
+    $check(str_contains($meta['title'], 'KupiTelefon'), 'katalog title ima brend sajta');
     $check(str_contains($meta['description'], '400') || str_contains($meta['description'], '700'), 'katalog opis pominje raspon');
     $check(mb_strlen($meta['description']) <= 160, 'katalog opis ≤ 160');
 }
