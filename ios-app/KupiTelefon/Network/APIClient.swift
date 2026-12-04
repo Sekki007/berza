@@ -302,4 +302,134 @@ final class APIClient {
             "all": "1"
         ])
     }
+
+    // MARK: - Register
+
+    func register(fullName: String, username: String, phone: String, email: String, password: String) async throws -> RegisterResponse {
+        let res: RegisterResponse = try await post("api/mobile_register.php", params: [
+            "action": "register",
+            "full_name": fullName,
+            "username": username,
+            "phone": phone,
+            "email": email,
+            "password": password,
+            "accept_terms": "1"
+        ])
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        if res.ok != true {
+            throw APIError.server(res.error ?? "Registracija nije uspela.")
+        }
+        return res
+    }
+
+    func verifyRegistrationCode(userId: Int, code: String) async throws -> RegisterResponse {
+        let res: RegisterResponse = try await post("api/mobile_register.php", params: [
+            "action": "verify",
+            "user_id": String(userId),
+            "code": code
+        ])
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        if res.ok != true {
+            throw APIError.server(res.error ?? "Kod nije ispravan.")
+        }
+        return res
+    }
+
+    // MARK: - My Ads
+
+    func getMyAds(filter: String = "all") async throws -> MyAdsResponse {
+        let res: MyAdsResponse = try await get("api/mobile_my_ads.php", query: ["filter": filter])
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        return res
+    }
+
+    func toggleAdSold(adId: Int) async throws -> ToggleSoldResponse {
+        let res: ToggleSoldResponse = try await post("api/mobile_my_ads.php", params: [
+            "action": "toggle_sold",
+            "ad_id": String(adId)
+        ])
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        return res
+    }
+
+    func toggleAdActive(adId: Int) async throws -> ToggleActiveResponse {
+        let res: ToggleActiveResponse = try await post("api/mobile_my_ads.php", params: [
+            "action": "toggle_active",
+            "ad_id": String(adId)
+        ])
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        return res
+    }
+
+    func renewAd(adId: Int) async throws -> RenewAdResponse {
+        let res: RenewAdResponse = try await post("api/mobile_my_ads.php", params: [
+            "action": "renew",
+            "ad_id": String(adId)
+        ])
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        if res.ok != true {
+            throw APIError.server(res.error ?? "Obnova oglasa nije uspela.")
+        }
+        return res
+    }
+
+    func deleteAd(adId: Int) async throws -> DeleteAdResponse {
+        let res: DeleteAdResponse = try await post("api/mobile_my_ads.php", params: [
+            "action": "delete",
+            "ad_id": String(adId)
+        ])
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        return res
+    }
+
+    // MARK: - Create Ad (Multipart)
+
+    func getCreateAdBootstrap() async throws -> CreateAdBootstrapResponse {
+        let res: CreateAdBootstrapResponse = try await get("api/mobile_ad_create.php")
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        return res
+    }
+
+    func createAd(fields: [String: String], imageDataList: [Data]) async throws -> CreateAdResponse {
+        if csrfToken.isEmpty {
+            _ = try? await bootstrapAuth()
+        }
+        let url = try makeURL("api/mobile_ad_create.php")
+        let boundary = "Boundary-\(UUID().uuidString)"
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if !csrfToken.isEmpty {
+            request.setValue(csrfToken, forHTTPHeaderField: "X-CSRF-Token")
+        }
+
+        var body = Data()
+        var merged = fields
+        if !csrfToken.isEmpty {
+            merged["_csrf"] = csrfToken
+        }
+        for (key, value) in merged {
+            body.append("--\(boundary)\r\n".data(using: .utf8)!)
+            body.append("Content-Disposition: form-data; name=\"\(key)\"\r\n\r\n".data(using: .utf8)!)
+            body.append("\(value)\r\n".data(using: .utf8)!)
+        }
+        for (idx, imgData) in imageDataList.enumerated() {
+            body.append("--\(boundary)\r\n".data(using: .utf8)!)
+            body.append("Content-Disposition: form-data; name=\"images[]\"; filename=\"photo_\(idx).jpg\"\r\n".data(using: .utf8)!)
+            body.append("Content-Type: image/jpeg\r\n\r\n".data(using: .utf8)!)
+            body.append(imgData)
+            body.append("\r\n".data(using: .utf8)!)
+        }
+        body.append("--\(boundary)--\r\n".data(using: .utf8)!)
+        request.httpBody = body
+
+        let (data, _) = try await session.data(for: request)
+        let res: CreateAdResponse = try decodeResponse(data)
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        if res.ok != true {
+            throw APIError.server(res.error ?? "Objava oglasa nije uspela.")
+        }
+        return res
+    }
 }

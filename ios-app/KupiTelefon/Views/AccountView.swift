@@ -39,6 +39,20 @@ struct AccountView: View {
 
                         Section("Usluge i podrška") {
                             NavigationLink {
+                                MyAdsView()
+                            } label: {
+                                HStack {
+                                    Label("Moji oglasi", systemImage: "list.bullet.rectangle")
+                                    Spacer()
+                                    if let active = user.adsActive, active > 0 {
+                                        Text("\(active)")
+                                            .font(.caption.weight(.bold))
+                                            .foregroundStyle(KtTheme.green)
+                                    }
+                                }
+                            }
+
+                            NavigationLink {
                                 SupportChatView()
                             } label: {
                                 Label("Podrška (Live Chat)", systemImage: "headphones")
@@ -152,6 +166,14 @@ struct AccountView: View {
                             .disabled(isSubmitting || identity.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty)
 
                             Divider().padding(.vertical, 4)
+
+                            NavigationLink {
+                                RegisterView()
+                            } label: {
+                                Text("Nemaš nalog? Registruj se")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(KtTheme.green)
+                            }
 
                             NavigationLink {
                                 ImeiCheckView()
