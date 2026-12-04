@@ -27,8 +27,8 @@ android {
         applicationId = "rs.kupitelefon.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 28
-        versionName = "2.8.3"
+        versionCode = 31
+        versionName = "3.0.0"
 
         buildConfigField("String", "API_BASE_URL", "\"https://kupitelefon.rs/\"")
         buildConfigField("boolean", "FCM_CONFIGURED", hasGoogleServices.toString())
@@ -116,6 +116,10 @@ dependencies {
 
     // Images (fast memory + disk caching)
     implementation("io.coil-kt:coil-compose:2.7.0")
+
+    // Google Play In-App Updates (automatska provera i preuzimanje novih verzija)
+    implementation("com.google.android.play:app-update:2.1.0")
+    implementation("com.google.android.play:app-update-ktx:2.1.0")
 
     // Firebase Cloud Messaging (activates automatically when google-services.json is present)
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))

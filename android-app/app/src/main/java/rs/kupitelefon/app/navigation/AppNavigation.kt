@@ -66,13 +66,17 @@ import rs.kupitelefon.app.ui.screens.CreateAdScreen
 import rs.kupitelefon.app.ui.screens.FavoritesScreen
 import rs.kupitelefon.app.ui.screens.FeedScreen
 import rs.kupitelefon.app.ui.screens.InboxScreen
+import rs.kupitelefon.app.ui.screens.ImeiCheckScreen
 import rs.kupitelefon.app.ui.screens.LoginScreen
 import rs.kupitelefon.app.ui.screens.MyAdsScreen
 import rs.kupitelefon.app.ui.screens.NotificationsScreen
 import rs.kupitelefon.app.ui.screens.PriceEstimateScreen
+import rs.kupitelefon.app.ui.screens.ProfileSettingsScreen
 import rs.kupitelefon.app.ui.screens.RegisterScreen
 import rs.kupitelefon.app.ui.screens.SavedSearchesScreen
 import rs.kupitelefon.app.ui.screens.ShopScreen
+import rs.kupitelefon.app.ui.screens.SupportChatScreen
+import rs.kupitelefon.app.ui.screens.WalletScreen
 
 object Routes {
     const val FEED = "feed"
@@ -86,6 +90,10 @@ object Routes {
     const val NOTIFICATIONS = "notifications"
     const val SAVED_SEARCHES = "saved_searches"
     const val PRICE_ESTIMATE = "price_estimate"
+    const val SUPPORT_CHAT = "support_chat"
+    const val IMEI_CHECK = "imei_check"
+    const val PROFILE_SETTINGS = "profile_settings"
+    const val WALLET = "wallet"
     const val AD_DETAIL = "ad/{id}"
     const val SHOP = "shop?slug={slug}&sellerId={sellerId}"
     const val CHAT = "chat/{adId}/{partnerId}?partnerName={partnerName}&adTitle={adTitle}"
@@ -117,6 +125,7 @@ fun KupiTelefonRoot(
     repository: KupiTelefonRepository,
     deepLinkUri: Uri?,
     onDeepLinkConsumed: () -> Unit,
+    onCheckForUpdate: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -367,6 +376,43 @@ fun KupiTelefonRoot(
                         onOpenSavedSearches = { navController.navigate(Routes.SAVED_SEARCHES) },
                         onOpenPriceEstimate = { navController.navigate(Routes.PRICE_ESTIMATE) },
                         onOpenMyShop = { slug, sellerId -> navController.navigate(Routes.shop(slug, sellerId)) },
+                        onShowMessage = ::showMessage,
+                        onCheckForUpdate = onCheckForUpdate,
+                        onOpenImeiCheck = { navController.navigate(Routes.IMEI_CHECK) },
+                        onOpenWallet = { navController.navigate(Routes.WALLET) },
+                        onOpenProfileSettings = { navController.navigate(Routes.PROFILE_SETTINGS) },
+                        onOpenSupportChat = { navController.navigate(Routes.SUPPORT_CHAT) },
+                    )
+                }
+
+                composable(Routes.SUPPORT_CHAT) {
+                    SupportChatScreen(
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                        onShowMessage = ::showMessage,
+                    )
+                }
+
+                composable(Routes.IMEI_CHECK) {
+                    ImeiCheckScreen(
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                        onShowMessage = ::showMessage,
+                    )
+                }
+
+                composable(Routes.PROFILE_SETTINGS) {
+                    ProfileSettingsScreen(
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                        onShowMessage = ::showMessage,
+                    )
+                }
+
+                composable(Routes.WALLET) {
+                    WalletScreen(
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
                         onShowMessage = ::showMessage,
                     )
                 }

@@ -484,10 +484,21 @@ data class AppNotification(
 )
 
 @Serializable
+data class NotificationPrefs(
+    @SerialName("new_ad_alerts_enabled") val newAdAlertsEnabled: Boolean = false,
+    @SerialName("price_drop_alerts_enabled") val priceDropAlertsEnabled: Boolean = true,
+    @SerialName("alert_brands") val alertBrands: List<String> = emptyList(),
+    @SerialName("alert_city") val alertCity: String = "",
+)
+
+@Serializable
 data class NotificationsResponse(
     val ok: Boolean = false,
     val items: List<AppNotification> = emptyList(),
     val unread: Int = 0,
+    val prefs: NotificationPrefs? = null,
+    @SerialName("available_brands") val availableBrands: List<String> = emptyList(),
+    val message: String? = null,
     val csrf: String = "",
     val error: String? = null,
 )
@@ -588,3 +599,121 @@ data class FeedFilters(
             category, listingType, brand, location, condition, minBattery
         ).count { it.isNotBlank() } + (if (minPrice.isNotBlank() || maxPrice.isNotBlank()) 1 else 0)
 }
+
+@Serializable
+data class SupportMessage(
+    val id: Int = 0,
+    val sender: String = "user",
+    val text: String = "",
+    @SerialName("created_at") val createdAt: String = "",
+)
+
+@Serializable
+data class SupportThread(
+    @SerialName("user_id") val userId: Int = 0,
+    @SerialName("user_name") val userName: String = "",
+    val topic: String = "Opšta podrška",
+    val status: String = "open",
+    @SerialName("unread_for_user") val unreadForUser: Int = 0,
+    @SerialName("updated_at") val updatedAt: String = "",
+    val messages: List<SupportMessage> = emptyList(),
+)
+
+@Serializable
+data class SupportThreadResponse(
+    val ok: Boolean = false,
+    val thread: SupportThread? = null,
+    val csrf: String = "",
+    val error: String? = null,
+)
+
+@Serializable
+data class ImeiServiceItem(
+    val key: String = "",
+    val label: String = "",
+    val credits: Int = 0,
+    val din: Int = 0,
+)
+
+@Serializable
+data class ImeiBasicResult(
+    val brand: String = "",
+    val name: String = "",
+    val model: String = "",
+    val tac: String = "",
+)
+
+@Serializable
+data class ImeiCheckResponse(
+    val ok: Boolean = false,
+    val imei: String = "",
+    val services: List<ImeiServiceItem> = emptyList(),
+    @SerialName("free_remaining") val freeRemaining: Int = 0,
+    @SerialName("user_credits") val userCredits: Int = 0,
+    @SerialName("dhru_ready") val dhruReady: Boolean = false,
+    val result: ImeiBasicResult? = null,
+    val extended: Map<String, String>? = null,
+    @SerialName("extended_error") val extendedError: String? = null,
+    @SerialName("billing_info") val billingInfo: String? = null,
+    val csrf: String = "",
+    val error: String? = null,
+)
+
+@Serializable
+data class UserProfileData(
+    val id: Int = 0,
+    val username: String = "",
+    @SerialName("full_name") val fullName: String = "",
+    val email: String = "",
+    val phone: String = "",
+    val location: String = "",
+    @SerialName("account_type") val accountType: String = "private",
+    @SerialName("shop_name") val shopName: String = "",
+    @SerialName("shop_bio") val shopBio: String = "",
+    @SerialName("shop_slug") val shopSlug: String = "",
+)
+
+@Serializable
+data class ProfileResponse(
+    val ok: Boolean = false,
+    val profile: UserProfileData? = null,
+    val cities: List<String> = emptyList(),
+    val message: String? = null,
+    val csrf: String = "",
+    val error: String? = null,
+)
+
+@Serializable
+data class WalletTransaction(
+    val id: Int = 0,
+    val amount: Int = 0,
+    @SerialName("balance_after") val balanceAfter: Int = 0,
+    val type: String = "",
+    val note: String = "",
+    @SerialName("created_at") val createdAt: String = "",
+)
+
+@Serializable
+data class WalletDeposit(
+    val id: Int = 0,
+    val amount: Int = 0,
+    val status: String = "pending",
+    val reference: String = "",
+    @SerialName("created_at") val createdAt: String = "",
+)
+
+@Serializable
+data class WalletResponse(
+    val ok: Boolean = false,
+    @SerialName("credits_enabled") val creditsEnabled: Boolean = false,
+    val balance: Int = 0,
+    @SerialName("currency_label") val currencyLabel: String = "din",
+    @SerialName("topup_amounts") val topupAmounts: List<Int> = emptyList(),
+    @SerialName("payment_info") val paymentInfo: String = "",
+    val transactions: List<WalletTransaction> = emptyList(),
+    val deposits: List<WalletDeposit> = emptyList(),
+    val message: String? = null,
+    val csrf: String = "",
+    val error: String? = null,
+)
+

@@ -21,12 +21,16 @@ import rs.kupitelefon.app.data.model.ChatMessage
 import rs.kupitelefon.app.data.model.CreateAdBootstrapResponse
 import rs.kupitelefon.app.data.model.CreateAdResponse
 import rs.kupitelefon.app.data.model.FeedFilters
+import rs.kupitelefon.app.data.model.ImeiCheckResponse
 import rs.kupitelefon.app.data.model.MessageThread
 import rs.kupitelefon.app.data.model.MyAdsResponse
+import rs.kupitelefon.app.data.model.ProfileResponse
 import rs.kupitelefon.app.data.model.RegisterResponse
 import rs.kupitelefon.app.data.model.SearchSuggestion
 import rs.kupitelefon.app.data.model.ShopResponse
+import rs.kupitelefon.app.data.model.SupportThreadResponse
 import rs.kupitelefon.app.data.model.ThreadMessagesResponse
+import rs.kupitelefon.app.data.model.WalletResponse
 import rs.kupitelefon.app.data.network.ApiClient
 import rs.kupitelefon.app.data.network.ImageCompressor
 import java.io.IOException
@@ -593,6 +597,33 @@ class KupiTelefonRepository(
         res.items
     }
 
+    suspend fun getNotificationsPage(): Result<rs.kupitelefon.app.data.model.NotificationsResponse> = runCatching {
+        val res = api.getNotifications()
+        updateCsrf(res.csrf)
+        _unreadNotifications.value = res.unread
+        res
+    }
+
+    suspend fun saveNotificationPrefs(
+        newAdAlertsEnabled: Boolean,
+        priceDropAlertsEnabled: Boolean,
+        alertBrands: List<String>,
+        alertCity: String,
+    ): Result<rs.kupitelefon.app.data.model.NotificationsResponse> = runCatching {
+        val token = ensureCsrf()
+        val res = api.saveNotificationPrefs(
+            csrfHeader = token,
+            csrf = token,
+            newAdAlertsEnabled = if (newAdAlertsEnabled) "1" else "0",
+            priceDropAlertsEnabled = if (priceDropAlertsEnabled) "1" else "0",
+            alertBrands = alertBrands.joinToString(","),
+            alertCity = alertCity.trim(),
+        )
+        updateCsrf(res.csrf)
+        if (!res.ok) throw IllegalStateException(res.message ?: "Čuvanje podešavanja nije uspelo.")
+        res
+    }
+
     suspend fun markAllNotificationsRead(): Result<Unit> = runCatching {
         val token = ensureCsrf()
         val res = api.markAllNotificationsRead(csrfHeader = token, csrf = token)
@@ -734,5 +765,103 @@ class KupiTelefonRepository(
                 appVersion = rs.kupitelefon.app.BuildConfig.VERSION_NAME,
             )
         }
+    }
+
+    suspend fun getSupportThread(markRead: Int = 1): Result<SupportThreadResponse> = runCatching {
+        val res = api.getSupportThread(markRead)
+        updateCsrf(res.csrf)
+        if (!res.ok) throw IllegalStateException(res.error ?: "Greška pri učitavanju podrške.")
+        res
+    }
+
+    suspend fun sendSupportMessage(text: String, topic: String = ""): Result<SupportThreadResponse> = runCatching {
+        val token = ensureCsrf()
+        val res = api.sendSupportMessage(csrfHeader = token, csrf = token, text = text, topic = topic)
+        updateCsrf(res.csrf)
+        if (!res.ok) throw IllegalStateException(res.error ?: "Slanje poruke nije uspelo.")
+        res
+    }
+
+    suspend fun getImeiConfig(): Result<ImeiCheckResponse> = runCatching {
+        val res = api.getImeiConfig()
+        updateCsrf(res.csrf)
+        res
+    }
+
+    suspend fun checkImei(imei: String, services: List<String> = emptyList()): Result<ImeiCheckResponse> = runCatching {
+        val token = ensureCsrf()
+        val res = api.checkImei(
+            csrfHeader = token,
+            csrf = token,
+            imei = imei,
+            services = services.joinToString(","),
+        )
+        updateCsrf(res.csrf)
+        if (!res.ok) throw IllegalStateException(res.error ?: "IMEI provera nije uspela.")
+        res
+    }
+
+    suspend fun getProfile(): Result<ProfileResponse> = runCatching {
+        val res = api.getProfile()
+        updateCsrf(res.csrf)
+        if (!res.ok) throw IllegalStateException(res.error ?: "Učitavanje profila nije uspelo.")
+        res
+    }
+
+    suspend fun saveProfileSettings(
+        fullName: String,
+        phone: String,
+        location: String,
+        shopName: String,
+        shopBio: String,
+    ): Result<ProfileResponse> = runCatching {
+        val token = ensureCsrf()
+        val res = api.saveProfileSettings(
+            csrfHeader = token,
+            csrf = token,
+            fullName = fullName,
+            phone = phone,
+            location = location,
+            shopName = shopName,
+            shopBio = shopBio,
+        )
+        updateCsrf(res.csrf)
+        if (!res.ok) throw IllegalStateException(res.error ?: "Čuvanje profila nije uspelo.")
+        bootstrapSession()
+        res
+    }
+
+    suspend fun changePassword(
+        currentPassword: String,
+        newPassword: String,
+        newPasswordConfirm: String,
+    ): Result<ProfileResponse> = runCatching {
+        val token = ensureCsrf()
+        val res = api.changePassword(
+            csrfHeader = token,
+            csrf = token,
+            currentPassword = currentPassword,
+            newPassword = newPassword,
+            newPasswordConfirm = newPasswordConfirm,
+        )
+        updateCsrf(res.csrf)
+        if (!res.ok) throw IllegalStateException(res.error ?: "Promena lozinke nije uspela.")
+        res
+    }
+
+    suspend fun getWallet(): Result<WalletResponse> = runCatching {
+        val res = api.getWallet()
+        updateCsrf(res.csrf)
+        if (!res.ok) throw IllegalStateException(res.error ?: "Učitavanje novčanika nije uspelo.")
+        res
+    }
+
+    suspend fun requestCreditDeposit(amount: Int): Result<WalletResponse> = runCatching {
+        val token = ensureCsrf()
+        val res = api.requestCreditDeposit(csrfHeader = token, csrf = token, amount = amount)
+        updateCsrf(res.csrf)
+        if (!res.ok) throw IllegalStateException(res.error ?: "Zahtev nije uspeo.")
+        bootstrapSession()
+        res
     }
 }

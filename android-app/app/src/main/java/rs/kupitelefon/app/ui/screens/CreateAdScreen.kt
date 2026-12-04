@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
@@ -100,6 +101,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -123,6 +125,7 @@ import rs.kupitelefon.app.data.model.CatalogModel
 import rs.kupitelefon.app.data.model.CatalogVariant
 import rs.kupitelefon.app.data.model.KeyLabelOption
 import rs.kupitelefon.app.data.model.PartsKindOption
+import rs.kupitelefon.app.data.model.PriceEstimateResultResponse
 import rs.kupitelefon.app.data.network.ImageCompressor
 import rs.kupitelefon.app.data.repository.KupiTelefonRepository
 import rs.kupitelefon.app.ui.components.EmptyState
@@ -262,10 +265,48 @@ fun CreateAdScreen(
 
     var isBootstrapping by remember { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
+    var priceHint by remember { mutableStateOf<PriceEstimateResultResponse?>(null) }
 
     // Live parsiranje pametne 1-linije na svaki karakter!
     val smartPreview: SmartParsedAd = remember(smartLineInput, modelPool, brands, cities) {
         SmartAdParser.parse(smartLineInput, modelPool, brands, cities)
+    }
+
+    // Prosek cene sa sajta za izabrani model (diskretno ispod polja za cenu)
+    LaunchedEffect(adType, phoneModelId, storage, condition, batteryUnknown, batterySlider) {
+        if (adType != "telefon" || phoneModelId.isBlank()) {
+            priceHint = null
+            return@LaunchedEffect
+        }
+        delay(450)
+        val condKey = when (condition) {
+            "Novo" -> "novo"
+            "Kao novo" -> "kao_novo"
+            "Oštećeno/Za delove" -> "osteceno"
+            else -> "polovno"
+        }
+        val batKey = if (batteryUnknown) {
+            "unknown"
+        } else {
+            val pct = batterySlider.toInt()
+            when {
+                pct >= 95 -> "95_plus"
+                pct >= 90 -> "90_94"
+                pct >= 85 -> "85_89"
+                else -> "under_85"
+            }
+        }
+        repository.calculatePriceEstimate(
+            modelId = phoneModelId,
+            storage = storage,
+            condition = condKey,
+            battery = batKey,
+            adjustments = emptyList(),
+        ).onSuccess { res ->
+            priceHint = if (res.ok && res.value > 0) res else null
+        }.onFailure {
+            priceHint = null
+        }
     }
 
     // Učitaj bazu modela, gradova, brendova i podešavanja sa servera
@@ -821,6 +862,11 @@ fun CreateAdScreen(
                     val parsedEx = SmartAdParser.parse(ex, modelPool, brands, cities)
                     applySmartLine(parsedEx)
                 },
+                onPasteAndApply = { pasted ->
+                    smartLineInput = pasted
+                    val parsedPaste = SmartAdParser.parse(pasted, modelPool, brands, cities)
+                    applySmartLine(parsedPaste)
+                },
                 onApply = { applySmartLine(smartPreview) },
                 onClear = { smartLineInput = "" },
             )
@@ -1006,6 +1052,15 @@ fun CreateAdScreen(
                                 onClick = { priceOpen = !priceOpen },
                             )
                         }
+
+                        SitePriceHintBanner(
+                            hint = priceHint,
+                            onUsePrice = { suggested ->
+                                price = suggested.toString()
+                                currency = "eur"
+                                priceOpen = false
+                            },
+                        )
 
                         // 1-klik tagovi opisa (nula kucanja!)
                         FieldLabel("Brzi tagovi opisa (opciono — klikni za opis)")
@@ -1640,6 +1695,17 @@ fun CreateAdScreen(
                         }
                     }
 
+                    if (adType == "telefon") {
+                        SitePriceHintBanner(
+                            hint = priceHint,
+                            onUsePrice = { suggested ->
+                                price = suggested.toString()
+                                currency = "eur"
+                                priceOpen = false
+                            },
+                        )
+                    }
+
                     if (shopCategories.isNotEmpty()) {
                         FieldLabel("Kategorija u tvom izlogu")
                         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1802,6 +1868,48 @@ fun CreateAdScreen(
 // ✨ PAMETNA 1-LINIJA HERO KARTICA
 // =========================================================================
 
+@Composable
+private fun SitePriceHintBanner(
+    hint: PriceEstimateResultResponse?,
+    onUsePrice: (Int) -> Unit,
+) {
+    if (hint == null || !hint.ok || hint.value <= 0) return
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onUsePrice(hint.value) },
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "💡 Prosek na sajtu: ${hint.value} €" + if (hint.low > 0 && hint.high > 0) " (${hint.low}–${hint.high} €)" else "",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.weight(1f),
+            )
+            Surface(
+                shape = RoundedCornerShape(99.dp),
+                color = KtGreen,
+            ) {
+                Text(
+                    text = "Ubaci ${hint.value} €",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SmartOneLineCard(
@@ -1809,10 +1917,12 @@ private fun SmartOneLineCard(
     parsed: SmartParsedAd,
     onInputChange: (String) -> Unit,
     onPickExample: (String) -> Unit,
+    onPasteAndApply: (String) -> Unit,
     onApply: () -> Unit,
     onClear: () -> Unit,
 ) {
     val isDark = LocalIsDarkTheme.current
+    val clipboard = LocalClipboardManager.current
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -1871,6 +1981,28 @@ private fun SmartOneLineCard(
                         if (input.isNotEmpty()) {
                             IconButton(onClick = onClear) {
                                 Icon(Icons.Filled.Close, contentDescription = "Obriši", modifier = Modifier.size(18.dp))
+                            }
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier
+                                    .padding(end = 6.dp)
+                                    .clickable {
+                                        val clip = clipboard.getText()?.text?.trim().orEmpty()
+                                        if (clip.isNotBlank()) {
+                                            onPasteAndApply(clip)
+                                        }
+                                    },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(Icons.Filled.ContentPaste, contentDescription = "Nalepi", tint = KtGreen, modifier = Modifier.size(14.dp))
+                                    Text("Nalepi", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = KtGreen)
+                                }
                             }
                         }
                     },

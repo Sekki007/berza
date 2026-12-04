@@ -169,6 +169,11 @@ fun AccountScreen(
     onOpenPriceEstimate: () -> Unit = {},
     onOpenMyShop: (String, Int) -> Unit,
     onShowMessage: (String) -> Unit,
+    onCheckForUpdate: () -> Unit = {},
+    onOpenImeiCheck: () -> Unit = {},
+    onOpenWallet: () -> Unit = {},
+    onOpenProfileSettings: () -> Unit = {},
+    onOpenSupportChat: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -315,8 +320,7 @@ fun AccountScreen(
                             icon = Icons.Filled.QrCodeScanner,
                             title = "Provera IMEI broja",
                             subtitle = "Besplatna IMEI provera telefona",
-                            external = true,
-                            onClick = { ExternalActions.openUrl(context, "https://kupitelefon.rs/provera-imei") },
+                            onClick = onOpenImeiCheck,
                         )
                     }
                 }
@@ -507,7 +511,7 @@ fun AccountScreen(
                                     value = creditsText,
                                     label = "Krediti",
                                     accent = Color(0xFFB45309),
-                                    onClick = { ExternalActions.openUrl(context, "https://kupitelefon.rs/nalog.php?tab=krediti") },
+                                    onClick = onOpenWallet,
                                     modifier = Modifier.weight(1f),
                                 )
                             }
@@ -522,7 +526,7 @@ fun AccountScreen(
                     border = BorderStroke(1.dp, KtYellow.copy(alpha = 0.55f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { ExternalActions.openUrl(context, "https://kupitelefon.rs/nalog.php?tab=krediti") },
+                        .clickable(onClick = onOpenWallet),
                 ) {
                     Row(
                         modifier = Modifier.padding(14.dp),
@@ -669,24 +673,21 @@ fun AccountScreen(
                             icon = Icons.Filled.QrCodeScanner,
                             title = "Provera IMEI broja",
                             subtitle = "Proveri model, status i garanciju uređaja",
-                            external = true,
-                            onClick = { ExternalActions.openUrl(context, "https://kupitelefon.rs/provera-imei") },
+                            onClick = onOpenImeiCheck,
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                         AccountMenuRow(
                             icon = Icons.Filled.Star,
-                            title = "Kategorije izloga, logo i PIB verifikacija",
-                            subtitle = "Napredna podešavanja naloga na sajtu",
-                            external = true,
-                            onClick = { ExternalActions.openUrl(context, "https://kupitelefon.rs/nalog.php?tab=profil") },
+                            title = "Podešavanja profila i lozinka",
+                            subtitle = "Izmeni ime, telefon, grad, izlog i lozinku",
+                            onClick = onOpenProfileSettings,
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                         AccountMenuRow(
                             icon = Icons.AutoMirrored.Filled.HelpOutline,
-                            title = "Pomoć i podrška",
-                            subtitle = "Kontaktiraj KupiTelefon tim",
-                            external = true,
-                            onClick = { ExternalActions.openUrl(context, "https://kupitelefon.rs/kontakt") },
+                            title = "Pomoć i podrška (Live Chat)",
+                            subtitle = "Piši KupiTelefon administratoru uživo",
+                            onClick = onOpenSupportChat,
                         )
                     }
                 }
@@ -709,12 +710,31 @@ fun AccountScreen(
                     Text("Odjavi se", fontWeight = FontWeight.Bold)
                 }
 
-                Text(
-                    text = "KupiTelefon Android v${BuildConfig.VERSION_NAME}",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Row(
                     modifier = Modifier.align(Alignment.CenterHorizontally),
-                )
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "KupiTelefon Android v${BuildConfig.VERSION_NAME}",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(99.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                        modifier = Modifier.clickable(onClick = onCheckForUpdate),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(Icons.Filled.Refresh, contentDescription = null, tint = KtGreen, modifier = Modifier.size(13.dp))
+                            Text("Proveri ažuriranje", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = KtGreen)
+                        }
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
             }
         }
@@ -2110,7 +2130,7 @@ private fun myAdNumericPrice(ad: AdCard): Long? {
     return digits.toLongOrNull()
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun NotificationsScreen(
     repository: KupiTelefonRepository,
@@ -2119,6 +2139,13 @@ fun NotificationsScreen(
 ) {
     val scope = rememberCoroutineScope()
     var items by remember { mutableStateOf<List<AppNotification>>(emptyList()) }
+    var availableBrands by remember { mutableStateOf<List<String>>(listOf("Apple", "Samsung", "Xiaomi", "Google", "Honor", "Huawei")) }
+    var newAdAlertsEnabled by remember { mutableStateOf(false) }
+    var priceDropAlertsEnabled by remember { mutableStateOf(true) }
+    var alertBrands by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var alertCity by remember { mutableStateOf("") }
+    var prefsExpanded by remember { mutableStateOf(true) }
+    var isSavingPrefs by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -2126,8 +2153,19 @@ fun NotificationsScreen(
         scope.launch {
             isLoading = true
             error = null
-            repository.getNotifications()
-                .onSuccess { items = it }
+            repository.getNotificationsPage()
+                .onSuccess { res ->
+                    items = res.items
+                    if (res.availableBrands.isNotEmpty()) {
+                        availableBrands = res.availableBrands
+                    }
+                    res.prefs?.let { p ->
+                        newAdAlertsEnabled = p.newAdAlertsEnabled
+                        priceDropAlertsEnabled = p.priceDropAlertsEnabled
+                        alertBrands = p.alertBrands.toSet()
+                        alertCity = p.alertCity
+                    }
+                }
                 .onFailure { error = repository.parseError(it) }
             isLoading = false
         }
@@ -2165,42 +2203,186 @@ fun NotificationsScreen(
         when {
             isLoading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = KtGreen) }
             error != null -> ErrorState(message = error!!, onRetry = ::load, modifier = Modifier.padding(padding))
-            items.isEmpty() -> EmptyState(
-                title = "Nema obaveštenja",
-                subtitle = "Kada stignu nova obaveštenja za tvoj nalog ili pretrage, pojaviće se ovde.",
-                icon = Icons.Outlined.NotificationsNone,
-                modifier = Modifier.padding(padding),
-            )
             else -> LazyColumn(
                 contentPadding = PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
                     .background(MaterialTheme.colorScheme.background),
             ) {
-                items(items, key = { it.id }) { n ->
+                item(key = "notif_prefs") {
                     Card(
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (!n.isRead) KtGreenSoft.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surface
-                        ),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { prefsExpanded = !prefsExpanded },
                                 horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(n.title.ifBlank { "Obaveštenje" }, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                                Text(n.relative, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Icon(Icons.Filled.Notifications, contentDescription = null, tint = KtGreen, modifier = Modifier.size(19.dp))
+                                    Text("Podešavanja obaveštenja", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
+                                }
+                                Text(
+                                    text = if (prefsExpanded) "Sakrij" else "Izmeni",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = KtGreen,
+                                )
                             }
-                            if (n.body.isNotBlank()) {
-                                Text(n.body, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                            AnimatedVisibility(visible = prefsExpanded) {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                            Text("Javi mi za nove oglase", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                                            Text(
+                                                "Dobijaj obaveštenje čim neko postavi novi oglas na sajtu",
+                                                fontSize = 11.5.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        Switch(
+                                            checked = newAdAlertsEnabled,
+                                            onCheckedChange = { newAdAlertsEnabled = it },
+                                            colors = SwitchDefaults.colors(checkedTrackColor = KtGreen),
+                                        )
+                                    }
+
+                                    AnimatedVisibility(visible = newAdAlertsEnabled) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text(
+                                                "Filter brendova (prazno = svi brendovi):",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
+                                                availableBrands.take(10).forEach { b ->
+                                                    val on = b in alertBrands
+                                                    MyAdsPill(b, on) {
+                                                        alertBrands = if (on) alertBrands - b else alertBrands + b
+                                                    }
+                                                }
+                                            }
+                                            OutlinedTextField(
+                                                value = alertCity,
+                                                onValueChange = { alertCity = it },
+                                                label = { Text("Samo grad (opciono, npr. Beograd)") },
+                                                singleLine = true,
+                                                shape = RoundedCornerShape(10.dp),
+                                                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = KtGreen, focusedLabelColor = KtGreen),
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                        }
+                                    }
+
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                            Text("Pad cene na Omiljenim (❤️)", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                                            Text(
+                                                "Obavesti me kad prodavac snizi cenu oglasa koji pratim",
+                                                fontSize = 11.5.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        Switch(
+                                            checked = priceDropAlertsEnabled,
+                                            onCheckedChange = { priceDropAlertsEnabled = it },
+                                            colors = SwitchDefaults.colors(checkedTrackColor = KtGreen),
+                                        )
+                                    }
+
+                                    Button(
+                                        onClick = {
+                                            scope.launch {
+                                                isSavingPrefs = true
+                                                repository.saveNotificationPrefs(
+                                                    newAdAlertsEnabled = newAdAlertsEnabled,
+                                                    priceDropAlertsEnabled = priceDropAlertsEnabled,
+                                                    alertBrands = alertBrands.toList(),
+                                                    alertCity = alertCity,
+                                                ).onSuccess {
+                                                    onShowMessage("Podešavanja obaveštenja su sačuvana.")
+                                                }.onFailure {
+                                                    onShowMessage(repository.parseError(it))
+                                                }
+                                                isSavingPrefs = false
+                                            }
+                                        },
+                                        enabled = !isSavingPrefs,
+                                        colors = ButtonDefaults.buttonColors(containerColor = KtGreen, contentColor = Color.White),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        if (isSavingPrefs) {
+                                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                                            Spacer(Modifier.width(8.dp))
+                                        }
+                                        Text("Sačuvaj podešavanja", fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (items.isEmpty()) {
+                    item(key = "notif_empty") {
+                        EmptyState(
+                            title = "Nema obaveštenja",
+                            subtitle = "Kada stignu nova obaveštenja za tvoj nalog, nove oglase ili pad cene, pojaviće se ovde.",
+                            icon = Icons.Outlined.NotificationsNone,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                        )
+                    }
+                } else {
+                    items(items, key = { it.id }) { n ->
+                        Card(
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (!n.isRead) KtGreenSoft.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surface
+                            ),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(n.title.ifBlank { "Obaveštenje" }, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                    Text(n.relative, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                if (n.body.isNotBlank()) {
+                                    Text(n.body, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
                     }

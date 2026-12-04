@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -107,11 +108,11 @@ fun AdListCard(
                     .clip(RoundedCornerShape(12.dp)),
             )
 
-            // Desni sadržaj: jasan 4-redni ritam
+            // Desni sadržaj: jasan 4-redni ritam (heightIn da se cena nikad ne odseče kod dugačkog naslova ili većeg fonta!)
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .height(110.dp),
+                    .heightIn(min = 110.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 // Red 1: Naslov + čisto srce bez glomaznog kruga

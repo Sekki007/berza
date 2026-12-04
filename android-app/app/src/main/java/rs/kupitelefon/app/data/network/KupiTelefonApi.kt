@@ -28,7 +28,11 @@ import rs.kupitelefon.app.data.model.ShopResponse
 import rs.kupitelefon.app.data.model.ThreadMessagesResponse
 import rs.kupitelefon.app.data.model.ThreadsResponse
 import rs.kupitelefon.app.data.model.ToggleSoldResponse
+import rs.kupitelefon.app.data.model.ImeiCheckResponse
+import rs.kupitelefon.app.data.model.ProfileResponse
+import rs.kupitelefon.app.data.model.SupportThreadResponse
 import rs.kupitelefon.app.data.model.UnreadResponse
+import rs.kupitelefon.app.data.model.WalletResponse
 
 interface KupiTelefonApi {
 
@@ -338,6 +342,18 @@ interface KupiTelefonApi {
         @Field("action") action: String = "mark_all_read",
     ): NotificationsResponse
 
+    @FormUrlEncoded
+    @POST("api/mobile_notifications.php")
+    suspend fun saveNotificationPrefs(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "save_prefs",
+        @Field("new_ad_alerts_enabled") newAdAlertsEnabled: String,
+        @Field("price_drop_alerts_enabled") priceDropAlertsEnabled: String,
+        @Field("alert_brands") alertBrands: String,
+        @Field("alert_city") alertCity: String,
+    ): NotificationsResponse
+
     @GET("api/mobile_ad_create.php")
     suspend fun getCreateAdBootstrap(): CreateAdBootstrapResponse
 
@@ -377,4 +393,69 @@ interface KupiTelefonApi {
         @Field("event") event: String = "screen_view",
         @Field("app_version") appVersion: String,
     ): PushTokenResponse
+
+    @GET("api/mobile_support.php")
+    suspend fun getSupportThread(
+        @Query("mark_read") markRead: Int = 1,
+    ): SupportThreadResponse
+
+    @FormUrlEncoded
+    @POST("api/mobile_support.php")
+    suspend fun sendSupportMessage(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("text") text: String,
+        @Field("topic") topic: String = "",
+    ): SupportThreadResponse
+
+    @GET("api/mobile_imei.php")
+    suspend fun getImeiConfig(): ImeiCheckResponse
+
+    @FormUrlEncoded
+    @POST("api/mobile_imei.php")
+    suspend fun checkImei(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("imei") imei: String,
+        @Field("services") services: String = "",
+    ): ImeiCheckResponse
+
+    @GET("api/mobile_profile.php")
+    suspend fun getProfile(): ProfileResponse
+
+    @FormUrlEncoded
+    @POST("api/mobile_profile.php")
+    suspend fun saveProfileSettings(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "update_profile",
+        @Field("full_name") fullName: String,
+        @Field("phone") phone: String,
+        @Field("location") location: String,
+        @Field("shop_name") shopName: String,
+        @Field("shop_bio") shopBio: String,
+    ): ProfileResponse
+
+    @FormUrlEncoded
+    @POST("api/mobile_profile.php")
+    suspend fun changePassword(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "change_password",
+        @Field("current_password") currentPassword: String,
+        @Field("new_password") newPassword: String,
+        @Field("new_password_confirm") newPasswordConfirm: String,
+    ): ProfileResponse
+
+    @GET("api/mobile_wallet.php")
+    suspend fun getWallet(): WalletResponse
+
+    @FormUrlEncoded
+    @POST("api/mobile_wallet.php")
+    suspend fun requestCreditDeposit(
+        @Header("X-CSRF-Token") csrfHeader: String,
+        @Field("_csrf") csrf: String,
+        @Field("action") action: String = "request_deposit",
+        @Field("amount") amount: Int,
+    ): WalletResponse
 }
