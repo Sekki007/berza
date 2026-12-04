@@ -5,121 +5,173 @@ struct AdDetailView: View {
     let initialAd: AdCard?
 
     @EnvironmentObject private var appState: AppState
-    @State private var ad: AdCard?
-    @State private var facts: [AdFact] = []
-    @State private var imageURLs: [URL] = []
+    @State private var detail: AdDetail?
     @State private var isFavorite = false
     @State private var isLoading = true
     @State private var errorMessage: String?
+
+    @State private var selectedImageIndex = 0
+    @State private var showFullscreenGallery = false
+
+    private var imageURLs: [URL] {
+        let rawList: [String]
+        if let imgs = detail?.images, !imgs.isEmpty {
+            rawList = imgs
+        } else if let single = detail?.image, !single.isEmpty {
+            rawList = [single]
+        } else if let imgs = initialAd?.imagesUrls, !imgs.isEmpty {
+            rawList = imgs
+        } else if let single = initialAd?.image, !single.isEmpty {
+            rawList = [single]
+        } else {
+            rawList = []
+        }
+
+        return rawList.compactMap { raw in
+            if raw.hasPrefix("http") { return URL(string: raw) }
+            return URL(string: "https://kupitelefon.rs" + (raw.hasPrefix("/") ? raw : "/\(raw)"))
+        }
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 if !imageURLs.isEmpty {
-                    TabView {
-                        ForEach(imageURLs, id: \.self) { url in
-                            AsyncImage(url: url) { phase in
-                                switch phase {
-                                case .success(let image):
-                                    image
-                                        .resizable()
-                                        .scaledToFit()
-                                default:
-                                    ProgressView()
-                                }
-                            }
-                            .frame(maxWidth: .infinity, maxHeight: 300)
-                            .background(Color.black.opacity(0.04))
-                        }
-                    }
-                    .tabViewStyle(.page)
-                    .frame(height: 300)
-                }
-
-                if let current = ad ?? initialAd {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(current.safeTitle)
-                            .font(.title3.weight(.bold))
-
-                        Text(current.safePrice)
-                            .font(.title2.weight(.heavy))
-                            .foregroundStyle(KtTheme.green)
-
-                        HStack(spacing: 12) {
-                            if !current.safeLocation.isEmpty {
-                                Label(current.safeLocation, systemImage: "mappin.and.ellipse")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                            if let views = current.views, views > 0 {
-                                Label("\(views)", systemImage: "eye")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-
-                        if !facts.isEmpty {
-                            Divider()
-                            VStack(spacing: 8) {
-                                ForEach(facts, id: \.self) { fact in
-                                    HStack {
-                                        Text(fact.label ?? "")
-                                            .font(.subheadline)
+                    ZStack(alignment: .bottomTrailing) {
+                        TabView(selection: $selectedImageIndex) {
+                            ForEach(Array(imageURLs.enumerated()), id: \.offset) { idx, url in
+                                AsyncImage(url: url) { phase in
+                                    switch phase {
+                                    case .success(let image):
+                                        image
+                                            .resizable()
+                                            .scaledToFit()
+                                    case .failure:
+                                        Image(systemName: "photo")
+                                            .font(.largeTitle)
                                             .foregroundStyle(.secondary)
-                                        Spacer()
-                                        Text(fact.value ?? "")
-                                            .font(.subheadline.weight(.semibold))
+                                    default:
+                                        ProgressView()
                                     }
                                 }
+                                .frame(maxWidth: .infinity, maxHeight: 300)
+                                .background(Color.black.opacity(0.05))
+                                .contentShape(Rectangle())
+                                .onTapGesture {
+                                    selectedImageIndex = idx
+                                    showFullscreenGallery = true
+                                }
+                                .tag(idx)
                             }
                         }
+                        .tabViewStyle(.page)
+                        .frame(height: 300)
 
-                        if let desc = current.description, !desc.isEmpty {
-                            Divider()
-                            Text("Opis")
-                                .font(.headline)
-                            Text(desc)
-                                .font(.body)
-                                .foregroundStyle(.primary)
+                        if imageURLs.count > 1 {
+                            Text("\(selectedImageIndex + 1) / \(imageURLs.count)")
+                                .font(.caption2.weight(.bold))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color.black.opacity(0.6))
+                                .foregroundStyle(.white)
+                                .clipShape(Capsule())
+                                .padding(10)
                         }
+                    }
+                }
 
-                        if let sellerId = current.sellerId, sellerId > 0, appState.user?.id != sellerId {
-                            Divider()
-                            if appState.user != nil {
-                                NavigationLink {
-                                    ChatThreadView(
-                                        adId: current.id,
-                                        partnerId: sellerId,
-                                        partnerName: current.sellerName ?? "Prodavac",
-                                        adTitle: current.safeTitle
-                                    )
-                                } label: {
-                                    Label("Pošalji poruku prodavcu", systemImage: "bubble.left.and.bubble.right.fill")
-                                        .font(.headline)
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 12)
-                                        .background(KtTheme.greenSoft)
-                                        .foregroundStyle(KtTheme.green)
-                                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                let titleText = detail?.safeTitle ?? initialAd?.safeTitle ?? "Oglas"
+                let priceText = detail?.safePrice ?? initialAd?.safePrice ?? "Dogovor"
+                let locationText = detail?.safeLocation ?? initialAd?.safeLocation ?? ""
+                let viewsCount = detail?.views ?? initialAd?.views ?? 0
+                let descriptionText = detail?.description ?? initialAd?.description ?? ""
+                let phoneText = detail?.contactPhone ?? initialAd?.contactPhone ?? ""
+                let partnerId = detail?.partnerId ?? initialAd?.sellerId ?? 0
+                let sellerName = detail?.seller?.name ?? initialAd?.sellerName ?? "Prodavac"
+                let factsList = detail?.facts ?? []
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(titleText)
+                        .font(.title3.weight(.bold))
+
+                    Text(priceText)
+                        .font(.title2.weight(.heavy))
+                        .foregroundStyle(KtTheme.green)
+
+                    HStack(spacing: 12) {
+                        if !locationText.isEmpty {
+                            Label(locationText, systemImage: "mappin.and.ellipse")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                        if viewsCount > 0 {
+                            Label("\(viewsCount)", systemImage: "eye")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    if !factsList.isEmpty {
+                        Divider()
+                        VStack(spacing: 8) {
+                            ForEach(factsList, id: \.self) { fact in
+                                HStack {
+                                    Text(fact.label ?? "")
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                    Spacer()
+                                    Text(fact.value ?? "")
+                                        .font(.subheadline.weight(.semibold))
                                 }
                             }
                         }
+                    }
 
-                        if let phone = current.contactPhone, !phone.isEmpty,
-                           let telURL = URL(string: "tel://" + phone.filter { $0.isNumber || $0 == "+" }) {
-                            Link(destination: telURL) {
-                                Label("Pozovi prodavca (\(phone))", systemImage: "phone.fill")
+                    if !descriptionText.isEmpty {
+                        Divider()
+                        Text("Opis")
+                            .font(.headline)
+                        Text(descriptionText)
+                            .font(.body)
+                            .foregroundStyle(.primary)
+                    }
+
+                    if partnerId > 0, appState.user?.id != partnerId {
+                        Divider()
+                        if appState.user != nil {
+                            NavigationLink {
+                                ChatThreadView(
+                                    adId: adId,
+                                    partnerId: partnerId,
+                                    partnerName: sellerName,
+                                    adTitle: titleText
+                                )
+                            } label: {
+                                Label("Pošalji poruku prodavcu", systemImage: "bubble.left.and.bubble.right.fill")
                                     .font(.headline)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 12)
-                                    .background(KtTheme.green)
-                                    .foregroundStyle(.white)
+                                    .background(KtTheme.greenSoft)
+                                    .foregroundStyle(KtTheme.green)
                                     .clipShape(RoundedRectangle(cornerRadius: 12))
                             }
                         }
                     }
-                    .padding(.horizontal, 16)
+
+                    if !phoneText.isEmpty,
+                       let telURL = URL(string: "tel://" + phoneText.filter { $0.isNumber || $0 == "+" }) {
+                        Link(destination: telURL) {
+                            Label("Pozovi prodavca (\(phoneText))", systemImage: "phone.fill")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .background(KtTheme.green)
+                                .foregroundStyle(.white)
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
+                    }
                 }
+                .padding(.horizontal, 16)
 
                 if isLoading {
                     ProgressView()
@@ -146,7 +198,11 @@ struct AdDetailView: View {
                 }
             }
         }
+        .fullScreenCover(isPresented: $showFullscreenGallery) {
+            FullscreenImageGallery(imageURLs: imageURLs, selectedIndex: $selectedImageIndex)
+        }
         .task {
+            isFavorite = initialAd?.favorite ?? false
             await loadDetail()
         }
     }
@@ -157,15 +213,9 @@ struct AdDetailView: View {
         do {
             let res = try await APIClient.shared.getAdDetail(id: adId)
             if let loaded = res.ad {
-                ad = loaded
-                isFavorite = loaded.favorite ?? false
-                let rawImages = res.images ?? loaded.imagesUrls ?? []
-                imageURLs = rawImages.compactMap { raw in
-                    if raw.hasPrefix("http") { return URL(string: raw) }
-                    return URL(string: "https://kupitelefon.rs" + (raw.hasPrefix("/") ? raw : "/\(raw)"))
-                }
+                detail = loaded
+                isFavorite = loaded.favorite ?? isFavorite
             }
-            facts = res.facts ?? []
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -174,6 +224,50 @@ struct AdDetailView: View {
     private func toggleFav() async {
         if let res = try? await APIClient.shared.toggleFavorite(adId: adId), res.ok == true {
             isFavorite = res.favorite ?? !isFavorite
+        }
+    }
+}
+
+private struct FullscreenImageGallery: View {
+    let imageURLs: [URL]
+    @Binding var selectedIndex: Int
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Color.black.ignoresSafeArea()
+
+            TabView(selection: $selectedIndex) {
+                ForEach(Array(imageURLs.enumerated()), id: \.offset) { idx, url in
+                    AsyncImage(url: url) { phase in
+                        switch phase {
+                        case .success(let image):
+                            image
+                                .resizable()
+                                .scaledToFit()
+                        default:
+                            ProgressView().tint(.white)
+                        }
+                    }
+                    .tag(idx)
+                }
+            }
+            .tabViewStyle(.page)
+
+            HStack {
+                Text("\(selectedIndex + 1) / \(imageURLs.count)")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.white)
+                Spacer()
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.title)
+                        .foregroundStyle(.white)
+                }
+            }
+            .padding()
         }
     }
 }

@@ -102,7 +102,7 @@ final class APIClient {
     // MARK: - Auth
 
     func bootstrapAuth() async throws -> AuthResponse {
-        let res: AuthResponse = try await get("api/mobile_auth.php", query: ["action": "me"])
+        let res: AuthResponse = try await get("api/mobile_auth.php", query: ["action": "status"])
         if let token = res.csrf, !token.isEmpty { csrfToken = token }
         return res
     }
@@ -110,8 +110,9 @@ final class APIClient {
     func login(identity: String, password: String) async throws -> AuthResponse {
         let res: AuthResponse = try await post("api/mobile_auth.php", params: [
             "action": "login",
-            "identity": identity,
-            "password": password
+            "username": identity,
+            "password": password,
+            "remember_me": "1"
         ])
         if let token = res.csrf, !token.isEmpty { csrfToken = token }
         if res.ok != true {

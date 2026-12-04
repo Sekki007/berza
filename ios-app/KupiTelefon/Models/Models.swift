@@ -139,11 +139,78 @@ struct AdFact: Codable, Hashable {
     let value: String?
 }
 
+struct SellerInfo: Codable, Hashable {
+    let id: Int?
+    let name: String?
+    let username: String?
+    let shopSlug: String?
+    let logoUrl: String?
+    let location: String?
+    let bio: String?
+    let phoneDisplay: String?
+    let verifiedPhone: Bool?
+    let verifiedSeller: Bool?
+    let ratingAvg: Double?
+    let ratingCount: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, username, location, bio
+        case shopSlug = "shop_slug"
+        case logoUrl = "logo_url"
+        case phoneDisplay = "phone_display"
+        case verifiedPhone = "verified_phone"
+        case verifiedSeller = "verified_seller"
+        case ratingAvg = "rating_avg"
+        case ratingCount = "rating_count"
+    }
+}
+
+struct AdDetail: Codable {
+    let id: Int
+    let title: String?
+    let price: String?
+    let priceNote: String?
+    let location: String?
+    let brand: String?
+    let model: String?
+    let storage: String?
+    let conditionState: String?
+    let batteryHealth: Int?
+    let image: String?
+    let images: [String]?
+    let url: String?
+    let listingType: String?
+    let isTop: Bool?
+    let isSold: Bool?
+    let views: Int?
+    let relative: String?
+    let favorite: Bool?
+    let description: String?
+    let facts: [AdFact]?
+    let seller: SellerInfo?
+    let partnerId: Int?
+    let contactPhone: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, price, location, brand, model, storage, image, images, url, views, relative, favorite, description, facts, seller
+        case priceNote = "price_note"
+        case conditionState = "condition_state"
+        case batteryHealth = "battery_health"
+        case listingType = "listing_type"
+        case isTop = "is_top"
+        case isSold = "is_sold"
+        case partnerId = "partner_id"
+        case contactPhone = "contact_phone"
+    }
+
+    var safeTitle: String { title ?? "Oglas" }
+    var safePrice: String { price ?? "Dogovor" }
+    var safeLocation: String { location ?? "" }
+}
+
 struct AdDetailResponse: Codable {
     let ok: Bool?
-    let ad: AdCard?
-    let facts: [AdFact]?
-    let images: [String]?
+    let ad: AdDetail?
     let csrf: String?
     let error: String?
 }
