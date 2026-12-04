@@ -50,6 +50,11 @@ struct ContentView: View {
                     Label("Omiljeni", systemImage: "heart")
                 }
 
+            MessagesView()
+                .tabItem {
+                    Label("Poruke", systemImage: "bubble.left.and.bubble.right")
+                }
+
             AccountView()
                 .tabItem {
                     Label("Nalog", systemImage: "person.circle")

@@ -162,3 +162,278 @@ struct FavoritesResponse: Codable {
     let csrf: String?
     let error: String?
 }
+
+// MARK: - Poruke
+
+struct MessageThread: Codable, Identifiable, Hashable {
+    let key: String
+    let adId: Int?
+    let partnerId: Int?
+    let partnerName: String?
+    let adTitle: String?
+    let lastBody: String?
+    let lastAt: String?
+    let relative: String?
+    let unread: Int?
+    let total: Int?
+
+    var id: String { key }
+
+    enum CodingKeys: String, CodingKey {
+        case key, relative, unread, total
+        case adId = "ad_id"
+        case partnerId = "partner_id"
+        case partnerName = "partner_name"
+        case adTitle = "ad_title"
+        case lastBody = "last_body"
+        case lastAt = "last_at"
+    }
+}
+
+struct ThreadsResponse: Codable {
+    let ok: Bool?
+    let unread: Int?
+    let unreadNotifications: Int?
+    let threads: [MessageThread]?
+    let error: String?
+
+    enum CodingKeys: String, CodingKey {
+        case ok, unread, threads, error
+        case unreadNotifications = "unread_notifications"
+    }
+}
+
+struct ChatMessage: Codable, Identifiable, Hashable {
+    let id: Int
+    let adId: Int?
+    let fromUserId: Int?
+    let toUserId: Int?
+    let body: String?
+    let createdAt: String?
+    let relative: String?
+    let mine: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case id, body, relative, mine
+        case adId = "ad_id"
+        case fromUserId = "from_user_id"
+        case toUserId = "to_user_id"
+        case createdAt = "created_at"
+    }
+}
+
+struct ThreadMessagesResponse: Codable {
+    let ok: Bool?
+    let messages: [ChatMessage]?
+    let unread: Int?
+    let lastId: Int?
+    let error: String?
+
+    enum CodingKeys: String, CodingKey {
+        case ok, messages, unread, error
+        case lastId = "last_id"
+    }
+}
+
+struct SendMessageResponse: Codable {
+    let ok: Bool?
+    let message: ChatMessage?
+    let unread: Int?
+    let error: String?
+}
+
+// MARK: - Live Chat Podrška
+
+struct SupportMessage: Codable, Identifiable, Hashable {
+    let id: Int
+    let sender: String?
+    let text: String?
+    let createdAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, sender, text
+        case createdAt = "created_at"
+    }
+}
+
+struct SupportThread: Codable {
+    let userId: Int?
+    let userName: String?
+    let topic: String?
+    let status: String?
+    let unreadForUser: Int?
+    let updatedAt: String?
+    let messages: [SupportMessage]?
+
+    enum CodingKeys: String, CodingKey {
+        case topic, status, messages
+        case userId = "user_id"
+        case userName = "user_name"
+        case unreadForUser = "unread_for_user"
+        case updatedAt = "updated_at"
+    }
+}
+
+struct SupportThreadResponse: Codable {
+    let ok: Bool?
+    let thread: SupportThread?
+    let csrf: String?
+    let error: String?
+}
+
+// MARK: - IMEI Provera
+
+struct ImeiServiceItem: Codable, Identifiable, Hashable {
+    let key: String
+    let label: String?
+    let credits: Int?
+    let din: Int?
+
+    var id: String { key }
+    var safeLabel: String { label ?? key }
+    var priceLabel: String {
+        if let din, din > 0 { return "\(din) din" }
+        return "\(credits ?? 0) kr"
+    }
+}
+
+struct ImeiBasicResult: Codable {
+    let brand: String?
+    let name: String?
+    let model: String?
+    let tac: String?
+}
+
+struct ImeiCheckResponse: Codable {
+    let ok: Bool?
+    let imei: String?
+    let services: [ImeiServiceItem]?
+    let freeRemaining: Int?
+    let userCredits: Int?
+    let dhruReady: Bool?
+    let result: ImeiBasicResult?
+    let extended: [String: String]?
+    let extendedError: String?
+    let billingInfo: String?
+    let csrf: String?
+    let error: String?
+
+    enum CodingKeys: String, CodingKey {
+        case ok, imei, services, result, extended, csrf, error
+        case freeRemaining = "free_remaining"
+        case userCredits = "user_credits"
+        case dhruReady = "dhru_ready"
+        case extendedError = "extended_error"
+        case billingInfo = "billing_info"
+    }
+}
+
+// MARK: - Profil
+
+struct UserProfileData: Codable {
+    let id: Int?
+    let username: String?
+    let fullName: String?
+    let email: String?
+    let phone: String?
+    let location: String?
+    let accountType: String?
+    let shopName: String?
+    let shopBio: String?
+    let shopSlug: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, username, email, phone, location
+        case fullName = "full_name"
+        case accountType = "account_type"
+        case shopName = "shop_name"
+        case shopBio = "shop_bio"
+        case shopSlug = "shop_slug"
+    }
+}
+
+struct ProfileResponse: Codable {
+    let ok: Bool?
+    let profile: UserProfileData?
+    let cities: [String]?
+    let message: String?
+    let csrf: String?
+    let error: String?
+}
+
+// MARK: - Novčanik / Krediti
+
+struct WalletTransaction: Codable, Identifiable {
+    let id: Int
+    let amount: Int?
+    let balanceAfter: Int?
+    let type: String?
+    let note: String?
+    let createdAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, amount, type, note
+        case balanceAfter = "balance_after"
+        case createdAt = "created_at"
+    }
+}
+
+struct WalletDeposit: Codable, Identifiable {
+    let id: Int
+    let amount: Int?
+    let status: String?
+    let reference: String?
+    let createdAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, amount, status, reference
+        case createdAt = "created_at"
+    }
+}
+
+struct WalletResponse: Codable {
+    let ok: Bool?
+    let creditsEnabled: Bool?
+    let balance: Int?
+    let currencyLabel: String?
+    let topupAmounts: [Int]?
+    let paymentInfo: String?
+    let transactions: [WalletTransaction]?
+    let deposits: [WalletDeposit]?
+    let message: String?
+    let csrf: String?
+    let error: String?
+
+    enum CodingKeys: String, CodingKey {
+        case ok, balance, transactions, deposits, message, csrf, error
+        case creditsEnabled = "credits_enabled"
+        case currencyLabel = "currency_label"
+        case topupAmounts = "topup_amounts"
+        case paymentInfo = "payment_info"
+    }
+}
+
+// MARK: - Obaveštenja
+
+struct AppNotification: Codable, Identifiable {
+    let id: Int
+    let type: String?
+    let title: String?
+    let body: String?
+    let link: String?
+    let isRead: Bool?
+    let relative: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, type, title, body, link, relative
+        case isRead = "is_read"
+    }
+}
+
+struct NotificationsResponse: Codable {
+    let ok: Bool?
+    let items: [AppNotification]?
+    let unread: Int?
+    let csrf: String?
+    let error: String?
+}

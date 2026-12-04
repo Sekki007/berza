@@ -79,7 +79,7 @@ final class APIClient {
         }
         var merged = params
         if !csrfToken.isEmpty {
-            merged["csrf_token"] = csrfToken
+            merged["_csrf"] = csrfToken
         }
         request.httpBody = formEncodedBody(merged)
         let (data, _) = try await session.data(for: request)
@@ -161,5 +161,145 @@ final class APIClient {
         ])
         if let token = res.csrf, !token.isEmpty { csrfToken = token }
         return res
+    }
+
+    // MARK: - Messages
+
+    func getThreads() async throws -> ThreadsResponse {
+        try await get("api/messages.php", query: ["action": "threads"])
+    }
+
+    func getMessages(adId: Int, partnerId: Int) async throws -> ThreadMessagesResponse {
+        try await get("api/messages.php", query: [
+            "action": "messages",
+            "ad_id": String(adId),
+            "partner_id": String(partnerId)
+        ])
+    }
+
+    func sendMessage(adId: Int, toUserId: Int, message: String) async throws -> SendMessageResponse {
+        let res: SendMessageResponse = try await post("api/messages.php", params: [
+            "action": "send",
+            "ad_id": String(adId),
+            "to_user_id": String(toUserId),
+            "message": message
+        ])
+        if res.ok != true {
+            throw APIError.server(res.error ?? "Slanje poruke nije uspelo.")
+        }
+        return res
+    }
+
+    // MARK: - Support Chat
+
+    func getSupportThread(markRead: Int = 1) async throws -> SupportThreadResponse {
+        let res: SupportThreadResponse = try await get("api/mobile_support.php", query: ["mark_read": String(markRead)])
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        return res
+    }
+
+    func sendSupportMessage(text: String, topic: String) async throws -> SupportThreadResponse {
+        let res: SupportThreadResponse = try await post("api/mobile_support.php", params: [
+            "text": text,
+            "topic": topic
+        ])
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        if res.ok != true {
+            throw APIError.server(res.error ?? "Slanje poruke podršci nije uspelo.")
+        }
+        return res
+    }
+
+    // MARK: - IMEI
+
+    func getImeiConfig() async throws -> ImeiCheckResponse {
+        let res: ImeiCheckResponse = try await get("api/mobile_imei.php")
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        return res
+    }
+
+    func checkImei(imei: String, services: [String]) async throws -> ImeiCheckResponse {
+        let res: ImeiCheckResponse = try await post("api/mobile_imei.php", params: [
+            "imei": imei,
+            "services": services.joined(separator: ",")
+        ])
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        if res.ok != true {
+            throw APIError.server(res.error ?? "IMEI provera nije uspela.")
+        }
+        return res
+    }
+
+    // MARK: - Profile
+
+    func getProfile() async throws -> ProfileResponse {
+        let res: ProfileResponse = try await get("api/mobile_profile.php")
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        return res
+    }
+
+    func saveProfile(fullName: String, phone: String, location: String, shopName: String, shopBio: String) async throws -> ProfileResponse {
+        let res: ProfileResponse = try await post("api/mobile_profile.php", params: [
+            "action": "update_profile",
+            "full_name": fullName,
+            "phone": phone,
+            "location": location,
+            "shop_name": shopName,
+            "shop_bio": shopBio
+        ])
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        if res.ok != true {
+            throw APIError.server(res.error ?? "Čuvanje profila nije uspelo.")
+        }
+        return res
+    }
+
+    func changePassword(currentPassword: String, newPassword: String, confirmPassword: String) async throws -> ProfileResponse {
+        let res: ProfileResponse = try await post("api/mobile_profile.php", params: [
+            "action": "change_password",
+            "current_password": currentPassword,
+            "new_password": newPassword,
+            "new_password_confirm": confirmPassword
+        ])
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        if res.ok != true {
+            throw APIError.server(res.error ?? "Promena lozinke nije uspela.")
+        }
+        return res
+    }
+
+    // MARK: - Wallet
+
+    func getWallet() async throws -> WalletResponse {
+        let res: WalletResponse = try await get("api/mobile_wallet.php")
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        return res
+    }
+
+    func requestCreditDeposit(amount: Int) async throws -> WalletResponse {
+        let res: WalletResponse = try await post("api/mobile_wallet.php", params: [
+            "action": "request_deposit",
+            "amount": String(amount)
+        ])
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        if res.ok != true {
+            throw APIError.server(res.error ?? "Zahtev za dopunu nije uspeo.")
+        }
+        return res
+    }
+
+    // MARK: - Notifications
+
+    func getNotifications() async throws -> NotificationsResponse {
+        let res: NotificationsResponse = try await get("api/mobile_notifications.php")
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        return res
+    }
+
+    func markAllNotificationsRead() async throws {
+        let _: NotificationsResponse = try await post("api/mobile_notifications.php", params: [
+            "action": "mark_read",
+            "all": "1"
+        ])
     }
 }

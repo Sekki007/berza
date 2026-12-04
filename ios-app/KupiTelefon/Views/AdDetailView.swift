@@ -4,6 +4,7 @@ struct AdDetailView: View {
     let adId: Int
     let initialAd: AdCard?
 
+    @EnvironmentObject private var appState: AppState
     @State private var ad: AdCard?
     @State private var facts: [AdFact] = []
     @State private var imageURLs: [URL] = []
@@ -82,9 +83,30 @@ struct AdDetailView: View {
                                 .foregroundStyle(.primary)
                         }
 
+                        if let sellerId = current.sellerId, sellerId > 0, appState.user?.id != sellerId {
+                            Divider()
+                            if appState.user != nil {
+                                NavigationLink {
+                                    ChatThreadView(
+                                        adId: current.id,
+                                        partnerId: sellerId,
+                                        partnerName: current.sellerName ?? "Prodavac",
+                                        adTitle: current.safeTitle
+                                    )
+                                } label: {
+                                    Label("Pošalji poruku prodavcu", systemImage: "bubble.left.and.bubble.right.fill")
+                                        .font(.headline)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 12)
+                                        .background(KtTheme.greenSoft)
+                                        .foregroundStyle(KtTheme.green)
+                                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                                }
+                            }
+                        }
+
                         if let phone = current.contactPhone, !phone.isEmpty,
                            let telURL = URL(string: "tel://" + phone.filter { $0.isNumber || $0 == "+" }) {
-                            Divider()
                             Link(destination: telURL) {
                                 Label("Pozovi prodavca (\(phone))", systemImage: "phone.fill")
                                     .font(.headline)
