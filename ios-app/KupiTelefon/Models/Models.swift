@@ -437,3 +437,131 @@ struct NotificationsResponse: Codable {
     let csrf: String?
     let error: String?
 }
+
+// MARK: - Registracija
+
+struct RegisterResponse: Codable {
+    let ok: Bool?
+    let loggedIn: Bool?
+    let phoneVerifyRequired: Bool?
+    let otpSent: Bool?
+    let userId: Int?
+    let phone: String?
+    let csrf: String?
+    let error: String?
+    let message: String?
+
+    enum CodingKeys: String, CodingKey {
+        case ok, phone, csrf, error, message
+        case loggedIn = "logged_in"
+        case phoneVerifyRequired = "phone_verify_required"
+        case otpSent = "otp_sent"
+        case userId = "user_id"
+    }
+}
+
+// MARK: - Moji oglasi
+
+struct MyAdsCounts: Codable {
+    let all: Int?
+    let active: Int?
+    let sold: Int?
+    let inactive: Int?
+    let totalViews: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case all, active, sold, inactive
+        case totalViews = "total_views"
+    }
+}
+
+struct MyAdsResponse: Codable {
+    let ok: Bool?
+    let items: [AdCard]?
+    let counts: MyAdsCounts?
+    let renewalCredits: Int?
+    let userCredits: Int?
+    let csrf: String?
+    let error: String?
+
+    enum CodingKeys: String, CodingKey {
+        case ok, items, counts, csrf, error
+        case renewalCredits = "renewal_credits"
+        case userCredits = "user_credits"
+    }
+}
+
+struct ToggleSoldResponse: Codable {
+    let ok: Bool?
+    let sold: Bool?
+    let csrf: String?
+    let error: String?
+}
+
+struct ToggleActiveResponse: Codable {
+    let ok: Bool?
+    let active: Bool?
+    let csrf: String?
+    let message: String?
+    let error: String?
+}
+
+struct RenewAdResponse: Codable {
+    let ok: Bool?
+    let cost: Int?
+    let userCredits: Int?
+    let csrf: String?
+    let message: String?
+    let error: String?
+
+    enum CodingKeys: String, CodingKey {
+        case ok, cost, csrf, message, error
+        case userCredits = "user_credits"
+    }
+}
+
+struct DeleteAdResponse: Codable {
+    let ok: Bool?
+    let deleted: Bool?
+    let csrf: String?
+    let message: String?
+    let error: String?
+}
+
+// MARK: - Objava oglasa
+
+struct CreateAdBootstrapResponse: Codable {
+    let ok: Bool?
+    let csrf: String?
+    let adSubmitToken: String?
+    let brands: [String]?
+    let cities: [String]?
+    let storages: [String]?
+    let conditions: [String]?
+    let userPhone: String?
+    let userLocation: String?
+    let error: String?
+
+    enum CodingKeys: String, CodingKey {
+        case ok, csrf, brands, cities, storages, conditions, error
+        case adSubmitToken = "ad_submit_token"
+        case userPhone = "user_phone"
+        case userLocation = "user_location"
+    }
+}
+
+struct CreateAdResponse: Codable {
+    let ok: Bool?
+    let adId: Int?
+    let ad: AdCard?
+    let csrf: String?
+    let adSubmitToken: String?
+    let error: String?
+    let message: String?
+
+    enum CodingKeys: String, CodingKey {
+        case ok, ad, csrf, error, message
+        case adId = "ad_id"
+        case adSubmitToken = "ad_submit_token"
+    }
+}
