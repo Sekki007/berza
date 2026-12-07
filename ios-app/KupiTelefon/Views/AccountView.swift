@@ -83,6 +83,18 @@ struct AccountView: View {
                             }
 
                             NavigationLink {
+                                SavedSearchesView()
+                            } label: {
+                                Label("Sačuvane pretrage", systemImage: "bookmark")
+                            }
+
+                            NavigationLink {
+                                PriceEstimateView()
+                            } label: {
+                                Label("Procena cene telefona", systemImage: "chart.line.uptrend.xyaxis")
+                            }
+
+                            NavigationLink {
                                 ProfileSettingsView()
                             } label: {
                                 Label("Podešavanja profila", systemImage: "gearshape")
@@ -179,6 +191,18 @@ struct AccountView: View {
                                 ImeiCheckView()
                             } label: {
                                 Label("Brza provera IMEI broja", systemImage: "barcode.viewfinder")
+                                    .font(.subheadline.weight(.semibold))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 12)
+                                    .background(KtTheme.cardBackground)
+                                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(KtTheme.border))
+                            }
+
+                            NavigationLink {
+                                PriceEstimateView()
+                            } label: {
+                                Label("Procena cene telefona", systemImage: "chart.line.uptrend.xyaxis")
                                     .font(.subheadline.weight(.semibold))
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 12)

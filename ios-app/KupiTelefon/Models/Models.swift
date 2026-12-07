@@ -187,12 +187,17 @@ struct AdDetail: Codable {
     let favorite: Bool?
     let description: String?
     let facts: [AdFact]?
+    let chips: [String]?
     let seller: SellerInfo?
     let partnerId: Int?
     let contactPhone: String?
+    let callUrl: String?
+    let viberUrl: String?
+    let whatsappUrl: String?
+    let similar: [AdCard]?
 
     enum CodingKeys: String, CodingKey {
-        case id, title, price, location, brand, model, storage, image, images, url, views, relative, favorite, description, facts, seller
+        case id, title, price, location, brand, model, storage, image, images, url, views, relative, favorite, description, facts, chips, seller, similar
         case priceNote = "price_note"
         case conditionState = "condition_state"
         case batteryHealth = "battery_health"
@@ -201,6 +206,9 @@ struct AdDetail: Codable {
         case isSold = "is_sold"
         case partnerId = "partner_id"
         case contactPhone = "contact_phone"
+        case callUrl = "call_url"
+        case viberUrl = "viber_url"
+        case whatsappUrl = "whatsapp_url"
     }
 
     var safeTitle: String { title ?? "Oglas" }
@@ -217,10 +225,18 @@ struct AdDetailResponse: Codable {
 
 struct FavoriteToggleResponse: Codable {
     let ok: Bool?
+    let adId: Int?
+    let favorited: Bool?
     let favorite: Bool?
-    let count: Int?
     let csrf: String?
     let error: String?
+
+    enum CodingKeys: String, CodingKey {
+        case ok, favorited, favorite, csrf, error
+        case adId = "ad_id"
+    }
+
+    var isFavorited: Bool? { favorited ?? favorite }
 }
 
 struct FavoritesResponse: Codable {
@@ -631,4 +647,197 @@ struct CreateAdResponse: Codable {
         case adId = "ad_id"
         case adSubmitToken = "ad_submit_token"
     }
+}
+
+// MARK: - Izlog prodavca (Shop)
+
+struct ShopCounts: Codable {
+    let all: Int?
+    let telefon: Int?
+    let delovi: Int?
+    let servis: Int?
+}
+
+struct ShopCategoryItem: Codable, Identifiable {
+    let id: String
+    let slug: String?
+    let name: String?
+    let count: Int?
+}
+
+struct ShopResponse: Codable {
+    let ok: Bool?
+    let seller: SellerInfo?
+    let counts: ShopCounts?
+    let brands: [String]?
+    let shopCategories: [ShopCategoryItem]?
+    let items: [AdCard]?
+    let page: Int?
+    let total: Int?
+    let hasMore: Bool?
+    let csrf: String?
+    let error: String?
+
+    enum CodingKeys: String, CodingKey {
+        case ok, seller, counts, brands, items, page, total, csrf, error
+        case shopCategories = "shop_categories"
+        case hasMore = "has_more"
+    }
+}
+
+// MARK: - Sačuvane pretrage
+
+struct SavedSearchItem: Codable, Identifiable {
+    let id: Int
+    let name: String?
+    let summary: String?
+    let alertEnabled: Bool?
+    let matchCount: Int?
+    let q: String?
+    let type: String?
+    let brand: String?
+    let location: String?
+    let condition: String?
+    let minPrice: String?
+    let maxPrice: String?
+    let minBattery: String?
+    let relative: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, summary, q, type, brand, location, condition, relative
+        case alertEnabled = "alert_enabled"
+        case matchCount = "match_count"
+        case minPrice = "min_price"
+        case maxPrice = "max_price"
+        case minBattery = "min_battery"
+    }
+}
+
+struct SavedSearchesResponse: Codable {
+    let ok: Bool?
+    let items: [SavedSearchItem]?
+    let csrf: String?
+    let error: String?
+}
+
+struct SavedSearchMutationResponse: Codable {
+    let ok: Bool?
+    let alertEnabled: Bool?
+    let deleted: Bool?
+    let csrf: String?
+    let message: String?
+    let error: String?
+
+    enum CodingKeys: String, CodingKey {
+        case ok, deleted, csrf, message, error
+        case alertEnabled = "alert_enabled"
+    }
+}
+
+// MARK: - Procena cene telefona
+
+struct KeyLabelOption: Codable, Identifiable, Hashable {
+    let key: String
+    let label: String?
+    var id: String { key }
+    var safeLabel: String { label ?? key }
+}
+
+struct PriceEstimateModelOption: Codable, Identifiable, Hashable {
+    let id: String
+    let brand: String?
+    let name: String?
+    let label: String?
+    let count: Int?
+    let storages: [String]?
+    var safeLabel: String { label ?? name ?? id }
+}
+
+struct PriceEstimateAdjustment: Codable, Identifiable, Hashable {
+    let key: String
+    let label: String?
+    let group: String?
+    let pct: Int?
+    var id: String { key }
+    var safeLabel: String { label ?? key }
+}
+
+struct PriceEstimateBootstrapResponse: Codable {
+    let ok: Bool?
+    let models: [PriceEstimateModelOption]?
+    let conditions: [KeyLabelOption]?
+    let batteryBands: [KeyLabelOption]?
+    let adjustments: [PriceEstimateAdjustment]?
+
+    enum CodingKeys: String, CodingKey {
+        case ok, models, conditions, adjustments
+        case batteryBands = "battery_bands"
+    }
+}
+
+struct PriceEstimateLine: Codable, Hashable {
+    let label: String?
+    let value: String?
+}
+
+struct PriceEstimateResultResponse: Codable {
+    let ok: Bool?
+    let modelLabel: String?
+    let storage: String?
+    let value: Int?
+    let low: Int?
+    let high: Int?
+    let quickSale: Int?
+    let count: Int?
+    let confidence: String?
+    let lines: [PriceEstimateLine]?
+    let similar: [AdCard]?
+    let reason: String?
+    let message: String?
+
+    enum CodingKeys: String, CodingKey {
+        case ok, storage, value, low, high, count, confidence, lines, similar, reason, message
+        case modelLabel = "model_label"
+        case quickSale = "quick_sale"
+    }
+}
+
+// MARK: - Notification Prefs & Quick Edit
+
+struct NotificationPrefs: Codable {
+    let newAdAlertsEnabled: Bool?
+    let priceDropAlertsEnabled: Bool?
+    let alertBrands: [String]?
+    let alertCity: String?
+
+    enum CodingKeys: String, CodingKey {
+        case newAdAlertsEnabled = "new_ad_alerts_enabled"
+        case priceDropAlertsEnabled = "price_drop_alerts_enabled"
+        case alertBrands = "alert_brands"
+        case alertCity = "alert_city"
+    }
+}
+
+struct NotificationsFullResponse: Codable {
+    let ok: Bool?
+    let items: [AppNotification]?
+    let unread: Int?
+    let prefs: NotificationPrefs?
+    let availableBrands: [String]?
+    let message: String?
+    let csrf: String?
+    let error: String?
+
+    enum CodingKeys: String, CodingKey {
+        case ok, items, unread, prefs, message, csrf, error
+        case availableBrands = "available_brands"
+    }
+}
+
+struct QuickEditAdResponse: Codable {
+    let ok: Bool?
+    let ad: AdCard?
+    let csrf: String?
+    let message: String?
+    let error: String?
 }

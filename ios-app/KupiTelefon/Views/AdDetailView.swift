@@ -89,8 +89,9 @@ struct AdDetailView: View {
                 let partnerId = detail?.partnerId ?? initialAd?.sellerId ?? 0
                 let sellerName = detail?.seller?.name ?? initialAd?.sellerName ?? "Prodavac"
                 let factsList = detail?.facts ?? []
+                let chipsList = detail?.chips ?? []
 
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 12) {
                     Text(titleText)
                         .font(.title3.weight(.bold))
 
@@ -108,6 +109,22 @@ struct AdDetailView: View {
                             Label("\(viewsCount)", systemImage: "eye")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    if !chipsList.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(chipsList, id: \.self) { chip in
+                                    Text(chip)
+                                        .font(.caption.weight(.semibold))
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .background(KtTheme.greenSoft)
+                                        .foregroundStyle(KtTheme.green)
+                                        .clipShape(Capsule())
+                                }
+                            }
                         }
                     }
 
@@ -136,25 +153,63 @@ struct AdDetailView: View {
                             .foregroundStyle(.primary)
                     }
 
-                    if partnerId > 0, appState.user?.id != partnerId {
+                    if let seller = detail?.seller, (seller.id ?? partnerId) > 0 {
                         Divider()
-                        if appState.user != nil {
-                            NavigationLink {
-                                ChatThreadView(
-                                    adId: adId,
-                                    partnerId: partnerId,
-                                    partnerName: sellerName,
-                                    adTitle: titleText
-                                )
-                            } label: {
-                                Label("Pošalji poruku prodavcu", systemImage: "bubble.left.and.bubble.right.fill")
-                                    .font(.headline)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 12)
-                                    .background(KtTheme.greenSoft)
-                                    .foregroundStyle(KtTheme.green)
-                                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                        NavigationLink {
+                            ShopView(
+                                sellerId: seller.id ?? partnerId,
+                                slug: seller.shopSlug,
+                                initialTitle: seller.name ?? sellerName
+                            )
+                        } label: {
+                            HStack(spacing: 12) {
+                                RoundedRectangle(cornerRadius: 10)
+                                    .fill(KtTheme.greenSoft)
+                                    .frame(width: 44, height: 44)
+                                    .overlay(Image(systemName: "storefront.fill").foregroundStyle(KtTheme.green))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 4) {
+                                        Text(seller.name ?? sellerName)
+                                            .font(.subheadline.weight(.bold))
+                                            .foregroundStyle(.primary)
+                                        if seller.verifiedSeller == true {
+                                            Image(systemName: "checkmark.seal.fill")
+                                                .font(.caption)
+                                                .foregroundStyle(KtTheme.blueVerified)
+                                        }
+                                    }
+                                    Text("Pogledaj sve oglase prodavca")
+                                        .font(.caption)
+                                        .foregroundStyle(KtTheme.green)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
                             }
+                            .padding(12)
+                            .background(KtTheme.cardBackground)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(KtTheme.border))
+                        }
+                    }
+
+                    if partnerId > 0, appState.user?.id != partnerId, appState.user != nil {
+                        NavigationLink {
+                            ChatThreadView(
+                                adId: adId,
+                                partnerId: partnerId,
+                                partnerName: sellerName,
+                                adTitle: titleText
+                            )
+                        } label: {
+                            Label("Pošalji poruku prodavcu", systemImage: "bubble.left.and.bubble.right.fill")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .background(KtTheme.greenSoft)
+                                .foregroundStyle(KtTheme.green)
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
                         }
                     }
 
@@ -168,6 +223,43 @@ struct AdDetailView: View {
                                 .background(KtTheme.green)
                                 .foregroundStyle(.white)
                                 .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
+                    }
+
+                    HStack(spacing: 10) {
+                        if let viberStr = detail?.viberUrl, !viberStr.isEmpty, let vUrl = URL(string: viberStr) {
+                            Link(destination: vUrl) {
+                                Text("Viber")
+                                    .font(.subheadline.weight(.bold))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 10)
+                                    .background(Color.purple.opacity(0.14))
+                                    .foregroundStyle(.purple)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                            }
+                        }
+                        if let waStr = detail?.whatsappUrl, !waStr.isEmpty, let wUrl = URL(string: waStr) {
+                            Link(destination: wUrl) {
+                                Text("WhatsApp")
+                                    .font(.subheadline.weight(.bold))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 10)
+                                    .background(Color.green.opacity(0.14))
+                                    .foregroundStyle(.green)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                            }
+                        }
+                    }
+
+                    if let similar = detail?.similar, !similar.isEmpty {
+                        Divider()
+                        Text("Slični oglasi")
+                            .font(.headline)
+                        ForEach(similar.prefix(5)) { item in
+                            NavigationLink(value: item) {
+                                AdRowCard(ad: item)
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -223,7 +315,7 @@ struct AdDetailView: View {
 
     private func toggleFav() async {
         if let res = try? await APIClient.shared.toggleFavorite(adId: adId), res.ok == true {
-            isFavorite = res.favorite ?? !isFavorite
+            isFavorite = res.isFavorited ?? !isFavorite
         }
     }
 }
