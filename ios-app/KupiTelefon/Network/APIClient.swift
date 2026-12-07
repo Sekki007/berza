@@ -127,14 +127,33 @@ final class APIClient {
         return res
     }
 
-    // MARK: - Ads
+    // MARK: - Ads & Filters
 
-    func getAds(page: Int = 1, query: String? = nil, listingType: String? = nil, sort: String = "newest") async throws -> AdsPageResponse {
+    func getAds(
+        page: Int = 1,
+        query: String? = nil,
+        type: String? = nil,
+        listingType: String? = nil,
+        brand: String? = nil,
+        location: String? = nil,
+        condition: String? = nil,
+        minPrice: String? = nil,
+        maxPrice: String? = nil,
+        minBattery: String? = nil,
+        sort: String = "newest"
+    ) async throws -> AdsPageResponse {
         let res: AdsPageResponse = try await get("api/mobile_ads.php", query: [
             "page": String(page),
             "per_page": "24",
             "q": query,
+            "type": type,
             "listing_type": listingType,
+            "brand": brand,
+            "location": location,
+            "condition": condition,
+            "min_price": minPrice,
+            "max_price": maxPrice,
+            "min_battery": minBattery,
             "sort": sort
         ])
         if let token = res.csrf, !token.isEmpty { csrfToken = token }
@@ -143,6 +162,20 @@ final class APIClient {
 
     func getAdDetail(id: Int) async throws -> AdDetailResponse {
         let res: AdDetailResponse = try await get("api/mobile_ads.php", query: ["id": String(id)])
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        return res
+    }
+
+    // MARK: - Shop
+
+    func getShop(sellerId: Int? = nil, slug: String? = nil, type: String? = nil, query: String? = nil, page: Int = 1) async throws -> ShopResponse {
+        let res: ShopResponse = try await get("api/mobile_shop.php", query: [
+            "seller_id": sellerId.map(String.init),
+            "u": slug,
+            "type": type,
+            "q": query,
+            "page": String(page)
+        ])
         if let token = res.csrf, !token.isEmpty { csrfToken = token }
         return res
     }
@@ -157,14 +190,13 @@ final class APIClient {
 
     func toggleFavorite(adId: Int) async throws -> FavoriteToggleResponse {
         let res: FavoriteToggleResponse = try await post("api/mobile_favorites.php", params: [
-            "action": "toggle",
             "ad_id": String(adId)
         ])
         if let token = res.csrf, !token.isEmpty { csrfToken = token }
         return res
     }
 
-    // MARK: - Messages
+    // MARK: - Messages (fixed action=thread, ad, with)
 
     func getThreads() async throws -> ThreadsResponse {
         try await get("api/messages.php", query: ["action": "threads"])
@@ -172,9 +204,9 @@ final class APIClient {
 
     func getMessages(adId: Int, partnerId: Int) async throws -> ThreadMessagesResponse {
         try await get("api/messages.php", query: [
-            "action": "messages",
-            "ad_id": String(adId),
-            "partner_id": String(partnerId)
+            "action": "thread",
+            "ad": String(adId),
+            "with": String(partnerId)
         ])
     }
 
@@ -189,6 +221,70 @@ final class APIClient {
             throw APIError.server(res.error ?? "Slanje poruke nije uspelo.")
         }
         return res
+    }
+
+    // MARK: - Saved Searches
+
+    func getSavedSearches() async throws -> SavedSearchesResponse {
+        let res: SavedSearchesResponse = try await get("api/mobile_saved_searches.php")
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        return res
+    }
+
+    func createSavedSearch(name: String, query: String, type: String, listingType: String, brand: String, location: String, condition: String, minPrice: String, maxPrice: String, minBattery: String) async throws -> SavedSearchMutationResponse {
+        let res: SavedSearchMutationResponse = try await post("api/mobile_saved_searches.php", params: [
+            "action": "create",
+            "name": name,
+            "q": query,
+            "type": type,
+            "listing_type": listingType,
+            "brand": brand,
+            "location": location,
+            "condition": condition,
+            "min_price": minPrice,
+            "max_price": maxPrice,
+            "min_battery": minBattery
+        ])
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        if res.ok != true {
+            throw APIError.server(res.error ?? res.message ?? "Čuvanje pretrage nije uspelo.")
+        }
+        return res
+    }
+
+    func toggleSavedSearchAlert(id: Int, enabled: Bool) async throws -> SavedSearchMutationResponse {
+        let res: SavedSearchMutationResponse = try await post("api/mobile_saved_searches.php", params: [
+            "action": "toggle_alert",
+            "id": String(id),
+            "alert_enabled": enabled ? "1" : "0"
+        ])
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        return res
+    }
+
+    func deleteSavedSearch(id: Int) async throws -> SavedSearchMutationResponse {
+        let res: SavedSearchMutationResponse = try await post("api/mobile_saved_searches.php", params: [
+            "action": "delete",
+            "id": String(id)
+        ])
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        return res
+    }
+
+    // MARK: - Price Estimate
+
+    func getPriceEstimateBootstrap() async throws -> PriceEstimateBootstrapResponse {
+        try await get("api/mobile_price_estimate.php")
+    }
+
+    func calculatePriceEstimate(modelId: String, storage: String, condition: String, battery: String, adjustments: [String]) async throws -> PriceEstimateResultResponse {
+        try await get("api/mobile_price_estimate.php", query: [
+            "model": modelId,
+            "storage": storage.isEmpty ? nil : storage,
+            "condition": condition,
+            "battery": battery,
+            "adj": adjustments.isEmpty ? nil : adjustments.joined(separator: ",")
+        ])
     }
 
     // MARK: - Support Chat
@@ -291,17 +387,28 @@ final class APIClient {
 
     // MARK: - Notifications
 
-    func getNotifications() async throws -> NotificationsResponse {
-        let res: NotificationsResponse = try await get("api/mobile_notifications.php")
+    func getNotifications() async throws -> NotificationsFullResponse {
+        let res: NotificationsFullResponse = try await get("api/mobile_notifications.php")
         if let token = res.csrf, !token.isEmpty { csrfToken = token }
         return res
     }
 
     func markAllNotificationsRead() async throws {
-        let _: NotificationsResponse = try await post("api/mobile_notifications.php", params: [
-            "action": "mark_read",
-            "all": "1"
+        let _: NotificationsFullResponse = try await post("api/mobile_notifications.php", params: [
+            "action": "mark_all_read"
         ])
+    }
+
+    func saveNotificationPrefs(newAdAlerts: Bool, priceDropAlerts: Bool, brands: [String], city: String) async throws -> NotificationsFullResponse {
+        let res: NotificationsFullResponse = try await post("api/mobile_notifications.php", params: [
+            "action": "save_prefs",
+            "new_ad_alerts_enabled": newAdAlerts ? "1" : "0",
+            "price_drop_alerts_enabled": priceDropAlerts ? "1" : "0",
+            "alert_brands": brands.joined(separator: ","),
+            "alert_city": city
+        ])
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        return res
     }
 
     // MARK: - Register
@@ -341,6 +448,24 @@ final class APIClient {
     func getMyAds(filter: String = "all") async throws -> MyAdsResponse {
         let res: MyAdsResponse = try await get("api/mobile_my_ads.php", query: ["filter": filter])
         if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        return res
+    }
+
+    func quickEditAd(adId: Int, title: String, price: String, priceType: String, currency: String, conditionState: String, description: String) async throws -> QuickEditAdResponse {
+        let res: QuickEditAdResponse = try await post("api/mobile_my_ads.php", params: [
+            "action": "quick_edit",
+            "ad_id": String(adId),
+            "title": title,
+            "price": price,
+            "price_type": priceType,
+            "currency": currency,
+            "condition_state": conditionState,
+            "description": description
+        ])
+        if let token = res.csrf, !token.isEmpty { csrfToken = token }
+        if res.ok != true {
+            throw APIError.server(res.error ?? "Izmena oglasa nije uspela.")
+        }
         return res
     }
 
