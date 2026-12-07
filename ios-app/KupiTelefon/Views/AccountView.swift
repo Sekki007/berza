@@ -20,6 +20,15 @@ struct AccountView: View {
                                 Text("Moj nalog")
                                     .font(.title3.weight(.bold))
                                 Spacer()
+                                Button {
+                                    appState.themeMode = appState.themeMode == "dark" ? "light" : "dark"
+                                } label: {
+                                    Image(systemName: appState.themeMode == "dark" ? "sun.max.fill" : "moon.fill")
+                                        .font(.headline)
+                                        .foregroundStyle(KtTheme.green)
+                                }
+                                .padding(.trailing, 8)
+
                                 NavigationLink {
                                     ProfileSettingsView()
                                 } label: {
@@ -28,6 +37,26 @@ struct AccountView: View {
                                         .foregroundStyle(KtTheme.green)
                                 }
                             }
+
+                            // Prekidač teme (Black / White / Sistem)
+                            HStack(spacing: 8) {
+                                Image(systemName: "circle.lefthalf.filled")
+                                    .foregroundStyle(KtTheme.green)
+                                Text("Izgled")
+                                    .font(.subheadline.weight(.semibold))
+                                Spacer()
+                                Picker("Tema", selection: $appState.themeMode) {
+                                    Text("Sistem").tag("system")
+                                    Text("Svetla").tag("light")
+                                    Text("Tamna").tag("dark")
+                                }
+                                .pickerStyle(.segmented)
+                                .frame(width: 210)
+                            }
+                            .padding(10)
+                            .background(KtTheme.cardBackground)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(KtTheme.border))
 
                             // Profil kartica sa zelenim headerom (isti kao Android)
                             VStack(alignment: .leading, spacing: 0) {
