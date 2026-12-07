@@ -12,15 +12,38 @@ struct CreateAdView: View {
     @State private var cities: [String] = ["Beograd", "Novi Sad", "Niš", "Kragujevac", "Novi Pazar", "Subotica"]
     @State private var storages: [String] = ["64GB", "128GB", "256GB", "512GB", "1TB"]
     @State private var conditions: [String] = ["Novo", "Kao novo", "Polovno", "Oštećeno/Za delove"]
+    @State private var originalityOptions: [String] = ["Original", "Kopija/A klasa", "Univerzalno", "Ne znam"]
+    @State private var partsKinds: [PartsKindOption] = []
+    @State private var serviceTypes: [KeyLabelOption] = []
+    @State private var modelPool: [CatalogModel] = []
 
     @State private var adType = "telefon"
     @State private var listingType = "sell"
+    @State private var modelQuery = ""
+    @State private var showModelSuggestions = false
+    @State private var manualModelMode = false
+    @State private var selectedCatalogModel: CatalogModel?
+    @State private var phoneModelId = ""
+    @State private var phoneVariantId = ""
+
     @State private var title = ""
-    @State private var brand = "Apple"
+    @State private var titleManuallyEdited = false
+    @State private var isEditingTitle = false
+
+    @State private var brand = ""
     @State private var model = ""
     @State private var storage = "128GB"
     @State private var conditionState = "Polovno"
     @State private var batteryHealth = ""
+    @State private var ram = ""
+
+    // Delovi & Servis polja
+    @State private var selectedPartsKind: PartsKindOption?
+    @State private var originality = "Original"
+    @State private var compatibleModels = ""
+    @State private var selectedServiceTypes: Set<String> = []
+    @State private var supportedBrands: Set<String> = []
+
     @State private var price = ""
     @State private var priceOpen = false
     @State private var currency = "eur"
@@ -45,6 +68,31 @@ struct CreateAdView: View {
         "Novo neotpakovano", "Fiskalni račun", "Garancija 2 god",
         "Kutija i kabl", "Bez ogrebotina", "Cena fiksna", "Moguća zamena"
     ]
+
+    private var availableStorages: [String] {
+        if let variants = selectedCatalogModel?.variants, !variants.isEmpty {
+            let list = variants.compactMap(\.storage).filter { !$0.isEmpty }
+            if !list.isEmpty { return list }
+        }
+        return storages
+    }
+
+    private var filteredModels: [CatalogModel] {
+        let q = modelQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let bFilter = brand.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        var pool = modelPool
+        if !bFilter.isEmpty && q.isEmpty {
+            pool = pool.filter { ($0.brand ?? "").lowercased() == bFilter }
+        }
+        if !q.isEmpty {
+            let tokens = q.split(separator: " ").map(String.init)
+            pool = pool.filter { item in
+                let hay = item.displayLabel.lowercased()
+                return tokens.allSatisfy { hay.contains($0) }
+            }
+        }
+        return Array(pool.prefix(8))
+    }
 
     var body: some View {
         NavigationStack {
@@ -78,6 +126,7 @@ struct CreateAdView: View {
                             HStack(spacing: 0) {
                                 Button {
                                     isQuickMode = true
+                                    adType = "telefon"
                                 } label: {
                                     Text("⚡ Brza objava")
                                         .font(.subheadline.weight(.bold))
@@ -173,11 +222,9 @@ struct CreateAdView: View {
 
                             // Fotografije (0/8)
                             VStack(alignment: .leading, spacing: 10) {
-                                HStack {
-                                    Text("Fotografije (\(selectedImages.count)/8)")
-                                        .font(.subheadline.weight(.bold))
-                                    Spacer()
-                                }
+                                Text("Fotografije (\(selectedImages.count)/8)")
+                                    .font(.subheadline.weight(.bold))
+
                                 HStack(spacing: 10) {
                                     PhotosPicker(selection: $pickerItems, maxSelectionCount: 8, matching: .images) {
                                         Label("Galerija", systemImage: "photo.on.rectangle")
@@ -244,9 +291,18 @@ struct CreateAdView: View {
                                     Text("Šta postavljaš?")
                                         .font(.subheadline.weight(.bold))
                                     HStack(spacing: 8) {
-                                        CategoryTile(title: "Telefon", sub: "Telefoni, satovi", icon: "iphone", selected: adType == "telefon") { adType = "telefon" }
-                                        CategoryTile(title: "Delovi", sub: "Oprema, ekrani", icon: "headphones", selected: adType == "delovi") { adType = "delovi" }
-                                        CategoryTile(title: "Servis", sub: "Popravke", icon: "wrench.and.screwdriver", selected: adType == "servis") { adType = "servis" }
+                                        CategoryTile(title: "Telefon", sub: "Telefoni, satovi", icon: "iphone", selected: adType == "telefon") {
+                                            adType = "telefon"
+                                            rebuildAutoTitle()
+                                        }
+                                        CategoryTile(title: "Delovi", sub: "Oprema, ekrani", icon: "headphones", selected: adType == "delovi") {
+                                            adType = "delovi"
+                                            rebuildAutoTitle()
+                                        }
+                                        CategoryTile(title: "Servis", sub: "Popravke", icon: "wrench.and.screwdriver", selected: adType == "servis") {
+                                            adType = "servis"
+                                            rebuildAutoTitle()
+                                        }
                                     }
 
                                     Text("Šta želiš?")
@@ -269,13 +325,61 @@ struct CreateAdView: View {
                                     }
                                     .clipShape(RoundedRectangle(cornerRadius: 10))
                                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(KtTheme.border))
+                                }
+                                .padding(12)
+                                .background(KtTheme.cardBackground)
+                                .clipShape(RoundedRectangle(cornerRadius: 14))
+                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(KtTheme.border))
+                            }
 
+                            // Glavna kartica modela / detalja (kao na Androidu)
+                            VStack(alignment: .leading, spacing: 12) {
+                                if adType == "telefon" {
+                                    Text("Model iz baze")
+                                        .font(.subheadline.weight(.bold))
+
+                                    HStack(spacing: 8) {
+                                        Image(systemName: "magnifyingglass")
+                                            .foregroundStyle(KtTheme.green)
+                                        TextField("npr. iPhone 15 Pro, S24 Ultra, Xiaomi 14…", text: $modelQuery)
+                                            .onChange(of: modelQuery) { newVal in
+                                                showModelSuggestions = !newVal.trimmingCharacters(in: .whitespaces).isEmpty
+                                                if selectedCatalogModel?.displayLabel != newVal {
+                                                    selectedCatalogModel = nil
+                                                    phoneModelId = ""
+                                                    phoneVariantId = ""
+                                                }
+                                            }
+                                        if !modelQuery.isEmpty {
+                                            Button {
+                                                modelQuery = ""
+                                                selectedCatalogModel = nil
+                                                phoneModelId = ""
+                                                phoneVariantId = ""
+                                                showModelSuggestions = false
+                                            } label: {
+                                                Image(systemName: "xmark.circle.fill")
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                        }
+                                    }
+                                    .padding(11)
+                                    .background(KtTheme.background)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(showModelSuggestions ? KtTheme.green : KtTheme.border))
+
+                                    // Čipovi brendova (za brzo filtriranje baze)
                                     ScrollView(.horizontal, showsIndicators: false) {
                                         HStack(spacing: 6) {
                                             ForEach(brands, id: \.self) { b in
-                                                let sel = brand == b
+                                                let sel = brand.caseInsensitiveCompare(b) == .orderedSame
                                                 Button {
-                                                    brand = b
+                                                    if sel {
+                                                        brand = ""
+                                                    } else {
+                                                        brand = b
+                                                        showModelSuggestions = true
+                                                    }
                                                 } label: {
                                                     Text(b)
                                                         .font(.caption.weight(.semibold))
@@ -289,47 +393,194 @@ struct CreateAdView: View {
                                             }
                                         }
                                     }
+
+                                    // Dropdown predloga modela iz baze!
+                                    if showModelSuggestions && !filteredModels.isEmpty {
+                                        VStack(spacing: 0) {
+                                            ForEach(filteredModels) { item in
+                                                Button {
+                                                    applyCatalogModel(item)
+                                                } label: {
+                                                    HStack {
+                                                        VStack(alignment: .leading, spacing: 2) {
+                                                            Text(item.displayLabel)
+                                                                .font(.subheadline.weight(.semibold))
+                                                                .foregroundStyle(.primary)
+                                                            if let vars = item.variants, !vars.isEmpty {
+                                                                Text(vars.compactMap(\.storage).joined(separator: " · "))
+                                                                    .font(.caption2)
+                                                                    .foregroundStyle(.secondary)
+                                                            }
+                                                        }
+                                                        Spacer()
+                                                        Image(systemName: "arrow.up.left")
+                                                            .font(.caption)
+                                                            .foregroundStyle(KtTheme.green)
+                                                    }
+                                                    .padding(.horizontal, 12)
+                                                    .padding(.vertical, 9)
+                                                }
+                                                Divider()
+                                            }
+                                        }
+                                        .background(KtTheme.cardBackground)
+                                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(KtTheme.green.opacity(0.5)))
+                                    }
+
+                                    HStack {
+                                        Spacer()
+                                        Button {
+                                            manualModelMode.toggle()
+                                        } label: {
+                                            Text(manualModelMode ? "Sakrij ručni unos" : "Ne vidiš model? Unesi ručno")
+                                                .font(.caption.weight(.semibold))
+                                                .foregroundStyle(KtTheme.green)
+                                        }
+                                    }
+
+                                    if manualModelMode {
+                                        HStack(spacing: 8) {
+                                            TextField("Brend (npr. Apple)", text: $brand)
+                                                .onChange(of: brand) { _ in rebuildAutoTitle() }
+                                            TextField("Model (npr. iPhone 15)", text: $model)
+                                                .onChange(of: model) { _ in rebuildAutoTitle() }
+                                        }
+                                        .padding(10)
+                                        .background(KtTheme.background)
+                                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(KtTheme.border))
+                                    }
+                                } else if adType == "delovi" {
+                                    Text("Vrsta dela / opreme")
+                                        .font(.subheadline.weight(.bold))
+                                    if !partsKinds.isEmpty {
+                                        ScrollView(.horizontal, showsIndicators: false) {
+                                            HStack(spacing: 6) {
+                                                ForEach(partsKinds) { pk in
+                                                    let sel = selectedPartsKind?.key == pk.key
+                                                    Button {
+                                                        selectedPartsKind = pk
+                                                        rebuildAutoTitle()
+                                                    } label: {
+                                                        Text(pk.safeLabel)
+                                                            .font(.caption.weight(.semibold))
+                                                            .padding(.horizontal, 10)
+                                                            .padding(.vertical, 7)
+                                                            .background(sel ? KtTheme.green : KtTheme.background)
+                                                            .foregroundStyle(sel ? .white : .primary)
+                                                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                                                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(sel ? KtTheme.green : KtTheme.border))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    TextField("Kompatibilni modeli (npr. iPhone 14 Pro, 15 Pro)", text: $compatibleModels)
+                                        .onChange(of: compatibleModels) { _ in rebuildAutoTitle() }
+                                        .padding(10)
+                                        .background(KtTheme.background)
+                                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(KtTheme.border))
+
+                                    ScrollView(.horizontal, showsIndicators: false) {
+                                        HStack(spacing: 6) {
+                                            ForEach(originalityOptions, id: \.self) { orig in
+                                                let sel = originality == orig
+                                                Button { originality = orig } label: {
+                                                    Text(orig)
+                                                        .font(.caption.weight(.semibold))
+                                                        .padding(.horizontal, 10)
+                                                        .padding(.vertical, 6)
+                                                        .background(sel ? KtTheme.green : KtTheme.background)
+                                                        .foregroundStyle(sel ? .white : .primary)
+                                                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                                                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(sel ? KtTheme.green : KtTheme.border))
+                                                }
+                                            }
+                                        }
+                                    }
+                                } else if adType == "servis" {
+                                    Text("Usluge servisa")
+                                        .font(.subheadline.weight(.bold))
+                                    if !serviceTypes.isEmpty {
+                                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 6)], spacing: 6) {
+                                            ForEach(serviceTypes) { st in
+                                                let sel = selectedServiceTypes.contains(st.key)
+                                                Button {
+                                                    if sel { selectedServiceTypes.remove(st.key) }
+                                                    else { selectedServiceTypes.insert(st.key) }
+                                                    rebuildAutoTitle()
+                                                } label: {
+                                                    Text(st.safeLabel)
+                                                        .font(.caption2.weight(.semibold))
+                                                        .padding(.horizontal, 8)
+                                                        .padding(.vertical, 7)
+                                                        .frame(maxWidth: .infinity)
+                                                        .background(sel ? KtTheme.green : KtTheme.background)
+                                                        .foregroundStyle(sel ? .white : .primary)
+                                                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                                                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(sel ? KtTheme.green : KtTheme.border))
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
-                                .padding(12)
-                                .background(KtTheme.cardBackground)
-                                .clipShape(RoundedRectangle(cornerRadius: 14))
-                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(KtTheme.border))
-                            }
 
-                            // Model, naslov, čipovi memorije/stanja, cena i brzi tagovi
-                            VStack(alignment: .leading, spacing: 12) {
-                                TextField("Model (npr. iPhone 15 Pro, S24 Ultra…)", text: $model)
-                                    .padding(11)
-                                    .background(KtTheme.background)
-                                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(KtTheme.border))
-
+                                // NASLOV OGLASA (automatski sastavljen + olovka za ručnu izmenu)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text("NASLOV OGLASA")
-                                        .font(.caption2.weight(.bold))
-                                        .foregroundStyle(KtTheme.green)
-                                    TextField("Naslov oglasa (npr. iPhone 15 Pro 256GB)", text: $title)
-                                        .font(.subheadline.weight(.semibold))
+                                    HStack {
+                                        Text("NASLOV OGLASA")
+                                            .font(.caption2.weight(.bold))
+                                            .foregroundStyle(KtTheme.green)
+                                        Spacer()
+                                        Button {
+                                            isEditingTitle.toggle()
+                                        } label: {
+                                            Image(systemName: "pencil")
+                                                .font(.caption)
+                                                .foregroundStyle(KtTheme.green)
+                                        }
+                                    }
+                                    if isEditingTitle || !title.isEmpty {
+                                        TextField("Naslov oglasa…", text: $title)
+                                            .font(.subheadline.weight(.bold))
+                                            .onChange(of: title) { _ in
+                                                if isEditingTitle { titleManuallyEdited = true }
+                                            }
+                                    } else {
+                                        Text("Biće sastavljen automatski čim izabereš model…")
+                                            .font(.subheadline)
+                                            .foregroundStyle(.secondary)
+                                    }
                                 }
                                 .padding(11)
                                 .background(KtTheme.greenSoft)
                                 .clipShape(RoundedRectangle(cornerRadius: 10))
                                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(KtTheme.green.opacity(0.4)))
 
-                                // Čipovi memorije
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 6) {
-                                        ForEach(storages, id: \.self) { s in
-                                            let sel = storage == s
-                                            Button { storage = s } label: {
-                                                Text(s)
-                                                    .font(.caption.weight(.semibold))
-                                                    .padding(.horizontal, 11)
-                                                    .padding(.vertical, 7)
-                                                    .background(sel ? KtTheme.green : KtTheme.background)
-                                                    .foregroundStyle(sel ? .white : .primary)
-                                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                                                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(sel ? KtTheme.green : KtTheme.border))
+                                if adType == "telefon" {
+                                    // Čipovi memorije
+                                    ScrollView(.horizontal, showsIndicators: false) {
+                                        HStack(spacing: 6) {
+                                            ForEach(availableStorages, id: \.self) { s in
+                                                let sel = storage == s
+                                                Button {
+                                                    storage = s
+                                                    if let match = selectedCatalogModel?.variants?.first(where: { $0.storage == s }) {
+                                                        phoneVariantId = match.id
+                                                    }
+                                                    rebuildAutoTitle()
+                                                } label: {
+                                                    Text(s)
+                                                        .font(.caption.weight(.semibold))
+                                                        .padding(.horizontal, 11)
+                                                        .padding(.vertical, 7)
+                                                        .background(sel ? KtTheme.green : KtTheme.background)
+                                                        .foregroundStyle(sel ? .white : .primary)
+                                                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                                                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(sel ? KtTheme.green : KtTheme.border))
+                                                }
                                             }
                                         }
                                     }
@@ -340,7 +591,10 @@ struct CreateAdView: View {
                                     HStack(spacing: 6) {
                                         ForEach(conditions, id: \.self) { c in
                                             let sel = conditionState == c
-                                            Button { conditionState = c } label: {
+                                            Button {
+                                                conditionState = c
+                                                rebuildAutoTitle()
+                                            } label: {
                                                 Text(c)
                                                     .font(.caption.weight(.semibold))
                                                     .padding(.horizontal, 11)
@@ -391,13 +645,14 @@ struct CreateAdView: View {
                                     }
                                 }
 
-                                // Baterija % i Opis
-                                TextField("Zdravlje baterije % (opciono)", text: $batteryHealth)
-                                    .keyboardType(.numberPad)
-                                    .padding(11)
-                                    .background(KtTheme.background)
-                                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(KtTheme.border))
+                                if adType == "telefon" {
+                                    TextField("Zdravlje baterije % (opciono)", text: $batteryHealth)
+                                        .keyboardType(.numberPad)
+                                        .padding(11)
+                                        .background(KtTheme.background)
+                                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(KtTheme.border))
+                                }
 
                                 Text("Brzi tagovi opisa (opciono — klikni za opis)")
                                     .font(.caption.weight(.bold))
@@ -452,7 +707,7 @@ struct CreateAdView: View {
                             }
 
                             Button {
-                                Task { await submit() }
+                                Task { await submit(addAnother: false) }
                             } label: {
                                 Group {
                                     if isSubmitting {
@@ -467,6 +722,20 @@ struct CreateAdView: View {
                                 .background(title.trimmingCharacters(in: .whitespaces).isEmpty ? Color.gray.opacity(0.4) : KtTheme.green)
                                 .foregroundStyle(.white)
                                 .clipShape(RoundedRectangle(cornerRadius: 14))
+                            }
+                            .disabled(isSubmitting || title.trimmingCharacters(in: .whitespaces).isEmpty)
+
+                            Button {
+                                Task { await submit(addAnother: true) }
+                            } label: {
+                                Label("⚡ Objavi i dodaj sledeći", systemImage: "bolt.fill")
+                                    .font(.subheadline.weight(.bold))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 13)
+                                    .background(KtTheme.cardBackground)
+                                    .foregroundStyle(KtTheme.green)
+                                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(KtTheme.border))
                             }
                             .disabled(isSubmitting || title.trimmingCharacters(in: .whitespaces).isEmpty)
                         }
@@ -489,16 +758,70 @@ struct CreateAdView: View {
         }
     }
 
+    private func applyCatalogModel(_ item: CatalogModel) {
+        selectedCatalogModel = item
+        phoneModelId = item.id
+        brand = item.brand ?? ""
+        model = item.name ?? ""
+        modelQuery = item.displayLabel
+        ram = item.ram ?? ""
+        showModelSuggestions = false
+        manualModelMode = false
+
+        if let firstVar = item.variants?.first {
+            if let s = firstVar.storage, !s.isEmpty { storage = s }
+            phoneVariantId = firstVar.id
+        }
+        titleManuallyEdited = false
+        rebuildAutoTitle()
+    }
+
+    private func rebuildAutoTitle() {
+        guard !titleManuallyEdited else { return }
+        if adType == "telefon" {
+            let b = brand.trimmingCharacters(in: .whitespaces)
+            let m = model.trimmingCharacters(in: .whitespaces)
+            if m.isEmpty { return }
+            let prefix = (!b.isEmpty && !m.lowercased().hasPrefix(b.lowercased())) ? "\(b) \(m)" : m
+            var parts = [prefix]
+            if !storage.isEmpty { parts.append(storage) }
+            if conditionState == "Novo" { parts.append("Novo") }
+            title = parts.joined(separator: " ")
+        } else if adType == "delovi" {
+            let pk = selectedPartsKind?.safeLabel ?? "Oprema / Deo"
+            let comp = compatibleModels.trimmingCharacters(in: .whitespaces)
+            title = comp.isEmpty ? pk : "\(pk) za \(comp)"
+        } else if adType == "servis" {
+            let labels = serviceTypes.filter { selectedServiceTypes.contains($0.key) }.map(\.safeLabel)
+            title = labels.isEmpty ? "Servis mobilnih telefona" : labels.prefix(2).joined(separator: ", ")
+        }
+    }
+
     private func applySmartLine(_ raw: String) {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        title = text
+        adType = "telefon"
         let low = text.lowercased()
-        for b in brands where low.contains(b.lowercased()) {
-            brand = b
-            break
+
+        // Pokušaj da nađeš model u bazi (najduže poklapanje)
+        let matched = modelPool
+            .filter { item in
+                let name = (item.name ?? "").lowercased()
+                return !name.isEmpty && low.contains(name)
+            }
+            .max(by: { ($0.name ?? "").count < ($1.name ?? "").count })
+
+        if let m = matched {
+            applyCatalogModel(m)
+        } else {
+            for b in brands where low.contains(b.lowercased()) {
+                brand = b
+                break
+            }
+            if low.contains("iphone") { brand = "Apple" }
+            title = text
         }
-        if low.contains("iphone") { brand = "Apple" }
+
         for s in storages where low.contains(s.lowercased()) {
             storage = s
             break
@@ -519,6 +842,7 @@ struct CreateAdView: View {
                 priceOpen = false
             }
         }
+        rebuildAutoTitle()
     }
 
     private func loadBootstrap() async {
@@ -528,6 +852,21 @@ struct CreateAdView: View {
             if let c = res.cities, !c.isEmpty { cities = c }
             if let s = res.storages, !s.isEmpty { storages = s }
             if let cond = res.conditions, !cond.isEmpty { conditions = cond }
+            if let orig = res.originalityOptions, !orig.isEmpty { originalityOptions = orig }
+            if let pk = res.partsKinds { partsKinds = pk }
+            if let st = res.serviceTypes { serviceTypes = st }
+
+            var merged: [CatalogModel] = []
+            var seen = Set<String>()
+            for item in (res.catalog ?? []) + (res.dbModels ?? []) {
+                let k = item.displayLabel.lowercased()
+                if !k.isEmpty && !seen.contains(k) {
+                    seen.insert(k)
+                    merged.append(item)
+                }
+            }
+            modelPool = merged
+
             if let ul = res.userLocation, !ul.isEmpty { location = ul }
             if let up = res.userPhone, !up.isEmpty, contactPhone.isEmpty { contactPhone = up }
         }
@@ -544,7 +883,7 @@ struct CreateAdView: View {
         selectedImages = loaded
     }
 
-    private func submit() async {
+    private func submit(addAnother: Bool) async {
         isSubmitting = true
         errorMessage = nil
         statusMessage = nil
@@ -554,11 +893,11 @@ struct CreateAdView: View {
             "ad_submit_token": submitToken,
             "ad_type": adType,
             "listing_type": listingType,
-            "device_type": adType == "telefon" ? "phone" : adType,
+            "device_type": adType == "telefon" ? (selectedCatalogModel?.deviceType ?? "phone") : adType,
             "title": title.trimmingCharacters(in: .whitespacesAndNewlines),
             "brand": brand,
             "model": model.trimmingCharacters(in: .whitespacesAndNewlines),
-            "storage": storage,
+            "storage": adType == "telefon" ? storage : "",
             "condition_state": conditionState,
             "price": priceOpen ? "" : price.trimmingCharacters(in: .whitespacesAndNewlines),
             "price_type": priceOpen ? "negotiable" : "fixed",
@@ -567,8 +906,23 @@ struct CreateAdView: View {
             "contact_phone": contactPhone.trimmingCharacters(in: .whitespacesAndNewlines),
             "description": description.trimmingCharacters(in: .whitespacesAndNewlines)
         ]
+        if !phoneModelId.isEmpty { fields["phone_model_id"] = phoneModelId }
+        if !phoneVariantId.isEmpty { fields["phone_variant_id"] = phoneVariantId }
+        if !ram.isEmpty { fields["ram"] = ram }
         if let bat = Int(batteryHealth.trimmingCharacters(in: .whitespaces)), bat > 0 {
             fields["battery_health"] = String(bat)
+        }
+        if adType == "delovi" {
+            if let pk = selectedPartsKind {
+                fields["parts_kind"] = pk.key
+                fields["category_group"] = pk.categoryGroup ?? "other_parts"
+                if let eq = pk.equipmentType, !eq.isEmpty { fields["equipment_type"] = eq }
+            }
+            fields["originality"] = originality
+            if !compatibleModels.isEmpty { fields["compatible_models"] = compatibleModels }
+        }
+        if adType == "servis" && !selectedServiceTypes.isEmpty {
+            fields["service_types"] = selectedServiceTypes.joined(separator: ",")
         }
 
         let jpegList = selectedImages.compactMap { $0.jpegData(compressionQuality: 0.82) }
@@ -576,9 +930,17 @@ struct CreateAdView: View {
         do {
             let res = try await APIClient.shared.createAd(fields: fields, imageDataList: jpegList)
             if let nextToken = res.adSubmitToken, !nextToken.isEmpty { submitToken = nextToken }
-            statusMessage = res.message ?? "Oglas je uspešno objavljen!"
+            statusMessage = addAnother
+                ? "Objavljeno! Možeš odmah da dodaš sledeći oglas."
+                : (res.message ?? "Oglas je uspešno objavljen!")
             smartLine = ""
+            modelQuery = ""
+            selectedCatalogModel = nil
+            phoneModelId = ""
+            phoneVariantId = ""
             title = ""
+            titleManuallyEdited = false
+            isEditingTitle = false
             model = ""
             price = ""
             description = ""

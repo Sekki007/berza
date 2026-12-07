@@ -8,6 +8,16 @@ final class AppState: ObservableObject {
     @Published var unreadMessages = 0
     @Published var isCheckingSession = true
 
+    @AppStorage("kt_theme_mode") var themeMode: String = "system"
+
+    var preferredColorScheme: ColorScheme? {
+        switch themeMode {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
+    }
+
     func refreshSession() async {
         isCheckingSession = true
         defer { isCheckingSession = false }
@@ -46,6 +56,7 @@ struct KupiTelefonApp: App {
             ContentView()
                 .environmentObject(appState)
                 .tint(KtTheme.green)
+                .preferredColorScheme(appState.preferredColorScheme)
                 .task {
                     await appState.refreshSession()
                 }

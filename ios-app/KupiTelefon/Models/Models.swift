@@ -626,6 +626,48 @@ struct DeleteAdResponse: Codable {
 
 // MARK: - Objava oglasa
 
+struct CatalogVariant: Codable, Identifiable, Hashable {
+    let id: String
+    let storage: String?
+}
+
+struct CatalogModel: Codable, Identifiable, Hashable {
+    let id: String
+    let brand: String?
+    let name: String?
+    let label: String?
+    let variants: [CatalogVariant]?
+    let colors: [String]?
+    let ram: String?
+    let deviceType: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, brand, name, label, variants, colors, ram
+        case deviceType = "device_type"
+    }
+
+    var displayLabel: String {
+        if let l = label, !l.isEmpty { return l }
+        return [brand, name].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+    }
+}
+
+struct PartsKindOption: Codable, Identifiable, Hashable {
+    let key: String
+    let label: String?
+    let categoryGroup: String?
+    let equipmentType: String?
+
+    var id: String { key }
+    var safeLabel: String { label ?? key }
+
+    enum CodingKeys: String, CodingKey {
+        case key, label
+        case categoryGroup = "category_group"
+        case equipmentType = "equipment_type"
+    }
+}
+
 struct CreateAdBootstrapResponse: Codable {
     let ok: Bool?
     let csrf: String?
@@ -633,14 +675,29 @@ struct CreateAdBootstrapResponse: Codable {
     let brands: [String]?
     let cities: [String]?
     let storages: [String]?
+    let ramOptions: [String]?
     let conditions: [String]?
+    let partsConditions: [String]?
+    let simStatuses: [String]?
+    let originalityOptions: [String]?
+    let partsKinds: [PartsKindOption]?
+    let serviceTypes: [KeyLabelOption]?
+    let catalog: [CatalogModel]?
+    let dbModels: [CatalogModel]?
     let userPhone: String?
     let userLocation: String?
     let error: String?
 
     enum CodingKeys: String, CodingKey {
-        case ok, csrf, brands, cities, storages, conditions, error
+        case ok, csrf, brands, cities, storages, conditions, catalog, error
         case adSubmitToken = "ad_submit_token"
+        case ramOptions = "ram_options"
+        case partsConditions = "parts_conditions"
+        case simStatuses = "sim_statuses"
+        case originalityOptions = "originality_options"
+        case partsKinds = "parts_kinds"
+        case serviceTypes = "service_types"
+        case dbModels = "db_models"
         case userPhone = "user_phone"
         case userLocation = "user_location"
     }
