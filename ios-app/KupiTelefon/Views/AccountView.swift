@@ -13,116 +13,276 @@ struct AccountView: View {
                 if appState.isCheckingSession {
                     ProgressView("Provera naloga…")
                 } else if let user = appState.user {
-                    List {
-                        Section {
-                            HStack(spacing: 12) {
-                                Image(systemName: "person.crop.circle.fill")
-                                    .font(.system(size: 44))
-                                    .foregroundStyle(KtTheme.green)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(user.displayName)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 14) {
+                            // Top bar
+                            HStack {
+                                Text("Moj nalog")
+                                    .font(.title3.weight(.bold))
+                                Spacer()
+                                NavigationLink {
+                                    ProfileSettingsView()
+                                } label: {
+                                    Image(systemName: "pencil")
                                         .font(.headline)
-                                    if let loc = user.location, !loc.isEmpty {
-                                        Text(loc)
-                                            .font(.subheadline)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    if let phone = user.phoneDisplay, !phone.isEmpty {
-                                        Text(phone)
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
-                            .padding(.vertical, 4)
-                        }
-
-                        Section("Usluge i podrška") {
-                            NavigationLink {
-                                MyAdsView()
-                            } label: {
-                                HStack {
-                                    Label("Moji oglasi", systemImage: "list.bullet.rectangle")
-                                    Spacer()
-                                    if let active = user.adsActive, active > 0 {
-                                        Text("\(active)")
-                                            .font(.caption.weight(.bold))
-                                            .foregroundStyle(KtTheme.green)
-                                    }
-                                }
-                            }
-
-                            NavigationLink {
-                                SupportChatView()
-                            } label: {
-                                Label("Podrška (Live Chat)", systemImage: "headphones")
-                            }
-
-                            NavigationLink {
-                                ImeiCheckView()
-                            } label: {
-                                Label("Provera IMEI broja", systemImage: "barcode.viewfinder")
-                            }
-
-                            NavigationLink {
-                                WalletView()
-                            } label: {
-                                HStack {
-                                    Label("Novčanik i krediti", systemImage: "wallet.pass")
-                                    Spacer()
-                                    Text(user.creditsLabel?.isEmpty == false ? (user.creditsLabel ?? "") : "\(user.credits ?? 0) din")
-                                        .font(.caption.weight(.bold))
                                         .foregroundStyle(KtTheme.green)
                                 }
                             }
 
+                            // Profil kartica sa zelenim headerom (isti kao Android)
+                            VStack(alignment: .leading, spacing: 0) {
+                                HStack {
+                                    Spacer()
+                                    if let since = user.memberSince, !since.isEmpty {
+                                        Text("Član od \(since)")
+                                            .font(.caption2.weight(.semibold))
+                                            .foregroundStyle(.white.opacity(0.9))
+                                    }
+                                }
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(KtTheme.green)
+
+                                VStack(alignment: .leading, spacing: 12) {
+                                    HStack(spacing: 12) {
+                                        if let logoStr = user.logoUrl, let url = URL(string: logoStr) {
+                                            AsyncImage(url: url) { phase in
+                                                if case .success(let img) = phase {
+                                                    img.resizable().scaledToFill()
+                                                } else {
+                                                    Image(systemName: "person.crop.circle.fill").foregroundStyle(KtTheme.green)
+                                                }
+                                            }
+                                            .frame(width: 52, height: 52)
+                                            .clipShape(Circle())
+                                        } else {
+                                            Circle()
+                                                .fill(KtTheme.greenSoft)
+                                                .frame(width: 52, height: 52)
+                                                .overlay(
+                                                    Text(String(user.displayName.prefix(1)).uppercased())
+                                                        .font(.title3.weight(.bold))
+                                                        .foregroundStyle(KtTheme.green)
+                                                )
+                                        }
+
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            HStack(spacing: 4) {
+                                                Text(user.displayName)
+                                                    .font(.headline.weight(.bold))
+                                                if user.verifiedSeller == true {
+                                                    Image(systemName: "checkmark.seal.fill")
+                                                        .foregroundStyle(KtTheme.blueVerified)
+                                                        .font(.subheadline)
+                                                }
+                                            }
+                                            if let un = user.username, !un.isEmpty {
+                                                Text("@\(un)")
+                                                    .font(.caption)
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                            HStack(spacing: 6) {
+                                                if user.verifiedPhone == true {
+                                                    Text("✓ Telefon")
+                                                        .font(.system(size: 10, weight: .bold))
+                                                        .padding(.horizontal, 7)
+                                                        .padding(.vertical, 3)
+                                                        .background(KtTheme.greenSoft)
+                                                        .foregroundStyle(KtTheme.green)
+                                                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                                                }
+                                                if user.isBusiness == true {
+                                                    Text("✓ PIB Firma")
+                                                        .font(.system(size: 10, weight: .bold))
+                                                        .padding(.horizontal, 7)
+                                                        .padding(.vertical, 3)
+                                                        .background(Color.blue.opacity(0.12))
+                                                        .foregroundStyle(KtTheme.blueVerified)
+                                                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                                                }
+                                                if let rc = user.ratingCount, rc > 0 {
+                                                    Text(String(format: "★ %.1f (%d)", user.ratingAvg ?? 0, rc))
+                                                        .font(.system(size: 10, weight: .bold))
+                                                        .padding(.horizontal, 7)
+                                                        .padding(.vertical, 3)
+                                                        .background(KtTheme.yellow.opacity(0.25))
+                                                        .foregroundStyle(KtTheme.yellowText)
+                                                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Kontakt blok
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        if let phone = user.phoneDisplay ?? user.phone, !phone.isEmpty {
+                                            Label(phone, systemImage: "phone")
+                                        }
+                                        if let email = user.email, !email.isEmpty {
+                                            Label(email, systemImage: "envelope")
+                                        }
+                                        if let loc = user.location, !loc.isEmpty {
+                                            Label(loc, systemImage: "mappin.and.ellipse")
+                                        }
+                                    }
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(10)
+                                    .background(KtTheme.background)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+
+                                    // 4 mini kartice statistike
+                                    HStack(spacing: 8) {
+                                        StatBox(value: "\(user.adsActive ?? 0)", label: "Aktivnih", color: KtTheme.green)
+                                        StatBox(value: "\(user.totalViews ?? 0)", label: "Pregleda", color: .primary)
+                                        StatBox(value: "\(appState.favoritesCount)", label: "Omiljenih", color: .red)
+                                        StatBox(value: "\(user.credits ?? 0) din", label: "Krediti", color: .orange)
+                                    }
+                                }
+                                .padding(12)
+                                .background(KtTheme.cardBackground)
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: 16))
+                            .overlay(RoundedRectangle(cornerRadius: 16).stroke(KtTheme.border))
+
+                            // Žuta Krediti kartica
                             NavigationLink {
-                                NotificationsView()
+                                WalletView()
                             } label: {
-                                Label("Obaveštenja", systemImage: "bell")
+                                HStack(spacing: 12) {
+                                    RoundedRectangle(cornerRadius: 10)
+                                        .fill(KtTheme.yellow)
+                                        .frame(width: 40, height: 40)
+                                        .overlay(Image(systemName: "wallet.pass.fill").foregroundStyle(KtTheme.yellowText))
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Krediti i TOP isticanje")
+                                            .font(.subheadline.weight(.bold))
+                                            .foregroundStyle(.primary)
+                                        Text("Stanje: \(user.credits ?? 0) din · Dopuni kredit ili istakni oglase")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .padding(12)
+                                .background(KtTheme.yellow.opacity(0.18))
+                                .clipShape(RoundedRectangle(cornerRadius: 14))
+                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(KtTheme.yellow.opacity(0.6)))
                             }
+                            .buttonStyle(.plain)
 
-                            NavigationLink {
-                                SavedSearchesView()
-                            } label: {
-                                Label("Sačuvane pretrage", systemImage: "bookmark")
-                            }
+                            // MOJA PRODAJA I IZLOG
+                            Text("MOJA PRODAJA I IZLOG")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.secondary)
+                                .padding(.top, 4)
 
-                            NavigationLink {
-                                PriceEstimateView()
-                            } label: {
-                                Label("Procena cene telefona", systemImage: "chart.line.uptrend.xyaxis")
-                            }
+                            VStack(spacing: 0) {
+                                NavigationLink {
+                                    MyAdsView()
+                                } label: {
+                                    AccountMenuRow(icon: "archivebox.fill", title: "Moji oglasi", subtitle: "\(user.adsActive ?? 0) aktivnih · \(user.adsSold ?? 0) prodatih · pretraga i izmena")
+                                }
+                                Divider().padding(.leading, 56)
 
-                            NavigationLink {
-                                ProfileSettingsView()
-                            } label: {
-                                Label("Podešavanja profila", systemImage: "gearshape")
-                            }
-                        }
+                                NavigationLink {
+                                    ShopView(sellerId: user.id, slug: user.shopSlug, initialTitle: user.displayName)
+                                } label: {
+                                    AccountMenuRow(icon: "storefront.fill", title: "Moj izlog", subtitle: "Pogledaj svoju radnju na KupiTelefon")
+                                }
+                                Divider().padding(.leading, 56)
 
-                        Section("Statistika") {
-                            HStack {
-                                Text("Aktivni oglasi")
-                                Spacer()
-                                Text("\(user.adsActive ?? 0)")
-                                    .fontWeight(.semibold)
-                            }
-                            HStack {
-                                Text("Prodati oglasi")
-                                Spacer()
-                                Text("\(user.adsSold ?? 0)")
-                                    .fontWeight(.semibold)
-                            }
-                        }
+                                if let shopUrlStr = user.shopUrl, !shopUrlStr.isEmpty, let shopUrl = URL(string: shopUrlStr) {
+                                    ShareLink(item: shopUrl) {
+                                        AccountMenuRow(icon: "square.and.arrow.up", title: "Podeli link mog izloga", subtitle: shopUrlStr.replacingOccurrences(of: "https://", with: ""))
+                                    }
+                                    Divider().padding(.leading, 56)
+                                }
 
-                        Section {
+                                NavigationLink {
+                                    ProfileSettingsView()
+                                } label: {
+                                    AccountMenuRow(icon: "pencil", title: "Izmeni profil i opis izloga", subtitle: "Ime, naziv radnje, grad, telefon i lozinka")
+                                }
+                            }
+                            .background(KtTheme.cardBackground)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(KtTheme.border))
+
+                            // AKTIVNOST I KOMUNIKACIJA
+                            Text("AKTIVNOST I KOMUNIKACIJA")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.secondary)
+                                .padding(.top, 4)
+
+                            VStack(spacing: 0) {
+                                NavigationLink {
+                                    MessagesView()
+                                } label: {
+                                    AccountMenuRow(icon: "bubble.left.and.bubble.right.fill", title: "Poruke", subtitle: "Razgovori sa kupcima i prodavcima")
+                                }
+                                Divider().padding(.leading, 56)
+
+                                NavigationLink {
+                                    SavedSearchesView()
+                                } label: {
+                                    AccountMenuRow(icon: "bookmark.fill", title: "Sačuvane pretrage", subtitle: "Alarmi za nove oglase po filterima")
+                                }
+                                Divider().padding(.leading, 56)
+
+                                NavigationLink {
+                                    NotificationsView()
+                                } label: {
+                                    AccountMenuRow(icon: "bell.fill", title: "Obaveštenja", subtitle: appState.unreadNotifications > 0 ? "\(appState.unreadNotifications) nepročitanih" : "Istorija i podešavanja alarma")
+                                }
+                                Divider().padding(.leading, 56)
+
+                                NavigationLink {
+                                    ImeiCheckView()
+                                } label: {
+                                    AccountMenuRow(icon: "barcode.viewfinder", title: "Provera IMEI broja", subtitle: "Proveri model, FMI, Blacklist i mrežu")
+                                }
+                                Divider().padding(.leading, 56)
+
+                                NavigationLink {
+                                    PriceEstimateView()
+                                } label: {
+                                    AccountMenuRow(icon: "chart.line.uptrend.xyaxis", title: "Procena cene telefona", subtitle: "Proveri tržišnu vrednost uređaja")
+                                }
+                                Divider().padding(.leading, 56)
+
+                                NavigationLink {
+                                    SupportChatView()
+                                } label: {
+                                    AccountMenuRow(icon: "headphones", title: "Podrška (Live Chat)", subtitle: "Razgovor sa administratorom")
+                                }
+                            }
+                            .background(KtTheme.cardBackground)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(KtTheme.border))
+
                             Button(role: .destructive) {
                                 Task { await appState.logout() }
                             } label: {
                                 Text("Odjavi se")
+                                    .font(.subheadline.weight(.bold))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 12)
+                                    .background(KtTheme.cardBackground)
+                                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.red.opacity(0.3)))
                             }
+                            .padding(.top, 4)
                         }
+                        .padding(14)
+                    }
+                    .background(KtTheme.background)
+                    .refreshable {
+                        await appState.refreshSession()
                     }
                 } else {
                     ScrollView {
@@ -165,8 +325,7 @@ struct AccountView: View {
                                     if isSubmitting {
                                         ProgressView().tint(.white)
                                     } else {
-                                        Text("Prijavi se")
-                                            .fontWeight(.bold)
+                                        Text("Prijavi se").fontWeight(.bold)
                                     }
                                 }
                                 .frame(maxWidth: .infinity)
@@ -216,7 +375,7 @@ struct AccountView: View {
                     .background(KtTheme.background)
                 }
             }
-            .navigationTitle("Nalog")
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 
@@ -225,14 +384,66 @@ struct AccountView: View {
         errorMessage = nil
         defer { isSubmitting = false }
         do {
-            let res = try await APIClient.shared.login(
+            _ = try await APIClient.shared.login(
                 identity: identity.trimmingCharacters(in: .whitespacesAndNewlines),
                 password: password
             )
-            appState.user = res.user
             password = ""
+            await appState.refreshSession()
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+}
+
+private struct StatBox: View {
+    let value: String
+    let label: String
+    let color: Color
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(value)
+                .font(.caption.weight(.heavy))
+                .foregroundStyle(color)
+                .lineLimit(1)
+            Text(label)
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .background(KtTheme.background)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+private struct AccountMenuRow: View {
+    let icon: String
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 10)
+                .fill(KtTheme.greenSoft)
+                .frame(width: 36, height: 36)
+                .overlay(Image(systemName: icon).font(.subheadline).foregroundStyle(KtTheme.green))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.primary)
+                Text(subtitle)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 11)
     }
 }

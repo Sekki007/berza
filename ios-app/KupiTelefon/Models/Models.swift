@@ -7,6 +7,7 @@ struct AuthUser: Codable, Identifiable, Equatable {
     let fullName: String?
     let shopName: String?
     let shopSlug: String?
+    let shopUrl: String?
     let logoUrl: String?
     let phone: String?
     let phoneDisplay: String?
@@ -21,12 +22,17 @@ struct AuthUser: Codable, Identifiable, Equatable {
     let adsTotal: Int?
     let adsActive: Int?
     let adsSold: Int?
+    let totalViews: Int?
+    let ratingAvg: Double?
+    let ratingCount: Int?
+    let memberSince: String?
 
     enum CodingKeys: String, CodingKey {
         case id, username, name, phone, email, location, credits
         case fullName = "full_name"
         case shopName = "shop_name"
         case shopSlug = "shop_slug"
+        case shopUrl = "shop_url"
         case logoUrl = "logo_url"
         case phoneDisplay = "phone_display"
         case isAdmin = "is_admin"
@@ -37,6 +43,10 @@ struct AuthUser: Codable, Identifiable, Equatable {
         case adsTotal = "ads_total"
         case adsActive = "ads_active"
         case adsSold = "ads_sold"
+        case totalViews = "total_views"
+        case ratingAvg = "rating_avg"
+        case ratingCount = "rating_count"
+        case memberSince = "member_since"
     }
 
     var displayName: String {
@@ -89,9 +99,11 @@ struct AdCard: Codable, Identifiable, Hashable {
     let description: String?
     let imagesUrls: [String]?
     let contactPhone: String?
+    let priceRaw: Int?
+    let currency: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, title, price, location, brand, model, storage, image, url, views, relative, favorite, description
+        case id, title, price, location, brand, model, storage, image, url, views, relative, favorite, description, currency
         case priceNote = "price_note"
         case conditionState = "condition_state"
         case batteryHealth = "battery_health"
@@ -104,6 +116,7 @@ struct AdCard: Codable, Identifiable, Hashable {
         case sellerVerified = "seller_verified"
         case imagesUrls = "images_urls"
         case contactPhone = "contact_phone"
+        case priceRaw = "price_raw"
     }
 
     var safeTitle: String { title ?? "Oglas" }

@@ -3,8 +3,10 @@ import SwiftUI
 struct AdsListView: View {
     @EnvironmentObject private var appState: AppState
     @State private var ads: [AdCard] = []
+    @State private var totalCount = 0
     @State private var query = ""
     @State private var adType = ""
+    @State private var equipmentGroup = ""
     @State private var listingType = ""
     @State private var brand = ""
     @State private var location = ""
@@ -13,6 +15,7 @@ struct AdsListView: View {
     @State private var maxPrice = ""
     @State private var minBattery = ""
     @State private var sort = "newest"
+    @State private var isGrid = false
 
     @State private var showFilterSheet = false
     @State private var page = 1
@@ -21,48 +24,96 @@ struct AdsListView: View {
     @State private var isLoadingMore = false
     @State private var errorMessage: String?
 
-    private let quickChips: [(label: String, type: String, listing: String)] = [
+    private let categoryChips: [(label: String, type: String, eqGroup: String)] = [
         ("Sve", "", ""),
         ("Telefoni", "telefon", ""),
-        ("Delovi", "delovi", ""),
-        ("Servis", "servis", ""),
-        ("Prodaja", "", "sell"),
-        ("Zamena", "", "swap"),
-        ("Otkup", "", "buy")
+        ("Delovi", "delovi", "delovi"),
+        ("Oprema", "delovi", "oprema"),
+        ("Servis", "servis", "")
     ]
 
+    private let sorts: [(label: String, value: String)] = [
+        ("Najnovije", "newest"),
+        ("Najjeftinije", "price_asc"),
+        ("Najskuplje", "price_desc"),
+        ("Najgledanije", "views_desc")
+    ]
+
+    private var sortLabel: String {
+        sorts.first(where: { $0.value == sort })?.label ?? "Najnovije"
+    }
+
     private var activeFilterCount: Int {
-        [brand, location, condition, minBattery].filter { !$0.isEmpty }.count
+        [brand, location, condition, minBattery, listingType].filter { !$0.isEmpty }.count
         + ((!minPrice.isEmpty || !maxPrice.isEmpty) ? 1 : 0)
-        + (sort != "newest" ? 1 : 0)
     }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                // Top KupiTelefon Bar (isti kao Android)
+                HStack(spacing: 8) {
+                    ZStack {
+                        Circle()
+                            .fill(KtTheme.green)
+                            .frame(width: 28, height: 28)
+                        Text("KT")
+                            .font(.caption.weight(.black))
+                            .foregroundStyle(.white)
+                    }
+                    Text("KupiTelefon")
+                        .font(.title3.weight(.heavy))
+                        .foregroundStyle(KtTheme.green)
+                    Spacer()
+                    if totalCount > 0 {
+                        Text("\(totalCount) oglasa")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 8)
+                .padding(.bottom, 8)
+                .background(KtTheme.cardBackground)
+
+                // Stalno vidljiv Search Bar (isti kao Android)
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(.secondary)
+                    TextField("Pretraži telefon, model, grad ili servis...", text: $query)
+                        .submitLabel(.search)
+                        .onSubmit {
+                            Task { await loadAds(reset: true) }
+                        }
+                        .onChange(of: query) { val in
+                            if val.isEmpty { Task { await loadAds(reset: true) } }
+                        }
+                    if !query.isEmpty {
+                        Button {
+                            query = ""
+                            Task { await loadAds(reset: true) }
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(KtTheme.background)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .padding(.horizontal, 14)
+                .padding(.bottom, 8)
+                .background(KtTheme.cardBackground)
+
+                // Kategorije (Sve, Telefoni, Delovi, Oprema, Servis)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        Button {
-                            showFilterSheet = true
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "slider.horizontal.3")
-                                Text(activeFilterCount > 0 ? "Filteri (\(activeFilterCount))" : "Filteri")
-                            }
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 7)
-                            .background(activeFilterCount > 0 ? KtTheme.greenSoft : KtTheme.cardBackground)
-                            .foregroundStyle(activeFilterCount > 0 ? KtTheme.green : .primary)
-                            .clipShape(Capsule())
-                            .overlay(Capsule().stroke(activeFilterCount > 0 ? KtTheme.green : KtTheme.border))
-                        }
-
-                        ForEach(quickChips, id: \.label) { chip in
-                            let selected = adType == chip.type && listingType == chip.listing
+                        ForEach(categoryChips, id: \.label) { chip in
+                            let selected = adType == chip.type && equipmentGroup == chip.eqGroup
                             Button {
                                 adType = chip.type
-                                listingType = chip.listing
+                                equipmentGroup = chip.eqGroup
                                 Task { await loadAds(reset: true) }
                             } label: {
                                 Text(chip.label)
@@ -77,8 +128,81 @@ struct AdsListView: View {
                         }
                     }
                     .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
+                    .padding(.vertical, 6)
                 }
+                .background(KtTheme.cardBackground)
+
+                Divider()
+
+                // Red: Filteri | Najnovije v | List / Grid toggle
+                HStack(spacing: 8) {
+                    Button {
+                        showFilterSheet = true
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "slider.horizontal.3")
+                            Text(activeFilterCount > 0 ? "Filteri (\(activeFilterCount))" : "Filteri")
+                        }
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 8)
+                        .background(activeFilterCount > 0 ? KtTheme.greenSoft : KtTheme.cardBackground)
+                        .foregroundStyle(activeFilterCount > 0 ? KtTheme.green : .primary)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(activeFilterCount > 0 ? KtTheme.green : KtTheme.border))
+                    }
+
+                    Menu {
+                        ForEach(sorts, id: \.value) { item in
+                            Button {
+                                sort = item.value
+                                Task { await loadAds(reset: true) }
+                            } label: {
+                                HStack {
+                                    Text(item.label)
+                                    if sort == item.value { Image(systemName: "checkmark") }
+                                }
+                            }
+                        }
+                    } label: {
+                        HStack {
+                            Text("\(sortLabel) ▾")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                            Spacer()
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(KtTheme.cardBackground)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(KtTheme.border))
+                    }
+
+                    HStack(spacing: 0) {
+                        Button {
+                            isGrid = false
+                        } label: {
+                            Image(systemName: "list.bullet")
+                                .font(.caption.weight(.bold))
+                                .frame(width: 34, height: 32)
+                                .background(!isGrid ? KtTheme.green : KtTheme.cardBackground)
+                                .foregroundStyle(!isGrid ? .white : .primary)
+                        }
+                        Button {
+                            isGrid = true
+                        } label: {
+                            Image(systemName: "square.grid.2x2")
+                                .font(.caption.weight(.bold))
+                                .frame(width: 34, height: 32)
+                                .background(isGrid ? KtTheme.green : KtTheme.cardBackground)
+                                .foregroundStyle(isGrid ? .white : .primary)
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(KtTheme.border))
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
                 .background(KtTheme.background)
 
                 Group {
@@ -118,33 +242,45 @@ struct AdsListView: View {
                         .padding()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
-                        List {
-                            ForEach(ads) { ad in
-                                NavigationLink(value: ad) {
-                                    AdRowCard(ad: ad)
-                                }
-                                .listRowInsets(EdgeInsets(top: 6, leading: 14, bottom: 6, trailing: 14))
-                                .listRowSeparator(.hidden)
-                                .listRowBackground(Color.clear)
-                                .onAppear {
-                                    if ad.id == ads.last?.id && hasMore && !isLoadingMore {
-                                        Task { await loadAds(reset: false) }
+                        ScrollView {
+                            if isGrid {
+                                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                                    ForEach(ads) { ad in
+                                        NavigationLink(value: ad) {
+                                            AdGridCard(ad: ad)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .onAppear {
+                                            if ad.id == ads.last?.id && hasMore && !isLoadingMore {
+                                                Task { await loadAds(reset: false) }
+                                            }
+                                        }
                                     }
                                 }
+                                .padding(.horizontal, 14)
+                                .padding(.bottom, 16)
+                            } else {
+                                LazyVStack(spacing: 8) {
+                                    ForEach(ads) { ad in
+                                        NavigationLink(value: ad) {
+                                            AdRowCard(ad: ad)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .onAppear {
+                                            if ad.id == ads.last?.id && hasMore && !isLoadingMore {
+                                                Task { await loadAds(reset: false) }
+                                            }
+                                        }
+                                    }
+                                }
+                                .padding(.horizontal, 14)
+                                .padding(.bottom, 16)
                             }
 
                             if isLoadingMore {
-                                HStack {
-                                    Spacer()
-                                    ProgressView()
-                                    Spacer()
-                                }
-                                .listRowSeparator(.hidden)
-                                .listRowBackground(Color.clear)
+                                ProgressView().padding()
                             }
                         }
-                        .listStyle(.plain)
-                        .background(KtTheme.background)
                         .refreshable {
                             await loadAds(reset: true)
                         }
@@ -152,22 +288,13 @@ struct AdsListView: View {
                 }
             }
             .background(KtTheme.background)
-            .navigationTitle("KupiTelefon")
-            .searchable(text: $query, prompt: "Pretraži telefone, modele, grad…")
-            .onSubmit(of: .search) {
-                Task { await loadAds(reset: true) }
-            }
-            .onChange(of: query) { newValue in
-                if newValue.isEmpty {
-                    Task { await loadAds(reset: true) }
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showFilterSheet) {
                 FeedFilterSheet(
                     isLoggedIn: appState.user != nil,
                     query: query,
                     adType: adType,
-                    listingType: listingType,
+                    listingType: $listingType,
                     brand: $brand,
                     location: $location,
                     condition: $condition,
@@ -194,6 +321,7 @@ struct AdsListView: View {
     }
 
     private func resetFilters() {
+        listingType = ""
         brand = ""
         location = ""
         condition = ""
@@ -227,6 +355,7 @@ struct AdsListView: View {
                 minBattery: minBattery.isEmpty ? nil : minBattery,
                 sort: sort
             )
+            totalCount = res.total ?? totalCount
             let incoming = res.items ?? []
             if reset {
                 ads = incoming
@@ -250,7 +379,7 @@ private struct FeedFilterSheet: View {
     let isLoggedIn: Bool
     let query: String
     let adType: String
-    let listingType: String
+    @Binding var listingType: String
     @Binding var brand: String
     @Binding var location: String
     @Binding var condition: String
@@ -266,22 +395,23 @@ private struct FeedFilterSheet: View {
 
     private let brands = ["", "Apple", "Samsung", "Xiaomi", "Huawei", "Google", "OnePlus", "Honor", "Realme"]
     private let conditions = ["", "Novo", "Kao novo", "Polovno", "Oštećeno/Za delove"]
-    private let sorts: [(label: String, value: String)] = [
-        ("Najnoviji", "newest"),
-        ("Najjeftiniji", "price_asc"),
-        ("Najskuplji", "price_desc"),
-        ("Najgledaniji", "views_desc")
+    private let listings: [(label: String, value: String)] = [
+        ("Sve", ""),
+        ("Prodaja", "sell"),
+        ("Zamena", "swap"),
+        ("Otkup", "buy")
     ]
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Sortiranje") {
-                    Picker("Sortiraj", selection: $sort) {
-                        ForEach(sorts, id: \.value) { s in
-                            Text(s.label).tag(s.value)
+                Section("Tip oglasa") {
+                    Picker("Tip", selection: $listingType) {
+                        ForEach(listings, id: \.value) { l in
+                            Text(l.label).tag(l.value)
                         }
                     }
+                    .pickerStyle(.segmented)
                 }
 
                 Section("Uređaj i lokacija") {
@@ -361,91 +491,137 @@ private struct FeedFilterSheet: View {
 
 struct AdRowCard: View {
     let ad: AdCard
+    @State private var isFav: Bool?
+
+    private var rsdApproxText: String? {
+        guard (ad.currency ?? "eur").lowercased() == "eur",
+              let raw = ad.priceRaw, raw > 0 else { return nil }
+        let rsd = Int(Double(raw) * 117.648)
+        let f = NumberFormatter()
+        f.numberStyle = .decimal
+        f.groupingSeparator = "."
+        return "≈ \(f.string(from: NSNumber(value: rsd)) ?? "\(rsd)") din"
+    }
 
     var body: some View {
         HStack(spacing: 12) {
-            AsyncImage(url: ad.primaryImageURL) { phase in
-                switch phase {
-                case .success(let image):
-                    image
-                        .resizable()
-                        .scaledToFill()
-                default:
-                    ZStack {
-                        Color.gray.opacity(0.12)
-                        Image(systemName: "iphone")
-                            .foregroundStyle(.secondary)
+            ZStack(alignment: .bottomTrailing) {
+                AsyncImage(url: ad.primaryImageURL) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image.resizable().scaledToFill()
+                    default:
+                        ZStack {
+                            Color.gray.opacity(0.12)
+                            Image(systemName: "iphone").foregroundStyle(.secondary)
+                        }
                     }
                 }
+                .frame(width: 96, height: 96)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                if let count = ad.photoCount, count > 1 {
+                    HStack(spacing: 3) {
+                        Image(systemName: "photo")
+                            .font(.system(size: 9))
+                        Text("\(count)")
+                            .font(.system(size: 10, weight: .bold))
+                    }
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color.black.opacity(0.68))
+                    .foregroundStyle(.white)
+                    .clipShape(Capsule())
+                    .padding(5)
+                }
             }
-            .frame(width: 98, height: 104)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
 
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .top, spacing: 6) {
                     Text(ad.safeTitle)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.subheadline.weight(.bold))
                         .lineLimit(2)
                         .foregroundStyle(.primary)
                     Spacer(minLength: 0)
+                    Button {
+                        Task {
+                            if let res = try? await APIClient.shared.toggleFavorite(adId: ad.id), res.ok == true {
+                                isFav = res.isFavorited ?? !(isFav ?? (ad.favorite ?? false))
+                            }
+                        }
+                    } label: {
+                        let fav = isFav ?? (ad.favorite ?? false)
+                        Image(systemName: fav ? "heart.fill" : "heart")
+                            .font(.subheadline)
+                            .foregroundStyle(fav ? .red : .secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                HStack(spacing: 4) {
+                    if !ad.safeLocation.isEmpty {
+                        Text(ad.safeLocation)
+                    }
+                    if !ad.safeLocation.isEmpty, let seller = ad.sellerName, !seller.isEmpty {
+                        Text("·")
+                    }
+                    if let seller = ad.sellerName, !seller.isEmpty {
+                        Text(seller)
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+
+                HStack(spacing: 6) {
+                    if let views = ad.views, views > 0 {
+                        Label("\(views)", systemImage: "eye")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    if let rel = ad.relative, !rel.isEmpty {
+                        Label(rel, systemImage: "clock")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    if let bat = ad.batteryHealth, bat > 0 {
+                        let good = bat >= 85
+                        Text("BH \(bat)%")
+                            .font(.system(size: 10, weight: .bold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(good ? KtTheme.greenSoft : Color.yellow.opacity(0.2))
+                            .foregroundStyle(good ? KtTheme.green : KtTheme.yellowText)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                    } else if let cond = ad.conditionState, !cond.isEmpty {
+                        Text(cond)
+                            .font(.system(size: 10, weight: .semibold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(cond.lowercased().contains("novo") ? KtTheme.greenSoft : Color.gray.opacity(0.14))
+                            .foregroundStyle(cond.lowercased().contains("novo") ? KtTheme.green : .secondary)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                    }
+                }
+
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(ad.safePrice)
+                        .font(.headline.weight(.heavy))
+                        .foregroundStyle(KtTheme.green)
+                    if let approx = rsdApproxText {
+                        Text(approx)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
                     if ad.isTop == true {
                         Text("TOP")
-                            .font(.caption2.weight(.heavy))
+                            .font(.system(size: 10, weight: .black))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(KtTheme.yellow)
                             .foregroundStyle(KtTheme.yellowText)
                             .clipShape(Capsule())
-                    }
-                }
-
-                HStack(spacing: 5) {
-                    if let storage = ad.storage, !storage.isEmpty {
-                        Text(storage)
-                            .font(.caption2.weight(.semibold))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.gray.opacity(0.14))
-                            .clipShape(Capsule())
-                    }
-                    if let bat = ad.batteryHealth, bat > 0 {
-                        Text("\(bat)% bat")
-                            .font(.caption2.weight(.semibold))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(KtTheme.greenSoft)
-                            .foregroundStyle(KtTheme.green)
-                            .clipShape(Capsule())
-                    }
-                    if let cond = ad.conditionState, !cond.isEmpty {
-                        Text(cond)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                }
-
-                Text(ad.safePrice)
-                    .font(.headline.weight(.heavy))
-                    .foregroundStyle(KtTheme.green)
-
-                HStack(spacing: 6) {
-                    if !ad.safeLocation.isEmpty {
-                        Label(ad.safeLocation, systemImage: "mappin.and.ellipse")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                    if ad.sellerVerified == true {
-                        Image(systemName: "checkmark.seal.fill")
-                            .font(.caption2)
-                            .foregroundStyle(KtTheme.blueVerified)
-                    }
-                    Spacer()
-                    if let rel = ad.relative, !rel.isEmpty {
-                        Text(rel)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
                     }
                 }
             }
@@ -455,7 +631,61 @@ struct AdRowCard: View {
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .overlay(
             RoundedRectangle(cornerRadius: 14)
-                .stroke(ad.isTop == true ? KtTheme.yellow.opacity(0.6) : KtTheme.border, lineWidth: 1)
+                .stroke(ad.isTop == true ? KtTheme.yellow.opacity(0.7) : KtTheme.border, lineWidth: 1)
         )
+    }
+}
+
+struct AdGridCard: View {
+    let ad: AdCard
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ZStack(alignment: .bottomTrailing) {
+                AsyncImage(url: ad.primaryImageURL) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image.resizable().scaledToFill()
+                    default:
+                        ZStack {
+                            Color.gray.opacity(0.12)
+                            Image(systemName: "iphone").foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .frame(height: 130)
+                .frame(maxWidth: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+
+                if let count = ad.photoCount, count > 1 {
+                    Text("\(count)")
+                        .font(.system(size: 10, weight: .bold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.black.opacity(0.68))
+                        .foregroundStyle(.white)
+                        .clipShape(Capsule())
+                        .padding(6)
+                }
+            }
+
+            Text(ad.safeTitle)
+                .font(.caption.weight(.bold))
+                .lineLimit(2)
+                .foregroundStyle(.primary)
+
+            Text(ad.safePrice)
+                .font(.subheadline.weight(.heavy))
+                .foregroundStyle(KtTheme.green)
+
+            Text(ad.safeLocation)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .padding(8)
+        .background(KtTheme.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(KtTheme.border, lineWidth: 1))
     }
 }
