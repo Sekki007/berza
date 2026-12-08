@@ -158,12 +158,12 @@ if (!empty($formErrors['images'])) {
 }
 
 $step1Label = match ($currentUiType) {
-    'delovi' => 'Deo i model',
-    'oprema' => 'Oprema i model',
-    'servis' => 'Usluga i brendovi',
+    'delovi' => 'Deo',
+    'oprema' => 'Oprema',
+    'servis' => 'Usluga',
     default => 'Uređaj',
 };
-$step2Label = $currentUiType === 'delovi' ? 'Kvalitet i slike' : 'Fotografije';
+$step2Label = $currentUiType === 'delovi' ? 'Detalji' : 'Slike';
 $descHintText = match ($currentUiType) {
     'delovi' => 'Predlog se sklapa iz vrste dela, klase, kompatibilnih modela, stanja i opcija ugradnje/slanja.',
     'oprema' => 'Predlog se sklapa iz vrste opreme, kompatibilnih modela, originalnosti, stanja i grada.',
@@ -183,12 +183,10 @@ $chosenCatLabel = match ($currentUiType) {
     'servis' => 'Servis',
     default => 'Telefon',
 };
-$chosenCatIcon = match ($currentUiType) {
-    'delovi' => '⚙️',
-    'oprema' => '🎧',
-    'servis' => '🔧',
-    default => '📱',
-};
+$partsCondNow = $currentType === 'delovi' ? trim((string)($ad['condition_state'] ?? 'Novo')) : 'Novo';
+if ($partsCondNow === '' || !in_array($partsCondNow, $schema['parts_conditions'] ?? ['Novo', 'Skinuto (Pulled)', 'Reparirano', 'Polovno'], true)) {
+    $partsCondNow = 'Novo';
+}
 ?>
 <div class="main-wrap">
     <main class="content ad-form-page ad-form-page--v2 ad-form-page--wizard">
@@ -237,7 +235,7 @@ $chosenCatIcon = match ($currentUiType) {
                             <li class="<?= $initialWizardStep === 3 ? 'is-active' : '' ?>" data-wizard-tab-item="3">
                                 <button type="button" class="ad-progress-btn" data-wizard-go="3" role="tab" aria-selected="<?= $initialWizardStep === 3 ? 'true' : 'false' ?>">
                                     <span class="ad-progress-num">3</span>
-                                    <span class="ad-progress-label">Cena i objava</span>
+                                    <span class="ad-progress-label">Cena</span>
                                 </button>
                             </li>
                         </ol>
@@ -251,7 +249,7 @@ $chosenCatIcon = match ($currentUiType) {
                     <div class="ad-chosen-cat-bar" data-chosen-category-bar <?= $categoryChosen ? '' : 'hidden' ?>>
                         <div class="ad-chosen-cat-info">
                             <span class="ad-chosen-cat-muted">Kategorija:</span>
-                            <strong data-chosen-cat-text><?= h($chosenCatIcon . ' ' . $chosenCatLabel) ?></strong>
+                            <strong data-chosen-cat-text><?= h($chosenCatLabel) ?></strong>
                         </div>
                         <button type="button" class="linkish" data-change-category-btn>Promeni kategoriju</button>
                     </div>
@@ -262,25 +260,33 @@ $chosenCatIcon = match ($currentUiType) {
                         <div class="ad-type-tiles ad-type-tiles--four" role="radiogroup" aria-label="Kategorija">
                             <label class="ad-type-tile <?= $categoryChosen && $currentUiType === 'telefon' ? 'is-on' : '' ?>">
                                 <input data-form-type type="radio" name="ad_type" value="telefon" <?= $categoryChosen && $currentUiType === 'telefon' ? 'checked' : '' ?>>
-                                <span class="ad-type-tile-icon" aria-hidden="true">📱</span>
+                                <span class="ad-type-tile-icon ad-type-tile-icon--phone" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/></svg>
+                                </span>
                                 <strong>Telefon</strong>
                                 <small>Telefoni, tableti, satovi</small>
                             </label>
                             <label class="ad-type-tile <?= $categoryChosen && $currentUiType === 'delovi' ? 'is-on is-parts' : '' ?>">
                                 <input data-form-type data-parts-bucket-opt="parts" type="radio" name="ad_type" value="delovi" <?= $categoryChosen && $currentUiType === 'delovi' ? 'checked' : '' ?>>
-                                <span class="ad-type-tile-icon" aria-hidden="true">⚙️</span>
+                                <span class="ad-type-tile-icon ad-type-tile-icon--parts" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
+                                </span>
                                 <strong>Delovi</strong>
-                                <small>Ekrani, baterije, ploče…</small>
+                                <small>Ekrani, baterije, ploče</small>
                             </label>
                             <label class="ad-type-tile <?= $categoryChosen && $currentUiType === 'oprema' ? 'is-on is-oprema' : '' ?>">
                                 <input data-form-type data-parts-bucket-opt="oprema" type="radio" name="ad_type" value="delovi" <?= $categoryChosen && $currentUiType === 'oprema' ? 'checked' : '' ?>>
-                                <span class="ad-type-tile-icon" aria-hidden="true">🎧</span>
+                                <span class="ad-type-tile-icon ad-type-tile-icon--oprema" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13a8 8 0 0 1 16 0"/><rect x="3" y="13" width="4" height="7" rx="1.5"/><rect x="17" y="13" width="4" height="7" rx="1.5"/></svg>
+                                </span>
                                 <strong>Oprema</strong>
-                                <small>Maske, punjači, stakla…</small>
+                                <small>Maske, punjači, stakla</small>
                             </label>
                             <label class="ad-type-tile <?= $categoryChosen && $currentUiType === 'servis' ? 'is-on is-service' : '' ?><?= !$allowServiceType ? ' is-locked' : '' ?>">
                                 <input data-form-type type="radio" name="ad_type" value="servis" <?= $categoryChosen && $currentUiType === 'servis' ? 'checked' : '' ?> <?= !$allowServiceType ? 'disabled' : '' ?>>
-                                <span class="ad-type-tile-icon" aria-hidden="true">🔧</span>
+                                <span class="ad-type-tile-icon ad-type-tile-icon--service" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-5.6 5.6a1.6 1.6 0 0 0 2.3 2.3l5.6-5.6a4 4 0 0 0 5.4-5.4l-2.3 2.3-2.3-2.3 2.3-2.3z"/></svg>
+                                </span>
                                 <strong>Servis</strong>
                                 <small><?= $allowServiceType ? 'Popravke i usluge' : 'Verifikovani servisi' ?></small>
                             </label>
@@ -641,8 +647,8 @@ $chosenCatIcon = match ($currentUiType) {
                                 <label>Stanje dela</label>
                                 <div class="chip-grid">
                                     <?php foreach (($schema['parts_conditions'] ?? ['Novo', 'Skinuto (Pulled)', 'Reparirano', 'Polovno']) as $st): ?>
-                                        <label class="chip-option <?= ($ad['condition_state'] ?? 'Novo') === $st ? 'is-on' : '' ?>">
-                                            <input type="radio" name="condition_state_parts" value="<?= h($st) ?>" data-cond-parts data-cond-bucket="parts" <?= ($ad['condition_state'] ?? 'Novo') === $st ? 'checked' : '' ?> <?= $currentUiType !== 'delovi' ? 'disabled' : '' ?>>
+                                        <label class="chip-option <?= $partsCondNow === $st ? 'is-on' : '' ?>">
+                                            <input type="radio" name="condition_state_parts" value="<?= h($st) ?>" data-cond-parts data-cond-bucket="parts" <?= $partsCondNow === $st ? 'checked' : '' ?> <?= $currentUiType !== 'delovi' ? 'disabled' : '' ?>>
                                             <span><?= h($st) ?></span>
                                         </label>
                                     <?php endforeach; ?>
@@ -671,7 +677,7 @@ $chosenCatIcon = match ($currentUiType) {
                                 <?php if (!empty($formErrors['images'])): ?><p class="field-error" role="alert"><?= h($formErrors['images']) ?></p><?php endif; ?>
                                 <p class="form-hint" style="margin-top:0;">
                                     <span data-phone-photo-hint <?= !$photosRequired ? 'hidden' : '' ?>>Za prodaju telefona obavezna je bar jedna. </span>
-                                    <span data-buy-photo-hint <?= $photosRequired ? 'hidden' : '' ?>>Za delove, opremu i „Tražim“ slike su opcione (1 jasna slika konektora/dela ubrzava prodaju). </span>
+                                    <span data-buy-photo-hint <?= $photosRequired ? 'hidden' : '' ?>>Fotografije su opcione (1 jasna slika ubrzava prodaju). </span>
                                     Do 20 — prva slika je naslovna.
                                 </p>
                                 <div class="photo-existing" data-photo-existing>

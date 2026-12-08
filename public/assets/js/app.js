@@ -300,8 +300,13 @@
         if (cat) cat.value = checkedInBucket.getAttribute('data-category-group') || 'other_parts';
         if (eq) eq.value = checkedInBucket.getAttribute('data-equipment-value') || '';
       }
+    }
+
+    syncPartsSpecGroup(form);
+
+    if (isDelovi) {
       const condInputs = form.querySelectorAll('[data-cond-parts][data-cond-bucket="' + bucket + '"]');
-      if (condInputs.length && !one('[data-cond-parts][data-cond-bucket="' + bucket + '"]:checked', form)) {
+      if (condInputs.length && !one('[data-cond-parts][data-cond-bucket="' + bucket + '"]:checked:not(:disabled)', form)) {
         condInputs[0].checked = true;
       }
       form.querySelectorAll('[data-cond-parts]').forEach(function (inp) {
@@ -309,8 +314,6 @@
         if (lab) lab.classList.toggle('is-on', !inp.disabled && inp.checked);
       });
     }
-
-    syncPartsSpecGroup(form);
 
     const step3Extras = one('[data-parts-step3-extras]', form);
     const isRealParts = isDelovi && bucket === 'parts';
@@ -336,13 +339,13 @@
     const locLabel = one('[data-location-label]', form);
 
     if (step1Label) {
-      step1Label.textContent = uiType === 'delovi' ? 'Deo i model' : (uiType === 'oprema' ? 'Oprema i model' : (uiType === 'servis' ? 'Usluga i brendovi' : 'Uređaj'));
+      step1Label.textContent = uiType === 'delovi' ? 'Deo' : (uiType === 'oprema' ? 'Oprema' : (uiType === 'servis' ? 'Usluga' : 'Uređaj'));
     }
     if (step2Label) {
-      step2Label.textContent = uiType === 'delovi' ? 'Kvalitet i slike' : 'Fotografije';
+      step2Label.textContent = uiType === 'delovi' ? 'Detalji' : 'Slike';
     }
     if (step1Next) {
-      step1Next.textContent = uiType === 'delovi' ? 'Dalje: Kvalitet i slike →' : 'Dalje: Fotografije →';
+      step1Next.textContent = uiType === 'delovi' ? 'Dalje: Detalji i slike →' : 'Dalje: Fotografije →';
     }
     if (descHint) {
       if (uiType === 'delovi') descHint.textContent = 'Predlog se sklapa iz vrste dela, klase, kompatibilnih modela, stanja i opcija ugradnje/slanja.';
@@ -383,12 +386,12 @@
     }
     if (barText) {
       const labelMap = {
-        telefon: '📱 Telefon',
-        delovi: '⚙️ Delovi',
-        oprema: '🎧 Oprema',
-        servis: '🔧 Servis'
+        telefon: 'Telefon',
+        delovi: 'Delovi',
+        oprema: 'Oprema',
+        servis: 'Servis'
       };
-      barText.textContent = labelMap[uiType] || '📱 Telefon';
+      barText.textContent = labelMap[uiType] || 'Telefon';
     }
   }
 
@@ -505,7 +508,7 @@
     const buyHint = one('[data-buy-photo-hint]', form);
     if (requiredMark) requiredMark.hidden = !(isPhone && !isBuy);
     if (hint) hint.hidden = !(isPhone && !isBuy);
-    if (buyHint) buyHint.hidden = !isBuy;
+    if (buyHint) buyHint.hidden = (isPhone && !isBuy);
     const priceLabel = one('[data-price-label]', form);
     if (priceLabel) {
       if (isBuy) priceLabel.textContent = 'Budžet do';
@@ -4076,9 +4079,13 @@
       draftTimer = setTimeout(saveDraft, 400);
       refreshTitlePreview();
     });
-    form.addEventListener('change', function () {
-      clearTimeout(draftTimer);
-      draftTimer = setTimeout(saveDraft, 200);
+    form.addEventListener('change', function (e) {
+      const tgt = e && e.target;
+      const isOnlyCategoryPick = !!(tgt && tgt.hasAttribute && tgt.hasAttribute('data-form-type'));
+      if (!isOnlyCategoryPick) {
+        clearTimeout(draftTimer);
+        draftTimer = setTimeout(saveDraft, 200);
+      }
       refreshTitlePreview();
       const typeEl = one('[data-form-type]:checked', form);
       if (typeEl) syncPhonePhotoRequirement(form, typeEl.value);
