@@ -5477,9 +5477,52 @@ details[open] > summary .kp-fold-caret { transform: rotate(180deg); }
 }
 
 .ad-type-tile-icon {
-  font-size: 22px;
-  line-height: 1;
-  margin-bottom: 4px;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 6px;
+}
+
+.ad-type-tile-icon svg {
+  width: 21px;
+  height: 21px;
+}
+
+.ad-type-tile-icon--phone {
+  background: #e8f5e9;
+  color: #1f6f2d;
+}
+
+.ad-type-tile-icon--parts {
+  background: #e8f5e9;
+  color: #1f6f2d;
+}
+
+.ad-type-tile-icon--oprema {
+  background: #e8f0fe;
+  color: #1565c0;
+}
+
+.ad-type-tile-icon--service {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+@media (max-width: 559px) {
+  .ad-form-page--wizard .form-row {
+    grid-template-columns: 1fr !important;
+  }
+  .ad-form-progress {
+    gap: 6px;
+  }
+  .ad-progress-btn {
+    padding: 8px 6px;
+    gap: 5px;
+    justify-content: center;
+  }
 }
 
 .ad-chosen-cat-bar {
@@ -5574,16 +5617,20 @@ details[open] > summary .kp-fold-caret { transform: rotate(180deg); }
   flex-shrink: 0;
 }
 
-.ad-form-progress li.is-active .ad-progress-num,
-.ad-form-progress li.is-done .ad-progress-num {
+.ad-form-progress li.is-active .ad-progress-num {
   background: var(--kp-green);
   color: #fff;
 }
 
 .ad-form-progress li.is-done {
-  background: #f2f9f3;
-  border-color: #cde7d2;
-  color: var(--kp-green-dark);
+  background: #f8fafc;
+  border-color: var(--border-light);
+  color: var(--text-muted);
+}
+
+.ad-form-progress li.is-done .ad-progress-num {
+  background: #dcfce7;
+  color: #166534;
 }
 
 .ad-progress-label {
