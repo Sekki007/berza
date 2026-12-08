@@ -46,8 +46,10 @@ server {
     rewrite ^/oglasi/?$ /index.php last;
     rewrite ^/oglasi/(.*)$ /index.php?$args last;
     rewrite ^/vodici/?$ /vodici.php last;
-    rewrite ^/blog/?$ /vodici.php last;
-    rewrite ^/(vodic|blog)/([^/]+)/?$ /vodic.php?slug=$2&$args last;
+    rewrite ^/vodic/([^/]+)/?$ /vodic.php?slug=$1&$args last;
+    # /blog je duplikat: 301 na kanonske vodiče (PHP radi isto ako rewrite ne postoji).
+    rewrite ^/blog/?$ /vodici permanent;
+    rewrite ^/blog/([^/]+)/?$ /vodic/$1 permanent;
     rewrite ^/sitemap-(pages|oglasi|landing|katalog|servisi|izlozi)\.xml$ /sitemap.php?part=$1 last;
     rewrite ^/sitemap\.xml$ /sitemap.php last;
     rewrite ^/sitemap\.php$ /sitemap.xml permanent;
