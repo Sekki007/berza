@@ -171,14 +171,32 @@ $descHintText = match ($currentUiType) {
     default => 'Predlog se sklapa iz brenda, modela, memorije, stanja, BH i grada. Možeš da ga izmeniš.',
 };
 $sellerDisplayName = trim((string)(($ownerProfile['shop_name'] ?? '') ?: ($ownerProfile['full_name'] ?? '')));
+$categoryChosen = $isEdit
+    || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')
+    || isset($_GET['more'])
+    || trim((string)($_GET['katalog'] ?? '')) !== ''
+    || trim((string)($_GET['tip'] ?? '')) !== ''
+    || trim((string)($_GET['model'] ?? '')) !== '';
+$chosenCatLabel = match ($currentUiType) {
+    'delovi' => 'Delovi',
+    'oprema' => 'Oprema',
+    'servis' => 'Servis',
+    default => 'Telefon',
+};
+$chosenCatIcon = match ($currentUiType) {
+    'delovi' => '⚙️',
+    'oprema' => '🎧',
+    'servis' => '🔧',
+    default => '📱',
+};
 ?>
 <div class="main-wrap">
     <main class="content ad-form-page ad-form-page--v2 ad-form-page--wizard">
         <div class="breadcrumb"><a href="/index.php">Početna</a> › <?= $isEdit ? 'Izmena oglasa' : 'Postavi oglas' ?></div>
 
-        <div class="ad-form-layout">
+        <div class="ad-form-layout<?= $categoryChosen ? '' : ' is-picking-category' ?>" data-ad-form-layout>
             <div class="ad-form-main">
-                <form method="POST" enctype="multipart/form-data" class="form-card ad-form-card" data-ad-form data-wizard-form data-initial-step="<?= (int)$initialWizardStep ?>" data-is-edit="<?= $isEdit ? '1' : '0' ?>" data-draft-key="kt-ad-draft-v2">
+                <form method="POST" enctype="multipart/form-data" class="form-card ad-form-card" data-ad-form data-wizard-form data-category-chosen="<?= $categoryChosen ? '1' : '0' ?>" data-initial-step="<?= (int)$initialWizardStep ?>" data-is-edit="<?= $isEdit ? '1' : '0' ?>" data-draft-key="kt-ad-draft-v2">
                     <?= csrfField() ?>
                     <?php if (!$isEdit && $adSubmitToken !== ''): ?>
                         <input type="hidden" name="ad_submit_token" value="<?= h($adSubmitToken) ?>">
@@ -195,7 +213,7 @@ $sellerDisplayName = trim((string)(($ownerProfile['shop_name'] ?? '') ?: ($owner
                         <div class="ad-form-head-row">
                             <div>
                                 <h1 class="ad-form-title"><?= $isEdit ? 'Izmeni oglas' : 'Novi oglas' ?></h1>
-                                <p class="ad-form-sub" data-form-subtitle><?= $isEdit ? 'Izmeni detalje oglasa u 3 pregledna koraka.' : 'Brza objava u 3 koraka — naslov i opis se sklapaju automatski.' ?></p>
+                                <p class="ad-form-sub" data-form-subtitle><?= $isEdit ? 'Izmeni detalje oglasa u 3 pregledna koraka.' : ($categoryChosen ? 'Brza objava u 3 koraka — naslov i opis se sklapaju automatski.' : 'Izaberi šta postavljaš da otvorimo odgovarajuću formu.') ?></p>
                             </div>
                             <div class="ad-form-draft-bar" data-draft-status hidden role="status" aria-live="polite">
                                 <span data-draft-text>Nacrt sačuvan</span>
@@ -203,7 +221,7 @@ $sellerDisplayName = trim((string)(($ownerProfile['shop_name'] ?? '') ?: ($owner
                             </div>
                         </div>
 
-                        <ol class="ad-form-progress" role="tablist" aria-label="Koraci objave" data-wizard-tabs>
+                        <ol class="ad-form-progress" role="tablist" aria-label="Koraci objave" data-wizard-tabs <?= $categoryChosen ? '' : 'hidden' ?>>
                             <li class="<?= $initialWizardStep === 1 ? 'is-active' : ($initialWizardStep > 1 ? 'is-done' : '') ?>" data-wizard-tab-item="1">
                                 <button type="button" class="ad-progress-btn" data-wizard-go="1" role="tab" aria-selected="<?= $initialWizardStep === 1 ? 'true' : 'false' ?>">
                                     <span class="ad-progress-num">1</span>
@@ -229,43 +247,61 @@ $sellerDisplayName = trim((string)(($ownerProfile['shop_name'] ?? '') ?: ($owner
                         <p class="form-hint ad-form-error" data-form-error role="alert"><?= h($formError) ?></p>
                     <?php endif; ?>
 
+                    <!-- KOMPAKTNA TRAKA IZABRANE KATEGORIJE (vidljiva tek kad se izabere kategorija) -->
+                    <div class="ad-chosen-cat-bar" data-chosen-category-bar <?= $categoryChosen ? '' : 'hidden' ?>>
+                        <div class="ad-chosen-cat-info">
+                            <span class="ad-chosen-cat-muted">Kategorija:</span>
+                            <strong data-chosen-cat-text><?= h($chosenCatIcon . ' ' . $chosenCatLabel) ?></strong>
+                        </div>
+                        <button type="button" class="linkish" data-change-category-btn>Promeni kategoriju</button>
+                    </div>
+
+                    <!-- IZBOR KATEGORIJE (otvoren na ulazu; sklapa se kad se izabere kategorija) -->
+                    <section class="ad-form-section ad-form-section--core ad-category-picker" data-category-picker <?= $categoryChosen ? 'hidden' : '' ?>>
+                        <h3 class="ad-form-section-title">Šta postavljaš?</h3>
+                        <div class="ad-type-tiles ad-type-tiles--four" role="radiogroup" aria-label="Kategorija">
+                            <label class="ad-type-tile <?= $categoryChosen && $currentUiType === 'telefon' ? 'is-on' : '' ?>">
+                                <input data-form-type type="radio" name="ad_type" value="telefon" <?= $categoryChosen && $currentUiType === 'telefon' ? 'checked' : '' ?>>
+                                <span class="ad-type-tile-icon" aria-hidden="true">📱</span>
+                                <strong>Telefon</strong>
+                                <small>Telefoni, tableti, satovi</small>
+                            </label>
+                            <label class="ad-type-tile <?= $categoryChosen && $currentUiType === 'delovi' ? 'is-on is-parts' : '' ?>">
+                                <input data-form-type data-parts-bucket-opt="parts" type="radio" name="ad_type" value="delovi" <?= $categoryChosen && $currentUiType === 'delovi' ? 'checked' : '' ?>>
+                                <span class="ad-type-tile-icon" aria-hidden="true">⚙️</span>
+                                <strong>Delovi</strong>
+                                <small>Ekrani, baterije, ploče…</small>
+                            </label>
+                            <label class="ad-type-tile <?= $categoryChosen && $currentUiType === 'oprema' ? 'is-on is-oprema' : '' ?>">
+                                <input data-form-type data-parts-bucket-opt="oprema" type="radio" name="ad_type" value="delovi" <?= $categoryChosen && $currentUiType === 'oprema' ? 'checked' : '' ?>>
+                                <span class="ad-type-tile-icon" aria-hidden="true">🎧</span>
+                                <strong>Oprema</strong>
+                                <small>Maske, punjači, stakla…</small>
+                            </label>
+                            <label class="ad-type-tile <?= $categoryChosen && $currentUiType === 'servis' ? 'is-on is-service' : '' ?><?= !$allowServiceType ? ' is-locked' : '' ?>">
+                                <input data-form-type type="radio" name="ad_type" value="servis" <?= $categoryChosen && $currentUiType === 'servis' ? 'checked' : '' ?> <?= !$allowServiceType ? 'disabled' : '' ?>>
+                                <span class="ad-type-tile-icon" aria-hidden="true">🔧</span>
+                                <strong>Servis</strong>
+                                <small><?= $allowServiceType ? 'Popravke i usluge' : 'Verifikovani servisi' ?></small>
+                            </label>
+                        </div>
+                        <?php if (!$canPostService): ?>
+                            <p class="form-hint ad-form-service-note">
+                                Servis objavljuju firme sa <strong>potvrđenim PIB-om</strong>.
+                                <?php if ($editingOwnService): ?> Možeš izmeniti postojeći servis oglas.
+                                <?php elseif ($bizStatus === 'pending'): ?> Zahtev čeka potvrdu admina.
+                                <?php elseif ($bizStatus === 'rejected'): ?> Zahtev odbijen — <a href="/nalog.php?tab=profil">Nalog</a>.
+                                <?php else: ?> <a href="/nalog.php?tab=profil">Registruj firmu</a>.
+                                <?php endif; ?>
+                            </p>
+                        <?php endif; ?>
+                    </section>
+
+                    <!-- FORMA U 3 KORAKA (otvara se čim korisnik izabere kategoriju) -->
+                    <div class="ad-wizard-body" data-wizard-body <?= $categoryChosen ? '' : 'hidden' ?>>
+
                     <!-- ==================== KORAK 1: KATEGORIJA I MODEL ==================== -->
                     <div class="ad-wizard-step" data-wizard-step="1" <?= $initialWizardStep !== 1 ? 'hidden' : '' ?>>
-                        <section class="ad-form-section ad-form-section--core">
-                            <h3 class="ad-form-section-title">Šta postavljaš?</h3>
-                            <div class="ad-type-tiles ad-type-tiles--four" role="radiogroup" aria-label="Kategorija">
-                                <label class="ad-type-tile <?= $currentUiType === 'telefon' ? 'is-on' : '' ?>">
-                                    <input data-form-type type="radio" name="ad_type" value="telefon" <?= $currentUiType === 'telefon' ? 'checked' : '' ?>>
-                                    <strong>Telefon</strong>
-                                    <small>Telefoni, tableti, satovi</small>
-                                </label>
-                                <label class="ad-type-tile <?= $currentUiType === 'delovi' ? 'is-on is-parts' : '' ?>">
-                                    <input data-form-type data-parts-bucket-opt="parts" type="radio" name="ad_type" value="delovi" <?= $currentUiType === 'delovi' ? 'checked' : '' ?>>
-                                    <strong>Delovi</strong>
-                                    <small>Ekrani, baterije, ploče…</small>
-                                </label>
-                                <label class="ad-type-tile <?= $currentUiType === 'oprema' ? 'is-on is-oprema' : '' ?>">
-                                    <input data-form-type data-parts-bucket-opt="oprema" type="radio" name="ad_type" value="delovi" <?= $currentUiType === 'oprema' ? 'checked' : '' ?>>
-                                    <strong>Oprema</strong>
-                                    <small>Maske, punjači, stakla…</small>
-                                </label>
-                                <label class="ad-type-tile <?= $currentUiType === 'servis' ? 'is-on is-service' : '' ?><?= !$allowServiceType ? ' is-locked' : '' ?>">
-                                    <input data-form-type type="radio" name="ad_type" value="servis" <?= $currentUiType === 'servis' ? 'checked' : '' ?> <?= !$allowServiceType ? 'disabled' : '' ?>>
-                                    <strong>Servis</strong>
-                                    <small><?= $allowServiceType ? 'Popravke i usluge' : 'Verifikovani servisi' ?></small>
-                                </label>
-                            </div>
-                            <?php if (!$canPostService): ?>
-                                <p class="form-hint ad-form-service-note">
-                                    Servis objavljuju firme sa <strong>potvrđenim PIB-om</strong>.
-                                    <?php if ($editingOwnService): ?> Možeš izmeniti postojeći servis oglas.
-                                    <?php elseif ($bizStatus === 'pending'): ?> Zahtev čeka potvrdu admina.
-                                    <?php elseif ($bizStatus === 'rejected'): ?> Zahtev odbijen — <a href="/nalog.php?tab=profil">Nalog</a>.
-                                    <?php else: ?> <a href="/nalog.php?tab=profil">Registruj firmu</a>.
-                                    <?php endif; ?>
-                                </p>
-                            <?php endif; ?>
-                        </section>
 
                         <section class="ad-form-section" data-listing-types>
                             <h3 class="ad-form-section-title">Šta želiš?</h3>
@@ -886,6 +922,7 @@ $sellerDisplayName = trim((string)(($ownerProfile['shop_name'] ?? '') ?: ($owner
                             </p>
                         <?php endif; ?>
                     </div>
+                    </div><!-- /[data-wizard-body] -->
 
                     <datalist id="city-suggestions">
                         <?php foreach ($cfg['cities'] as $city): ?><option value="<?= h($city) ?>"></option><?php endforeach; ?>

@@ -361,8 +361,77 @@
     }
   }
 
+  function revealFormAfterCategoryPick(form, uiType) {
+    if (!form) return;
+    form.setAttribute('data-category-chosen', '1');
+    const layout = one('[data-ad-form-layout]');
+    if (layout) layout.classList.remove('is-picking-category');
+    const tabs = one('[data-wizard-tabs]', form);
+    const body = one('[data-wizard-body]', form);
+    const picker = one('[data-category-picker]', form);
+    const bar = one('[data-chosen-category-bar]', form);
+    const barText = one('[data-chosen-cat-text]', form);
+    const changeBtn = one('[data-change-category-btn]', form);
+    const sub = one('[data-form-subtitle]', form);
+    if (tabs) tabs.hidden = false;
+    if (body) body.hidden = false;
+    if (picker) picker.hidden = true;
+    if (bar) bar.hidden = false;
+    if (changeBtn) changeBtn.textContent = 'Promeni kategoriju';
+    if (sub && form.getAttribute('data-is-edit') !== '1') {
+      sub.textContent = 'Brza objava u 3 koraka — naslov i opis se sklapaju automatski.';
+    }
+    if (barText) {
+      const labelMap = {
+        telefon: '📱 Telefon',
+        delovi: '⚙️ Delovi',
+        oprema: '🎧 Oprema',
+        servis: '🔧 Servis'
+      };
+      barText.textContent = labelMap[uiType] || '📱 Telefon';
+    }
+  }
+
+  function resetToCategoryPicker(form) {
+    if (!form) return;
+    form.setAttribute('data-category-chosen', '0');
+    const layout = one('[data-ad-form-layout]');
+    if (layout) layout.classList.add('is-picking-category');
+    const tabs = one('[data-wizard-tabs]', form);
+    const body = one('[data-wizard-body]', form);
+    const picker = one('[data-category-picker]', form);
+    const bar = one('[data-chosen-category-bar]', form);
+    const sub = one('[data-form-subtitle]', form);
+    if (tabs) tabs.hidden = true;
+    if (body) body.hidden = true;
+    if (picker) picker.hidden = false;
+    if (bar) bar.hidden = true;
+    if (sub && form.getAttribute('data-is-edit') !== '1') {
+      sub.textContent = 'Izaberi šta postavljaš da otvorimo odgovarajuću formu.';
+    }
+    form.querySelectorAll('[data-form-type]').forEach(function (inp) {
+      inp.checked = false;
+    });
+    form.querySelectorAll('.ad-type-tile').forEach(function (tile) {
+      tile.classList.remove('is-on', 'is-parts', 'is-oprema', 'is-service');
+    });
+  }
+
   function initFormTypeSelect() {
+    const formRoot = one('[data-ad-form]');
     all('[data-form-type]').forEach(function (input) {
+      const tileWrap = input.closest('.ad-type-tile');
+      if (tileWrap) {
+        tileWrap.addEventListener('click', function () {
+          if (input.disabled) return;
+          // Ako korisnik klikne već izabranu karticu dok je picker ponovo otvoren, samo zatvori picker.
+          if (input.checked && formRoot && formRoot.getAttribute('data-category-chosen') === '1') {
+            const bucketOpt = input.getAttribute('data-parts-bucket-opt') || '';
+            const uiType = input.value === 'delovi' ? (bucketOpt === 'oprema' ? 'oprema' : 'delovi') : input.value;
+            revealFormAfterCategoryPick(formRoot, uiType);
+          }
+        });
+      }
       input.addEventListener('change', function () {
         all('.form-type-option').forEach(function (opt) {
           opt.classList.remove('selected', 'selected-parts', 'selected-service');
@@ -387,9 +456,12 @@
           }
           if (selected.value === 'servis') tile.classList.add('is-service');
         }
+        const uiType = selected.value === 'delovi' ? (bucketOpt === 'oprema' ? 'oprema' : 'delovi') : selected.value;
         syncAdFormByType(selected.value);
         const form = one('[data-ad-form]');
         if (form) {
+          revealFormAfterCategoryPick(form, uiType);
+          form.dispatchEvent(new CustomEvent('kt:goto-step', { detail: { step: 1, scroll: false } }));
           const title = one('[data-ad-title]', form);
           const suggestBtn = one('[data-suggest-title]', form);
           // tip promenjen → dozvoli auto naslov opet
@@ -403,6 +475,18 @@
         if (priceInput) priceInput.dispatchEvent(new Event('change', { bubbles: true }));
       });
     });
+
+    if (formRoot) {
+      const changeCatBtn = one('[data-change-category-btn]', formRoot);
+      const picker = one('[data-category-picker]', formRoot);
+      if (changeCatBtn && picker) {
+        changeCatBtn.addEventListener('click', function () {
+          picker.hidden = !picker.hidden;
+          changeCatBtn.textContent = picker.hidden ? 'Promeni kategoriju' : 'Zatvori izbor';
+        });
+      }
+    }
+
     const current = one('[data-form-type]:checked');
     if (current) syncAdFormByType(current.value);
   }
@@ -3677,6 +3761,10 @@
           if (contactWrap && contactWrap.hidden) contactWrap.hidden = false;
         }
       }, true);
+      form.addEventListener('kt:goto-step', function (e) {
+        const d = (e && e.detail) || {};
+        setWizardStep(d.step || 1, { scroll: d.scroll !== false });
+      });
       setWizardStep(currentWizardStep, { scroll: false });
     }
 
@@ -3950,12 +4038,15 @@
             tile.classList.remove('is-on', 'is-parts', 'is-oprema', 'is-service');
           });
           const tile = typeEl.closest('.ad-type-tile');
+          const bOpt = typeEl.getAttribute('data-parts-bucket-opt') || '';
           if (tile) {
             tile.classList.add('is-on');
-            if (typeEl.value === 'delovi') tile.classList.add(typeEl.getAttribute('data-parts-bucket-opt') === 'oprema' ? 'is-oprema' : 'is-parts');
+            if (typeEl.value === 'delovi') tile.classList.add(bOpt === 'oprema' ? 'is-oprema' : 'is-parts');
             if (typeEl.value === 'servis') tile.classList.add('is-service');
           }
+          const uiType = typeEl.value === 'delovi' ? (bOpt === 'oprema' ? 'oprema' : 'delovi') : typeEl.value;
           syncAdFormByType(typeEl.value);
+          revealFormAfterCategoryPick(form, uiType);
         }
         if (typeof syncBatteryControl === 'function') syncBatteryControl({ fromInput: true, notify: false });
         renderQuickModelsForBrand();
@@ -3969,8 +4060,12 @@
         form.reset();
         compatSelected = [];
         renderCompat();
-        const typeEl = one('[data-form-type]:checked', form);
-        if (typeEl) syncAdFormByType(typeEl.value);
+        if (form.getAttribute('data-is-edit') !== '1') {
+          resetToCategoryPicker(form);
+        } else {
+          const typeEl = one('[data-form-type]:checked', form);
+          if (typeEl) syncAdFormByType(typeEl.value);
+        }
         setWizardStep(1, { scroll: false });
         refreshTitlePreview();
       });
