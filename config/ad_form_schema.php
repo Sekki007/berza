@@ -48,8 +48,10 @@ function adFormSchema(): array
             'Displej/LCD',
             'Baterija',
             'Kućište/Staklo',
-            'Kamera',
             'Matična ploča',
+            'Kamera',
+            'Konektor/Flex',
+            'Zvučnik/Mikrofon',
             'Alati za servis',
             'Rezervni delovi',
             // Oprema
@@ -64,8 +66,10 @@ function adFormSchema(): array
             'Displej/LCD',
             'Baterija',
             'Kućište/Staklo',
-            'Kamera',
             'Matična ploča',
+            'Kamera',
+            'Konektor/Flex',
+            'Zvučnik/Mikrofon',
             'Alati za servis',
             'Rezervni delovi',
         ],
@@ -84,14 +88,49 @@ function adFormSchema(): array
             'earbuds' => 'Slušalice / AirPods',
             'other' => 'Ostalo',
         ],
-        'parts_conditions' => ['Novo', 'Polovno'],
+        'parts_conditions' => ['Novo', 'Skinuto (Pulled)', 'Reparirano', 'Polovno'],
+        'oprema_conditions' => ['Novo', 'Polovno'],
         'originality_options' => ['Original', 'Kopija/A klasa', 'Univerzalno', 'Ne znam'],
-        'parts_kind_chips' => [
+        'part_quality_screen' => ['Original Service Pack', 'Original (Pulled)', 'Soft OLED', 'Hard OLED', 'Incell / LCD', 'TFT'],
+        'part_quality_battery' => ['Original Service Pack', 'Original (Skinuta)', 'Zamenska (Zero Cycle)', 'Pojačana'],
+        'part_quality_general' => ['Original Service Pack', 'Original (Skinut)', 'Zamenski (AAA)'],
+        'part_frame_options' => ['Sa ramom', 'Bez rama'],
+        'part_stock_options' => ['1 kom', 'Više komada', 'Po porudžbini'],
+        'part_battery_health_options' => ['100% (Nova)', '90%+', '85%+'],
+        'part_glass_types' => ['Samo zadnje staklo', 'Kompletno kućište', 'Srednji ram'],
+        'part_board_locks' => ['Čista (bez iCloud/FRP)', 'Zaključana / Za delove'],
+        'parts_only_chips' => [
+            'screen' => ['label' => 'Ekran/LCD', 'icon' => '📱', 'category_group' => 'other_parts', 'equipment_type' => 'Displej/LCD'],
+            'battery' => ['label' => 'Baterija', 'icon' => '🔋', 'category_group' => 'other_parts', 'equipment_type' => 'Baterija'],
+            'housing' => ['label' => 'Staklo / Kućište', 'icon' => '🧱', 'category_group' => 'other_parts', 'equipment_type' => 'Kućište/Staklo'],
+            'board' => ['label' => 'Matična ploča', 'icon' => '🧩', 'category_group' => 'other_parts', 'equipment_type' => 'Matična ploča'],
+            'camera' => ['label' => 'Kamera', 'icon' => '📷', 'category_group' => 'other_parts', 'equipment_type' => 'Kamera'],
+            'connector' => ['label' => 'Konektor / Flex', 'icon' => '🔌', 'category_group' => 'other_parts', 'equipment_type' => 'Konektor/Flex'],
+            'audio_part' => ['label' => 'Zvučnik / Mik.', 'icon' => '🔊', 'category_group' => 'other_parts', 'equipment_type' => 'Zvučnik/Mikrofon'],
+            'other_part' => ['label' => 'Ostali delovi', 'icon' => '⚙️', 'category_group' => 'other_parts', 'equipment_type' => 'Rezervni delovi'],
+        ],
+        'oprema_only_chips' => [
             'maska' => ['label' => 'Maska', 'category_group' => 'cases_protection', 'equipment_type' => 'Maska/Futrola'],
+            'glass' => ['label' => 'Zaštitno staklo', 'category_group' => 'cases_protection', 'equipment_type' => 'Zaštitno staklo'],
             'charger' => ['label' => 'Punjač/kabl', 'category_group' => 'chargers_cables', 'equipment_type' => 'Punjač/Kabl'],
             'audio' => ['label' => 'Slušalice', 'category_group' => 'audio_accessories', 'equipment_type' => 'Slušalice'],
+            'powerbank' => ['label' => 'PowerBank', 'category_group' => 'chargers_cables', 'equipment_type' => 'PowerBank'],
+            'other' => ['label' => 'Ostalo', 'category_group' => 'other_parts', 'equipment_type' => 'Ostalo'],
+        ],
+        'parts_kind_chips' => [
             'screen' => ['label' => 'Ekran/LCD', 'category_group' => 'other_parts', 'equipment_type' => 'Displej/LCD'],
             'battery' => ['label' => 'Baterija', 'category_group' => 'other_parts', 'equipment_type' => 'Baterija'],
+            'housing' => ['label' => 'Staklo/Kućište', 'category_group' => 'other_parts', 'equipment_type' => 'Kućište/Staklo'],
+            'board' => ['label' => 'Matična ploča', 'category_group' => 'other_parts', 'equipment_type' => 'Matična ploča'],
+            'camera' => ['label' => 'Kamera', 'category_group' => 'other_parts', 'equipment_type' => 'Kamera'],
+            'connector' => ['label' => 'Konektor/Flex', 'category_group' => 'other_parts', 'equipment_type' => 'Konektor/Flex'],
+            'audio_part' => ['label' => 'Zvučnik/Mikrofon', 'category_group' => 'other_parts', 'equipment_type' => 'Zvučnik/Mikrofon'],
+            'other_part' => ['label' => 'Delovi', 'category_group' => 'other_parts', 'equipment_type' => 'Rezervni delovi'],
+            'maska' => ['label' => 'Maska', 'category_group' => 'cases_protection', 'equipment_type' => 'Maska/Futrola'],
+            'glass' => ['label' => 'Zaštitno staklo', 'category_group' => 'cases_protection', 'equipment_type' => 'Zaštitno staklo'],
+            'charger' => ['label' => 'Punjač/kabl', 'category_group' => 'chargers_cables', 'equipment_type' => 'Punjač/Kabl'],
+            'audio' => ['label' => 'Slušalice', 'category_group' => 'audio_accessories', 'equipment_type' => 'Slušalice'],
+            'powerbank' => ['label' => 'PowerBank', 'category_group' => 'chargers_cables', 'equipment_type' => 'PowerBank'],
             'other' => ['label' => 'Ostalo', 'category_group' => 'other_parts', 'equipment_type' => 'Ostalo'],
         ],
         'service_types' => [
@@ -314,6 +353,20 @@ function parseAdFormExtras(array $post, string $adType): array
         'equipment_type' => '',
         'compatible_models' => '',
         'originality' => '',
+        'part_quality' => '',
+        'part_frame' => '',
+        'part_color' => '',
+        'part_sku' => '',
+        'part_stock' => '',
+        'part_tested' => 0,
+        'part_install' => 0,
+        'part_install_price' => '',
+        'part_battery_health' => '',
+        'part_adhesive' => 0,
+        'part_glass_type' => '',
+        'part_board_storage' => '',
+        'part_board_lock' => '',
+        'part_face_id' => 0,
         'trade_for' => '',
         'service_types' => [],
         'supported_brands' => [],
@@ -349,9 +402,52 @@ function parseAdFormExtras(array $post, string $adType): array
     if ($adType === 'delovi') {
         $eq = trim((string)($post['equipment_type'] ?? ''));
         $extras['equipment_type'] = in_array($eq, $schema['equipment_types'], true) ? $eq : $eq;
-        $extras['compatible_models'] = trim((string)($post['compatible_models'] ?? ''));
+        $extras['compatible_models'] = mb_substr(trim((string)($post['compatible_models'] ?? '')), 0, 240);
         $orig = trim((string)($post['originality'] ?? ''));
         $extras['originality'] = in_array($orig, $schema['originality_options'], true) ? $orig : '';
+
+        $allowedQualities = array_values(array_unique(array_merge(
+            $schema['part_quality_screen'] ?? [],
+            $schema['part_quality_battery'] ?? [],
+            $schema['part_quality_general'] ?? []
+        )));
+        $pq = trim((string)($post['part_quality'] ?? ''));
+        $extras['part_quality'] = in_array($pq, $allowedQualities, true) ? $pq : mb_substr($pq, 0, 60);
+
+        $pf = trim((string)($post['part_frame'] ?? ''));
+        $extras['part_frame'] = in_array($pf, $schema['part_frame_options'] ?? [], true) ? $pf : '';
+        $extras['part_color'] = mb_substr(trim((string)($post['part_color'] ?? '')), 0, 40);
+        $extras['part_sku'] = mb_substr(trim((string)($post['part_sku'] ?? '')), 0, 60);
+
+        $ps = trim((string)($post['part_stock'] ?? ''));
+        $extras['part_stock'] = in_array($ps, $schema['part_stock_options'] ?? [], true) ? $ps : '';
+        $extras['part_tested'] = !empty($post['part_tested']) ? 1 : 0;
+        $extras['part_install'] = !empty($post['part_install']) ? 1 : 0;
+        $extras['part_install_price'] = $extras['part_install']
+            ? mb_substr(trim((string)($post['part_install_price'] ?? '')), 0, 40)
+            : '';
+
+        $pbh = trim((string)($post['part_battery_health'] ?? ''));
+        $extras['part_battery_health'] = in_array($pbh, $schema['part_battery_health_options'] ?? [], true) ? $pbh : '';
+        $extras['part_adhesive'] = !empty($post['part_adhesive']) ? 1 : 0;
+
+        $pgt = trim((string)($post['part_glass_type'] ?? ''));
+        $extras['part_glass_type'] = in_array($pgt, $schema['part_glass_types'] ?? [], true) ? $pgt : '';
+
+        $pbs = trim((string)($post['part_board_storage'] ?? ''));
+        $extras['part_board_storage'] = in_array($pbs, $schema['storage_options'] ?? [], true) ? $pbs : '';
+        $pbl = trim((string)($post['part_board_lock'] ?? ''));
+        $extras['part_board_lock'] = in_array($pbl, $schema['part_board_locks'] ?? [], true) ? $pbl : '';
+        $extras['part_face_id'] = !empty($post['part_face_id']) ? 1 : 0;
+
+        // Ako korisnik izabere klasu dela bez ručnog polja Originalnost, automatski popuni Originalnost radi kompatibilnosti filtera.
+        if (($extras['originality'] === '' || $extras['originality'] === 'Ne znam') && $extras['part_quality'] !== '') {
+            if (stripos($extras['part_quality'], 'Original') === 0) {
+                $extras['originality'] = 'Original';
+            } else {
+                $extras['originality'] = 'Kopija/A klasa';
+            }
+        }
     }
 
     if ($adType === 'servis') {
@@ -418,10 +514,35 @@ function adAttributeRows(array $ad): array
             $add('Prateća oprema', implode(', ', $labels));
         }
     } elseif ($type === 'delovi') {
-        $add('Tip opreme', $ad['equipment_type'] ?? '');
+        $isPart = function_exists('adEquipmentGroup') && adEquipmentGroup($ad) === 'parts';
+        $add($isPart ? 'Vrsta dela' : 'Tip opreme', $ad['equipment_type'] ?? '');
         $add('Kompatibilno', $ad['compatible_models'] ?? '');
         $add('Stanje', $ad['condition_state'] ?? '');
-        $add('Originalnost', $ad['originality'] ?? '');
+        $add('Klasa / Kvalitet', $ad['part_quality'] ?? '');
+        $add('Ram', $ad['part_frame'] ?? '');
+        $add('Tip kućišta', $ad['part_glass_type'] ?? '');
+        $add('Memorija ploče', $ad['part_board_storage'] ?? '');
+        $add('Status naloga', $ad['part_board_lock'] ?? '');
+        if (!empty($ad['part_face_id'])) {
+            $add('Face ID / Touch ID', 'Uključen');
+        }
+        $add('Kapacitet baterije', $ad['part_battery_health'] ?? '');
+        if (!empty($ad['part_adhesive'])) {
+            $add('Lepilo / stikeri', 'Uključeno');
+        }
+        $add('Boja', $ad['part_color'] ?? '');
+        if (trim((string)($ad['part_quality'] ?? '')) === '') {
+            $add('Originalnost', $ad['originality'] ?? '');
+        }
+        $add('Šifra dela', $ad['part_sku'] ?? '');
+        $add('Dostupnost', $ad['part_stock'] ?? '');
+        if (!empty($ad['part_tested'])) {
+            $add('Testiran', 'Ispitan pre slanja');
+        }
+        if (!empty($ad['part_install'])) {
+            $ip = trim((string)($ad['part_install_price'] ?? ''));
+            $add('Ugradnja u servisu', $ip !== '' ? 'Moguća (' . $ip . ')' : 'Moguća');
+        }
         $add('Brend', $ad['brand'] ?? '');
     } else {
         $svc = is_array($ad['service_types'] ?? null) ? $ad['service_types'] : [];
@@ -483,6 +604,9 @@ function suggestAdTitle(array $ad): string
         $compat = trim((string)($ad['compatible_models'] ?? ''));
         $model = trim((string)($ad['model'] ?? ''));
         $orig = trim((string)($ad['originality'] ?? ''));
+        $partQuality = trim((string)($ad['part_quality'] ?? ''));
+        $partFrame = trim((string)($ad['part_frame'] ?? ''));
+        $boardStorage = trim((string)($ad['part_board_storage'] ?? ''));
         if ($orig === 'Ne znam') {
             $orig = '';
         }
@@ -504,7 +628,15 @@ function suggestAdTitle(array $ad): string
         if ($for !== '') {
             $title .= ' za ' . $for;
         }
-        if ($orig !== '') {
+        if ($eq === 'Matična ploča' && $boardStorage !== '') {
+            $title .= ' ' . $boardStorage;
+        }
+        if ($partQuality !== '') {
+            $title .= ' – ' . $partQuality;
+            if ($eq === 'Displej/LCD' && $partFrame !== '') {
+                $title .= ' (' . mb_strtolower($partFrame) . ')';
+            }
+        } elseif ($orig !== '') {
             $title .= ' – ' . $orig;
         }
         return mb_strimwidth(trim($title), 0, 120, '');

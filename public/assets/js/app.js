@@ -228,6 +228,139 @@
     }
   }
 
+  function getActivePartsBucket(form) {
+    const selected = one('[data-form-type]:checked', form);
+    const optBucket = selected ? (selected.getAttribute('data-parts-bucket-opt') || '') : '';
+    if (optBucket === 'parts' || optBucket === 'oprema') return optBucket;
+    const hidden = one('[data-parts-bucket]', form);
+    const hv = hidden ? (hidden.value || '').trim() : '';
+    return hv === 'oprema' ? 'oprema' : 'parts';
+  }
+
+  function syncPartsSpecGroup(form) {
+    const wrap = one('[data-parts-specs-wrap]', form);
+    if (!wrap) return;
+    const typeEl = one('[data-form-type]:checked', form);
+    const isParts = !!(typeEl && typeEl.value === 'delovi' && getActivePartsBucket(form) === 'parts');
+    wrap.hidden = !isParts;
+
+    const eqInput = one('[data-equipment-type]', form);
+    const eqVal = eqInput ? (eqInput.value || '').trim() : '';
+    const dedicated = ['Displej/LCD', 'Baterija', 'Kućište/Staklo', 'Matična ploča'];
+    const activeGroup = dedicated.indexOf(eqVal) !== -1 ? eqVal : 'general';
+
+    const badge = one('[data-parts-spec-badge]', wrap);
+    if (badge) badge.textContent = eqVal || 'Rezervni delovi';
+
+    wrap.querySelectorAll('[data-spec-group]').forEach(function (grp) {
+      const match = isParts && grp.getAttribute('data-spec-group') === activeGroup;
+      grp.hidden = !match;
+      grp.querySelectorAll('input, select, textarea').forEach(function (el) {
+        el.disabled = !match;
+      });
+    });
+
+    wrap.querySelectorAll('[data-cond-bucket="parts"]').forEach(function (el) {
+      el.disabled = !isParts;
+    });
+  }
+
+  function syncPartsBucketUi(form, type) {
+    const isDelovi = type === 'delovi';
+    const bucket = isDelovi ? getActivePartsBucket(form) : 'parts';
+    const bucketHidden = one('[data-parts-bucket]', form);
+    if (bucketHidden) bucketHidden.value = bucket;
+
+    form.querySelectorAll('[data-bucket-only]').forEach(function (el) {
+      const target = el.getAttribute('data-bucket-only');
+      const show = isDelovi && target === bucket;
+      el.hidden = !show;
+      el.querySelectorAll('input, select, textarea').forEach(function (inp) {
+        inp.disabled = !show;
+      });
+    });
+
+    if (isDelovi) {
+      const bucketKinds = form.querySelectorAll('[data-parts-kind][data-bucket-kind="' + bucket + '"]');
+      let checkedInBucket = one('[data-parts-kind][data-bucket-kind="' + bucket + '"]:checked', form);
+      if (!checkedInBucket && bucketKinds.length) {
+        checkedInBucket = bucketKinds[0];
+        checkedInBucket.checked = true;
+      }
+      form.querySelectorAll('[data-parts-kind]').forEach(function (inp) {
+        const sameBucket = inp.getAttribute('data-bucket-kind') === bucket;
+        inp.disabled = !sameBucket;
+        if (!sameBucket) inp.checked = false;
+        const lab = inp.closest('.chip-option');
+        if (lab) lab.classList.toggle('is-on', sameBucket && inp.checked);
+      });
+      if (checkedInBucket) {
+        const cat = one('#ad-category', form);
+        const eq = one('[data-equipment-type]', form);
+        if (cat) cat.value = checkedInBucket.getAttribute('data-category-group') || 'other_parts';
+        if (eq) eq.value = checkedInBucket.getAttribute('data-equipment-value') || '';
+      }
+      const condInputs = form.querySelectorAll('[data-cond-parts][data-cond-bucket="' + bucket + '"]');
+      if (condInputs.length && !one('[data-cond-parts][data-cond-bucket="' + bucket + '"]:checked', form)) {
+        condInputs[0].checked = true;
+      }
+      form.querySelectorAll('[data-cond-parts]').forEach(function (inp) {
+        const lab = inp.closest('.chip-option');
+        if (lab) lab.classList.toggle('is-on', !inp.disabled && inp.checked);
+      });
+    }
+
+    syncPartsSpecGroup(form);
+
+    const step3Extras = one('[data-parts-step3-extras]', form);
+    const isRealParts = isDelovi && bucket === 'parts';
+    if (step3Extras) {
+      step3Extras.hidden = !isRealParts;
+      step3Extras.querySelectorAll('input, select, textarea').forEach(function (el) {
+        el.disabled = !isRealParts;
+      });
+      const installCb = one('[data-part-install-toggle]', step3Extras);
+      const installWrap = one('[data-part-install-price-wrap]', step3Extras);
+      if (installWrap && installCb) {
+        installWrap.hidden = !installCb.checked;
+      }
+    }
+
+    const uiType = isDelovi ? (bucket === 'oprema' ? 'oprema' : 'delovi') : type;
+    const step1Label = one('[data-step1-label]', form);
+    const step2Label = one('[data-step2-label]', form);
+    const step1Next = one('[data-step1-next-text]', form);
+    const descHint = one('[data-description-hint]', form);
+    const addAnotherBtn = one('[data-add-another-btn]', form);
+    const addAnotherHint = one('[data-add-another-hint]', form);
+    const locLabel = one('[data-location-label]', form);
+
+    if (step1Label) {
+      step1Label.textContent = uiType === 'delovi' ? 'Deo i model' : (uiType === 'oprema' ? 'Oprema i model' : (uiType === 'servis' ? 'Usluga i brendovi' : 'Uređaj'));
+    }
+    if (step2Label) {
+      step2Label.textContent = uiType === 'delovi' ? 'Kvalitet i slike' : 'Fotografije';
+    }
+    if (step1Next) {
+      step1Next.textContent = uiType === 'delovi' ? 'Dalje: Kvalitet i slike →' : 'Dalje: Fotografije →';
+    }
+    if (descHint) {
+      if (uiType === 'delovi') descHint.textContent = 'Predlog se sklapa iz vrste dela, klase, kompatibilnih modela, stanja i opcija ugradnje/slanja.';
+      else if (uiType === 'oprema') descHint.textContent = 'Predlog se sklapa iz vrste opreme, kompatibilnih modela, originalnosti, stanja i grada.';
+      else if (uiType === 'servis') descHint.textContent = 'Predlog se sklapa iz vrste servisnih usluga, podržanih brendova i lokacije.';
+      else descHint.textContent = 'Predlog se sklapa iz brenda, modela, memorije, stanja, BH i grada. Možeš da ga izmeniš.';
+    }
+    if (addAnotherBtn && !addAnotherBtn.getAttribute('data-publishing')) {
+      addAnotherBtn.textContent = uiType === 'delovi' ? 'Objavi i dodaj sledeći deo ↻' : 'Objavi i dodaj još';
+    }
+    if (addAnotherHint) {
+      addAnotherHint.hidden = uiType !== 'delovi';
+    }
+    if (locLabel) {
+      locLabel.textContent = uiType === 'servis' ? 'Adresa / grad *' : 'Grad *';
+    }
+  }
+
   function initFormTypeSelect() {
     all('[data-form-type]').forEach(function (input) {
       input.addEventListener('change', function () {
@@ -235,7 +368,7 @@
           opt.classList.remove('selected', 'selected-parts', 'selected-service');
         });
         all('.ad-type-tile').forEach(function (tile) {
-          tile.classList.remove('is-on', 'is-parts', 'is-service');
+          tile.classList.remove('is-on', 'is-parts', 'is-oprema', 'is-service');
         });
         const selected = one('[data-form-type]:checked');
         if (!selected) return;
@@ -246,9 +379,12 @@
           if (selected.value === 'servis') opt.classList.add('selected-service');
         }
         const tile = selected.closest('.ad-type-tile');
+        const bucketOpt = selected.getAttribute('data-parts-bucket-opt') || '';
         if (tile) {
           tile.classList.add('is-on');
-          if (selected.value === 'delovi') tile.classList.add('is-parts');
+          if (selected.value === 'delovi') {
+            tile.classList.add(bucketOpt === 'oprema' ? 'is-oprema' : 'is-parts');
+          }
           if (selected.value === 'servis') tile.classList.add('is-service');
         }
         syncAdFormByType(selected.value);
@@ -261,6 +397,7 @@
           else if (title && !(title.value || '').trim()) {
             title.dispatchEvent(new Event('input', { bubbles: true }));
           }
+          form.dispatchEvent(new CustomEvent('kt:preview-refresh'));
         }
         const priceInput = one('[data-price-input]');
         if (priceInput) priceInput.dispatchEvent(new Event('change', { bubbles: true }));
@@ -426,6 +563,7 @@
       });
     });
 
+    syncPartsBucketUi(form, type);
     syncPhonePhotoRequirement(form, type);
   }
 
@@ -559,15 +697,37 @@
       const eq = one('[data-equipment-type]', form) || one('[name="equipment_type"]', form);
       let eqVal = eq ? (eq.value || '').trim() : '';
       if (!eqVal) {
-        const kind = one('[data-parts-kind]:checked', form);
+        const kind = one('[data-parts-kind]:checked:not(:disabled)', form);
         if (kind) eqVal = (kind.getAttribute('data-equipment-value') || '').trim();
       }
       const compat = one('[data-compat-value]', form) || one('input[name="compatible_models"]', form);
       const compatVal = compat ? (compat.value || '').trim() : '';
-      const cond = one('[data-cond-parts]:checked', form);
+      const cond = one('[data-cond-parts]:checked:not(:disabled)', form);
       const condVal = cond ? (cond.value || '').trim() : '';
-      const orig = one('input[name="originality"]:checked', form);
+      const orig = one('input[name="originality"]:checked:not(:disabled)', form);
       const origVal = orig ? (orig.value || '').trim() : '';
+      const pq = one('[data-part-quality]:checked:not(:disabled)', form);
+      const pqVal = pq ? (pq.value || '').trim() : '';
+      const pf = one('[data-part-frame]:checked:not(:disabled)', form);
+      const pfVal = pf ? (pf.value || '').trim() : '';
+      const pc = one('[data-part-color]:not(:disabled)', form);
+      const pcVal = pc ? (pc.value || '').trim() : '';
+      const sku = one('[data-part-sku]:not(:disabled)', form);
+      const skuVal = sku ? (sku.value || '').trim() : '';
+      const bh = one('[data-part-bh]:checked:not(:disabled)', form);
+      const bhVal = bh ? (bh.value || '').trim() : '';
+      const adh = one('[data-part-adhesive]:not(:disabled)', form);
+      const glass = one('[data-part-glass]:checked:not(:disabled)', form);
+      const glassVal = glass ? (glass.value || '').trim() : '';
+      const bSt = one('[data-part-board-storage]:checked:not(:disabled)', form);
+      const bStVal = bSt ? (bSt.value || '').trim() : '';
+      const bLock = one('[data-part-board-lock]:checked:not(:disabled)', form);
+      const bLockVal = bLock ? (bLock.value || '').trim() : '';
+      const faceId = one('[data-part-face-id]:not(:disabled)', form);
+      const tested = one('[data-part-tested]:not(:disabled)', form);
+      const install = one('[data-part-install-toggle]:not(:disabled)', form);
+      const installPrice = one('[data-part-install-price]:not(:disabled)', form);
+
       const verb = listingType === 'buy' ? 'Tražim' : 'Prodajem';
       const lines = [];
       let head = verb + ' ' + (eqVal && eqVal !== 'Ostalo' ? eqVal.toLowerCase() : 'deo / opremu');
@@ -575,9 +735,30 @@
       head += '.';
       lines.push(head);
       if (condVal) lines.push('Stanje: ' + condVal + '.');
-      if (origVal && origVal !== 'Ne znam') lines.push('Poreklo: ' + origVal + '.');
-      if (location) lines.push('Lično preuzimanje: ' + location + '.');
-      lines.push('Piši za detalje.');
+      if (pqVal) {
+        let qLine = 'Klasa: ' + pqVal;
+        if (pfVal) qLine += ' (' + pfVal.toLowerCase() + ')';
+        if (pcVal) qLine += ', boja: ' + pcVal;
+        lines.push(qLine + '.');
+      } else if (origVal && origVal !== 'Ne znam') {
+        lines.push('Originalnost: ' + origVal + '.');
+      }
+      if (glassVal) lines.push('Tip: ' + glassVal + (pcVal ? ', boja: ' + pcVal : '') + '.');
+      if (bhVal) lines.push('Kapacitet: ' + bhVal + (adh && adh.checked ? ', sa lepilom za montažu' : '') + '.');
+      if (bStVal || bLockVal) {
+        const bParts = [];
+        if (bStVal) bParts.push('memorija ' + bStVal);
+        if (bLockVal) bParts.push(bLockVal);
+        if (faceId && faceId.checked) bParts.push('uparen Face/Touch ID');
+        lines.push('Ploča: ' + bParts.join(', ') + '.');
+      }
+      if (skuVal) lines.push('Šifra dela: ' + skuVal + '.');
+      if (tested && tested.checked) lines.push('Deo je testiran pre slanja.');
+      if (install && install.checked) {
+        const ip = installPrice ? (installPrice.value || '').trim() : '';
+        lines.push('Moguća ugradnja u našem servisu' + (ip ? ' (' + ip + ')' : '') + '.');
+      }
+      if (location) lines.push('Lično preuzimanje: ' + location + ' ili slanje brzom poštom.');
       return lines.join(' ');
     }
 
@@ -668,19 +849,40 @@
     if (type === 'delovi') {
       const eq = one('[data-equipment-type]', form) || one('[name="equipment_type"]', form);
       const compat = one('[data-compat-value]', form) || one('input[name="compatible_models"]', form);
-      const orig = one('input[name="originality"]:checked', form) || one('select[name="originality"]', form);
+      const orig = one('input[name="originality"]:checked:not(:disabled)', form) || one('select[name="originality"]:not(:disabled)', form);
+      const pq = one('[data-part-quality]:checked:not(:disabled)', form);
+      const pf = one('[data-part-frame]:checked:not(:disabled)', form);
+      const bSt = one('[data-part-board-storage]:checked:not(:disabled)', form);
       let eqVal = eq ? (eq.value || '').trim() : '';
       if (!eqVal) {
-        const kind = one('[data-parts-kind]:checked', form);
+        const kind = one('[data-parts-kind]:checked:not(:disabled)', form);
         if (kind) eqVal = (kind.getAttribute('data-equipment-value') || '').trim();
       }
-      if (eqVal === 'Rezervni delovi') eqVal = 'Delovi';
-      if (!eqVal || eqVal === 'Ostalo') eqVal = 'Oprema';
+      const headMap = {
+        'Displej/LCD': 'Ekran/LCD',
+        'Kućište/Staklo': 'Staklo/Kućište',
+        'Konektor/Flex': 'Konektor/Flex',
+        'Zvučnik/Mikrofon': 'Zvučnik/Mikrofon',
+        'Rezervni delovi': 'Delovi',
+        'Maska/Futrola': 'Maska',
+        'Punjač/Kabl': 'Punjač/kabl'
+      };
+      let head = headMap[eqVal] || eqVal;
+      if (!head || head === 'Ostalo') head = getActivePartsBucket(form) === 'parts' ? 'Delovi' : 'Oprema';
       const compatVal = compat ? (compat.value || '').trim() : '';
-      let title = eqVal;
+      let title = head;
       if (compatVal) title += ' za ' + compatVal;
+      const bStVal = bSt ? (bSt.value || '').trim() : '';
+      if (eqVal === 'Matična ploča' && bStVal) title += ' ' + bStVal;
+      const pqVal = pq ? (pq.value || '').trim() : '';
+      const pfVal = pf ? (pf.value || '').trim() : '';
       const origVal = orig ? (orig.value || '').trim() : '';
-      if (origVal && origVal !== 'Ne znam') title += ' – ' + origVal;
+      if (pqVal) {
+        title += ' – ' + pqVal;
+        if (eqVal === 'Displej/LCD' && pfVal) title += ' (' + pfVal.toLowerCase() + ')';
+      } else if (origVal && origVal !== 'Ne znam') {
+        title += ' – ' + origVal;
+      }
       return title.trim().slice(0, 120);
     }
 
@@ -825,8 +1027,8 @@
     let titleManual = !!(title && (title.value || '').trim() !== '' && form.getAttribute('data-is-edit') === '1');
     // Na novom oglasu: auto; na edit ako već ima naslov — ne diraj dok ne klikne Osveži
     if (title && (title.value || '').trim() !== '') {
-      // Ako je edit forma, smatraj ručnim dok ne osveži
-      const isEdit = !!one('.ad-form-head h2', form) && /Izmeni/i.test((one('.ad-form-head h2', form).textContent || ''));
+      const heading = one('.ad-form-head h1, .ad-form-head h2', form);
+      const isEdit = form.getAttribute('data-is-edit') === '1' || (!!heading && /Izmeni/i.test(heading.textContent || ''));
       titleManual = isEdit;
     }
 
@@ -845,6 +1047,7 @@
       title.value = suggested;
       if (force) titleManual = false;
       setTitleHint();
+      form.dispatchEvent(new CustomEvent('kt:preview-refresh'));
     }
 
     if (suggestBtn) {
@@ -2853,15 +3056,17 @@
       const titleInput = one('[data-ad-title]', form);
       const suggested = buildSuggestedAdTitle(form);
       const manual = titleInput && (titleInput.value || '').trim();
-      const core = manual || suggested || 'biće napravljen automatski';
-      const text = 'Naslov oglasa: ' + core;
+      const core = manual || suggested || 'Biće napravljen automatski';
       form.querySelectorAll('[data-title-preview]').forEach(function (preview) {
-        preview.textContent = text;
+        preview.textContent = preview.classList.contains('ad-title-preview-inline')
+          ? core
+          : ('Naslov oglasa: ' + core);
       });
       const mirror = one('[data-ad-title-mirror]', form);
       if (mirror && titleInput && document.activeElement !== mirror) {
         mirror.value = titleInput.value;
       }
+      if (typeof updateLivePreview === 'function') updateLivePreview();
     }
 
     form.querySelectorAll('[data-title-edit-toggle]').forEach(function (titleToggle) {
@@ -2908,7 +3113,7 @@
       });
     }
 
-    // Parts kind → category_group + equipment_type
+    // Parts kind → category_group + equipment_type + dynamic spec panel
     form.querySelectorAll('[data-parts-kind]').forEach(function (inp) {
       inp.addEventListener('change', function () {
         const cat = one('#ad-category', form);
@@ -2917,8 +3122,9 @@
         if (eq) eq.value = inp.getAttribute('data-equipment-value') || '';
         form.querySelectorAll('[data-parts-kind]').forEach(function (x) {
           const lab = x.closest('.chip-option');
-          if (lab) lab.classList.toggle('is-on', x.checked);
+          if (lab) lab.classList.toggle('is-on', !x.disabled && x.checked);
         });
+        syncPartsSpecGroup(form);
         refreshTitlePreview();
       });
     });
@@ -3253,15 +3459,62 @@
       refreshTitlePreview();
     }
     renderCompat();
-    if (compatSearch && compatSuggest) {
-      function addCompatLabel(label) {
-        const clean = (label || '').trim();
-        if (!clean) return;
-        if (compatSelected.indexOf(clean) === -1) compatSelected.push(clean);
-        compatSearch.value = '';
-        compatSuggest.hidden = true;
-        renderCompat();
+    const compatAddBtn = one('[data-compat-add-btn]', form);
+    const quickModelsWrap = one('[data-quick-models]', form);
+    const partsBrandSel = one('[data-parts-brand]', form);
+    function addCompatLabel(label) {
+      const clean = (label || '').trim();
+      if (!clean) return;
+      if (compatSelected.indexOf(clean) === -1) compatSelected.push(clean);
+      if (compatSearch) compatSearch.value = '';
+      if (compatSuggest) compatSuggest.hidden = true;
+      renderCompat();
+    }
+    function renderQuickModelsForBrand() {
+      if (!quickModelsWrap) return;
+      const brandVal = partsBrandSel ? (partsBrandSel.value || '').trim().toLowerCase() : '';
+      let list = [];
+      if (brandVal && brandVal !== 'ostalo') {
+        list = catalog.filter(function (m) {
+          return (m.brand || '').toLowerCase() === brandVal;
+        }).slice(0, 6);
       }
+      if (!list.length) {
+        const fallback = ['iPhone 13', 'iPhone 14 Pro', 'Galaxy S23', 'Galaxy A54', 'Redmi Note 12'];
+        quickModelsWrap.innerHTML = '<span class="ad-quick-models-label">Popularno:</span>';
+        fallback.forEach(function (name) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'ad-quick-model-btn';
+          b.textContent = '+ ' + name;
+          b.addEventListener('click', function () { addCompatLabel(name); });
+          quickModelsWrap.appendChild(b);
+        });
+        quickModelsWrap.hidden = false;
+        return;
+      }
+      quickModelsWrap.innerHTML = '<span class="ad-quick-models-label">Brzo dodaj:</span>';
+      list.forEach(function (m) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ad-quick-model-btn';
+        b.textContent = '+ ' + m.name;
+        b.addEventListener('click', function () { addCompatLabel(m.name); });
+        quickModelsWrap.appendChild(b);
+      });
+      quickModelsWrap.hidden = false;
+    }
+    if (partsBrandSel) {
+      partsBrandSel.addEventListener('change', renderQuickModelsForBrand);
+    }
+    renderQuickModelsForBrand();
+    if (compatAddBtn && compatSearch) {
+      compatAddBtn.addEventListener('click', function () {
+        addCompatLabel(compatSearch.value);
+        compatSearch.focus();
+      });
+    }
+    if (compatSearch && compatSuggest) {
       compatSearch.addEventListener('input', function () {
         const raw = (compatSearch.value || '').trim();
         const q = raw.toLowerCase();
@@ -3307,8 +3560,291 @@
       });
     }
 
+    // Install price toggle + compact profile contact editor
+    const partInstallToggle = one('[data-part-install-toggle]', form);
+    const partInstallPriceWrap = one('[data-part-install-price-wrap]', form);
+    if (partInstallToggle && partInstallPriceWrap) {
+      partInstallToggle.addEventListener('change', function () {
+        partInstallPriceWrap.hidden = !partInstallToggle.checked;
+        updateLivePreview();
+      });
+    }
+    const contactEditToggle = one('[data-contact-edit-toggle]', form);
+    const contactFields = one('[data-contact-fields]', form);
+    if (contactEditToggle && contactFields) {
+      contactEditToggle.addEventListener('click', function () {
+        contactFields.hidden = !contactFields.hidden;
+        contactEditToggle.textContent = contactFields.hidden ? 'Promeni' : 'Sakrij';
+      });
+    }
+    const locInp = one('[data-location-input]', form);
+    const phoneInp = one('[data-phone-input]', form);
+    if (locInp) {
+      locInp.addEventListener('input', function () {
+        const out = one('[data-contact-city-readout]', form);
+        if (out) out.textContent = locInp.value.trim() || '—';
+      });
+    }
+    if (phoneInp) {
+      phoneInp.addEventListener('input', function () {
+        const out = one('[data-contact-phone-readout]', form);
+        if (out) out.textContent = phoneInp.value.trim() || '—';
+      });
+    }
+
+    // 3-step Wizard controller
+    let currentWizardStep = parseInt(form.getAttribute('data-initial-step') || '1', 10) || 1;
+    function setWizardStep(step, opts) {
+      opts = opts || {};
+      const panels = form.querySelectorAll('[data-wizard-step]');
+      if (!panels.length) return;
+      step = Math.max(1, Math.min(3, parseInt(step, 10) || 1));
+      currentWizardStep = step;
+      panels.forEach(function (panel) {
+        const pStep = parseInt(panel.getAttribute('data-wizard-step') || '1', 10);
+        panel.hidden = pStep !== step;
+      });
+      form.querySelectorAll('[data-wizard-tab-item]').forEach(function (li) {
+        const tStep = parseInt(li.getAttribute('data-wizard-tab-item') || '1', 10);
+        li.classList.toggle('is-active', tStep === step);
+        li.classList.toggle('is-done', tStep < step);
+        const btn = li.querySelector('[data-wizard-go]');
+        if (btn) btn.setAttribute('aria-selected', tStep === step ? 'true' : 'false');
+      });
+      if (opts.scroll !== false) {
+        try {
+          form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (e) {}
+      }
+      updateLivePreview();
+    }
+    if (form.hasAttribute('data-wizard-form')) {
+      form.querySelectorAll('[data-wizard-go]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          setWizardStep(btn.getAttribute('data-wizard-go'));
+        });
+      });
+      form.querySelectorAll('[data-wizard-next]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const nextStep = parseInt(btn.getAttribute('data-wizard-next') || '2', 10);
+          if (currentWizardStep === 2 && nextStep === 3) {
+            const photoInput = one('[data-photo-input]', form);
+            if (photoInput && photoInput.required) {
+              const hasNew = !!(photoInput.files && photoInput.files.length > 0);
+              const hasExisting = form.querySelectorAll('[data-photo-existing] [data-photo-item]').length > 0;
+              if (!hasNew && !hasExisting) {
+                const statusHost = one('[data-photo-status-host]', form);
+                if (statusHost) {
+                  statusHost.innerHTML = '<p class="field-error" role="alert">Za prodaju telefona dodaj bar jednu fotografiju pre nastavka.</p>';
+                }
+                photoInput.focus();
+                return;
+              }
+            }
+          }
+          setWizardStep(nextStep);
+        });
+      });
+      form.querySelectorAll('[data-wizard-prev]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          setWizardStep(btn.getAttribute('data-wizard-prev'));
+        });
+      });
+      // Ako HTML5 validacija pronađe nepopunjeno obavezno polje u skrivenom koraku, prebaci na taj korak.
+      form.addEventListener('invalid', function (e) {
+        const target = e.target;
+        if (!target || !target.closest) return;
+        const stepPanel = target.closest('[data-wizard-step]');
+        if (stepPanel && stepPanel.hidden) {
+          const targetStep = parseInt(stepPanel.getAttribute('data-wizard-step') || '1', 10);
+          setWizardStep(targetStep, { scroll: true });
+          const contactWrap = target.closest('[data-contact-fields]');
+          if (contactWrap && contactWrap.hidden) contactWrap.hidden = false;
+        }
+      }, true);
+      setWizardStep(currentWizardStep, { scroll: false });
+    }
+
+    // Sticky Live Preview Card (Desktop right column)
+    const previewAside = one('[data-ad-live-preview]');
+    function updateLivePreview() {
+      if (!previewAside) return;
+      const typeEl = one('[data-form-type]:checked', form);
+      const type = typeEl ? typeEl.value : 'telefon';
+      const bucket = type === 'delovi' ? getActivePartsBucket(form) : 'parts';
+      const uiType = type === 'delovi' ? (bucket === 'oprema' ? 'oprema' : 'delovi') : type;
+
+      const titleInput = one('[data-ad-title]', form);
+      const manualTitle = titleInput ? (titleInput.value || '').trim() : '';
+      const titleText = manualTitle || buildSuggestedAdTitle(form) || 'Naslov oglasa';
+      const pTitle = one('[data-preview-title]', previewAside);
+      if (pTitle) pTitle.textContent = titleText;
+
+      const listingEl = one('[data-listing-type]:checked:not(:disabled)', form);
+      const listingVal = listingEl ? listingEl.value : 'sell';
+      const pIntent = one('[data-preview-intent]', previewAside);
+      if (pIntent) {
+        const intentMap = { sell: 'PRODAJEM', buy: 'TRAŽIM', trade: 'MENJAM', service: 'USLUGA' };
+        pIntent.textContent = intentMap[listingVal] || 'PRODAJEM';
+        pIntent.setAttribute('data-intent', listingVal);
+      }
+
+      const shopCatSel = one('[data-shop-category]', form);
+      const shopCatLabel = (shopCatSel && shopCatSel.value && shopCatSel.options[shopCatSel.selectedIndex])
+        ? shopCatSel.options[shopCatSel.selectedIndex].textContent.trim()
+        : '';
+      const catLabelMap = { telefon: 'Telefon', delovi: 'Delovi', oprema: 'Oprema', servis: 'Servis' };
+      const pCat = one('[data-preview-cat]', previewAside);
+      if (pCat) pCat.textContent = shopCatLabel || catLabelMap[uiType] || 'Oglas';
+
+      // Price
+      const pPrice = one('[data-preview-price]', previewAside);
+      const priceTypeEl = one('[data-price-type]:checked', form);
+      const priceInput = one('[data-price-input]', form);
+      const curEl = one('[data-price-currency]:checked', form);
+      const cur = curEl ? curEl.value : 'eur';
+      if (pPrice) {
+        if (priceTypeEl && priceTypeEl.value !== 'fixed') {
+          pPrice.textContent = 'Po dogovoru';
+        } else if (priceInput && (priceInput.value || '').trim() !== '') {
+          const val = (priceInput.value || '').trim();
+          pPrice.textContent = (listingVal === 'buy' ? 'Do ' : (type === 'servis' ? 'Od ' : '')) + val + (cur === 'rsd' ? ' RSD' : ' €');
+        } else {
+          pPrice.textContent = 'Unesi cenu';
+        }
+      }
+
+      // Preview Cover Image
+      const previewImg = one('[data-preview-img]', previewAside);
+      const previewPlaceholder = one('[data-preview-placeholder]', previewAside);
+      const previewEmoji = one('[data-preview-emoji]', previewAside);
+      const firstThumb = one('[data-photo-existing] img, [data-photo-preview] img', form);
+      if (previewImg && previewPlaceholder) {
+        if (firstThumb && firstThumb.getAttribute('src')) {
+          previewImg.src = firstThumb.getAttribute('src');
+          previewImg.hidden = false;
+          previewPlaceholder.hidden = true;
+        } else {
+          previewImg.hidden = true;
+          previewPlaceholder.hidden = false;
+          if (previewEmoji) {
+            const eqNow = (one('[data-equipment-type]', form) && one('[data-equipment-type]', form).value) || '';
+            const emojiMap = { 'Displej/LCD': '📱', 'Baterija': '🔋', 'Kućište/Staklo': '🧱', 'Matična ploča': '🧩', 'Kamera': '📷', 'Konektor/Flex': '🔌', 'Zvučnik/Mikrofon': '🔊' };
+            previewEmoji.textContent = uiType === 'delovi' ? (emojiMap[eqNow] || '⚙️') : (uiType === 'servis' ? '🔧' : (uiType === 'oprema' ? '🎧' : '📱'));
+          }
+        }
+      }
+
+      // Attribute Chips
+      const chips = [];
+      if (uiType === 'delovi') {
+        const cond = one('[data-cond-parts]:checked:not(:disabled)', form);
+        if (cond && cond.value) chips.push(cond.value);
+        const pq = one('[data-part-quality]:checked:not(:disabled)', form);
+        if (pq && pq.value) chips.push(pq.value);
+        const pf = one('[data-part-frame]:checked:not(:disabled)', form);
+        if (pf && pf.value) chips.push(pf.value);
+        const pbh = one('[data-part-bh]:checked:not(:disabled)', form);
+        if (pbh && pbh.value) chips.push(pbh.value);
+        const pgt = one('[data-part-glass]:checked:not(:disabled)', form);
+        if (pgt && pgt.value) chips.push(pgt.value);
+        const pbs = one('[data-part-board-storage]:checked:not(:disabled)', form);
+        if (pbs && pbs.value) chips.push(pbs.value);
+        const pbl = one('[data-part-board-lock]:checked:not(:disabled)', form);
+        if (pbl && pbl.value) chips.push(pbl.value);
+        const tested = one('[data-part-tested]:not(:disabled)', form);
+        if (tested && tested.checked) chips.push('Testiran ✓');
+        const install = one('[data-part-install-toggle]:not(:disabled)', form);
+        if (install && install.checked) {
+          const ip = one('[data-part-install-price]:not(:disabled)', form);
+          const ipv = ip ? (ip.value || '').trim() : '';
+          chips.push(ipv ? ('Ugradnja (' + ipv + ')') : 'Moguća ugradnja');
+        }
+      } else if (uiType === 'oprema') {
+        const cond = one('[data-cond-parts]:checked:not(:disabled)', form);
+        if (cond && cond.value) chips.push(cond.value);
+        const orig = one('input[name="originality"]:checked:not(:disabled)', form);
+        if (orig && orig.value && orig.value !== 'Ne znam') chips.push(orig.value);
+      } else if (uiType === 'telefon') {
+        const cond = one('[data-cond-phone]:checked:not(:disabled)', form);
+        if (cond && cond.value) chips.push(cond.value);
+        const st = one('[data-storage-select]', form);
+        if (st && st.value) chips.push(st.value);
+        const bh = one('[data-battery-input]', form);
+        if (bh && bh.value) chips.push('BH ' + bh.value + '%');
+      } else if (uiType === 'servis') {
+        form.querySelectorAll('input[name="service_types[]"]:checked').forEach(function (cb) {
+          const lab = cb.closest('.chip-option');
+          if (lab) chips.push(lab.textContent.trim());
+        });
+      }
+      const pChips = one('[data-preview-chips]', previewAside);
+      if (pChips) {
+        pChips.innerHTML = '';
+        chips.slice(0, 6).forEach(function (c) {
+          const s = document.createElement('span');
+          s.className = 'ad-preview-chip';
+          s.textContent = c;
+          pChips.appendChild(s);
+        });
+      }
+
+      const pCompat = one('[data-preview-compat]', previewAside);
+      if (pCompat) {
+        const cv = compatValue ? (compatValue.value || '').trim() : '';
+        if (type === 'delovi' && cv) {
+          pCompat.hidden = false;
+          pCompat.innerHTML = '<span>Odgovara za:</span> <strong></strong>';
+          pCompat.querySelector('strong').textContent = cv;
+        } else {
+          pCompat.hidden = true;
+        }
+      }
+
+      const descEl = one('[data-ad-description]', form);
+      const pDesc = one('[data-preview-desc]', previewAside);
+      if (pDesc) {
+        const dv = descEl ? (descEl.value || '').trim() : '';
+        pDesc.textContent = dv ? dv.slice(0, 140) + (dv.length > 140 ? '…' : '') : 'Klikni „Predloži opis“ u Koraku 3 ili dopiši svoje detalje.';
+      }
+
+      const pCity = one('[data-preview-city]', previewAside);
+      if (pCity) {
+        const loc = locInp ? (locInp.value || '').trim() : '';
+        pCity.textContent = '📍 ' + (loc || 'Grad');
+      }
+      const pMeta = one('[data-preview-meta]', previewAside);
+      if (pMeta) {
+        const stockEl = one('[data-part-stock]:checked:not(:disabled)', form);
+        pMeta.textContent = uiType === 'delovi' && stockEl ? stockEl.value : '';
+      }
+
+      // Completeness score
+      const pScore = one('[data-preview-score]', previewAside);
+      if (pScore) {
+        let score = 35;
+        if (type === 'delovi' && compatValue && compatValue.value.trim()) score += 20;
+        else if (type === 'telefon' && ((one('#ad-model', form) && one('#ad-model', form).value.trim()) || (one('[data-phone-search]', form) && one('[data-phone-search]', form).value.trim()))) score += 20;
+        else if (type === 'servis' && chips.length) score += 20;
+        if ((priceTypeEl && priceTypeEl.value !== 'fixed') || (priceInput && priceInput.value.trim())) score += 20;
+        if (locInp && locInp.value.trim()) score += 10;
+        if (firstThumb) score += 10;
+        if (descEl && descEl.value.trim()) score += 5;
+        pScore.textContent = Math.min(100, score) + '%';
+      }
+    }
+
+    const photoPreviewHost = one('[data-photo-preview]', form);
+    const photoExistingHost = one('[data-photo-existing]', form);
+    if (typeof MutationObserver !== 'undefined') {
+      const obs = new MutationObserver(function () { updateLivePreview(); });
+      if (photoPreviewHost) obs.observe(photoPreviewHost, { childList: true, subtree: true });
+      if (photoExistingHost) obs.observe(photoExistingHost, { childList: true, subtree: true });
+    }
+    form.addEventListener('kt:preview-refresh', updateLivePreview);
+
     // Draft autosave
-    const draftKey = form.getAttribute('data-draft-key') || 'kt-ad-draft-v1';
+    const draftKey = form.getAttribute('data-draft-key') || 'kt-ad-draft-v2';
     const draftStatus = one('[data-draft-status]', form);
     const draftText = one('[data-draft-text]', form);
     const draftClear = one('[data-draft-clear]', form);
@@ -3334,6 +3870,11 @@
         }
         data[el.name] = el.value;
       });
+      const bHidden = one('[data-parts-bucket]', form);
+      if (bHidden) data._parts_bucket = bHidden.value;
+      const eqHidden = one('[data-equipment-type]', form);
+      if (eqHidden) data._equipment_type = eqHidden.value;
+      if (compatValue) data._compatible_models = compatValue.value;
       try {
         localStorage.setItem(draftKey, JSON.stringify({ at: Date.now(), data: data }));
         setDraftBanner(true, 'Nacrt sačuvan');
@@ -3344,7 +3885,7 @@
       if (one('[data-form-error]', form)) return; // keep server redisplay
       try {
         const sp = new URLSearchParams(window.location.search || '');
-        if (sp.has('katalog') || sp.has('more') || sp.has('model')) return;
+        if (sp.has('katalog') || sp.has('more') || sp.has('model') || sp.has('tip')) return;
       } catch (e) {}
       try {
         const raw = localStorage.getItem(draftKey);
@@ -3352,7 +3893,25 @@
         const parsed = JSON.parse(raw);
         const data = parsed && parsed.data ? parsed.data : null;
         if (!data) return;
+        if (data.ad_type === 'delovi' && data._parts_bucket) {
+          const targetTile = one('[data-form-type][data-parts-bucket-opt="' + data._parts_bucket + '"]', form);
+          if (targetTile) {
+            form.querySelectorAll('[data-form-type]').forEach(function (r) { r.checked = r === targetTile; });
+          }
+          const bHidden = one('[data-parts-bucket]', form);
+          if (bHidden) bHidden.value = data._parts_bucket;
+        }
+        if (data._equipment_type) {
+          const eqHidden = one('[data-equipment-type]', form);
+          if (eqHidden) eqHidden.value = data._equipment_type;
+        }
+        if (data._compatible_models && compatValue) {
+          compatSelected = String(data._compatible_models).split(/[,/]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+          renderCompat();
+        }
         Object.keys(data).forEach(function (name) {
+          if (name.charAt(0) === '_') return;
+          if (name === 'ad_type' && data.ad_type === 'delovi' && data._parts_bucket) return;
           const els = form.querySelectorAll('[name="' + name + '"]');
           const val = data[name];
           els.forEach(function (el) {
@@ -3368,8 +3927,20 @@
         });
         setDraftBanner(true, 'Vraćen sačuvani nacrt');
         const typeEl = one('[data-form-type]:checked', form);
-        if (typeEl) syncAdFormByType(typeEl.value);
+        if (typeEl) {
+          all('.ad-type-tile').forEach(function (tile) {
+            tile.classList.remove('is-on', 'is-parts', 'is-oprema', 'is-service');
+          });
+          const tile = typeEl.closest('.ad-type-tile');
+          if (tile) {
+            tile.classList.add('is-on');
+            if (typeEl.value === 'delovi') tile.classList.add(typeEl.getAttribute('data-parts-bucket-opt') === 'oprema' ? 'is-oprema' : 'is-parts');
+            if (typeEl.value === 'servis') tile.classList.add('is-service');
+          }
+          syncAdFormByType(typeEl.value);
+        }
         if (typeof syncBatteryControl === 'function') syncBatteryControl({ fromInput: true, notify: false });
+        renderQuickModelsForBrand();
         refreshTitlePreview();
       } catch (e) {}
     }
@@ -3378,8 +3949,11 @@
         try { localStorage.removeItem(draftKey); } catch (e) {}
         setDraftBanner(false);
         form.reset();
+        compatSelected = [];
+        renderCompat();
         const typeEl = one('[data-form-type]:checked', form);
         if (typeEl) syncAdFormByType(typeEl.value);
+        setWizardStep(1, { scroll: false });
         refreshTitlePreview();
       });
     }
@@ -3426,6 +4000,7 @@
     });
 
     refreshTitlePreview();
+    updateLivePreview();
   }
 
   function isStandalonePwa() {

@@ -136,6 +136,34 @@ $partsTitle = suggestAdTitle([
 ]);
 check($partsTitle === 'Ekran/LCD za iPhone 16 Pro – Original', 'naslov delova: ' . $partsTitle);
 
+$partsRichTitle = suggestAdTitle([
+    'ad_type' => 'delovi',
+    'equipment_type' => 'Displej/LCD',
+    'compatible_models' => 'iPhone 13',
+    'part_quality' => 'Soft OLED',
+    'part_frame' => 'Bez rama',
+]);
+check($partsRichTitle === 'Ekran/LCD za iPhone 13 – Soft OLED (bez rama)', 'naslov delova sa klasom i ramom: ' . $partsRichTitle);
+
+$partsRichExtras = parseAdFormExtras([
+    'listing_type' => 'sell',
+    'equipment_type' => 'Displej/LCD',
+    'compatible_models' => 'iPhone 13 / iPhone 13 Pro',
+    'part_quality' => 'Original Service Pack',
+    'part_frame' => 'Sa ramom',
+    'part_sku' => 'SP-IP13-01',
+    'part_stock' => 'Više komada',
+    'part_tested' => '1',
+    'part_install' => '1',
+    'part_install_price' => '+20€',
+], 'delovi');
+check(($partsRichExtras['part_quality'] ?? '') === 'Original Service Pack', 'parseAdFormExtras čuva part_quality');
+check(($partsRichExtras['part_frame'] ?? '') === 'Sa ramom', 'parseAdFormExtras čuva part_frame');
+check(($partsRichExtras['originality'] ?? '') === 'Original', 'parseAdFormExtras automatski mapira Originalnost iz klase');
+check(($partsRichExtras['part_tested'] ?? 0) === 1 && ($partsRichExtras['part_install'] ?? 0) === 1, 'parseAdFormExtras čuva testiran/ugradnja');
+check(adEquipmentGroup(['ad_type' => 'delovi', 'equipment_type' => 'Konektor/Flex']) === 'parts', 'Konektor/Flex spada u parts bucket');
+check(adEquipmentGroup(['ad_type' => 'delovi', 'equipment_type' => 'Maska/Futrola']) === 'oprema', 'Maska/Futrola spada u oprema bucket');
+
 $serviceTitle = suggestAdTitle([
     'ad_type' => 'servis',
     'listing_type' => 'service',
