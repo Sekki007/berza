@@ -5429,6 +5429,10 @@ details[open] > summary .kp-fold-caret { transform: rotate(180deg); }
 .ad-install-price-wrap[hidden],
 .ad-contact-fields[hidden],
 .ad-quick-models[hidden],
+.ad-preview-placeholder[hidden],
+.ad-preview-media img[hidden],
+.ad-preview-compat[hidden],
+.ad-title-edit-row[hidden],
 [data-bucket-only][hidden] {
   display: none !important;
 }

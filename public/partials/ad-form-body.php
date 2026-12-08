@@ -542,7 +542,7 @@ $sellerDisplayName = trim((string)(($ownerProfile['shop_name'] ?? '') ?: ($owner
                                     <div class="chip-grid">
                                         <?php foreach (($schema['part_glass_types'] ?? []) as $gt): ?>
                                             <label class="chip-option <?= $partGlassTypeNow === $gt ? 'is-on' : '' ?>">
-                                                <input type="radio" name="part_glass_type" value="<?= h($gt) ?>" data-part-glass <?= $partGlassTypeNow === $gt ? 'checked' : '' ?> <?= $eqNow !== 'Kućište/Staklo' ? 'disabled' : '' ?>>
+                                                <input type="radio" name="part_glass_type" value="<?= h($gt) ?>" data-part-glass data-title-source <?= $partGlassTypeNow === $gt ? 'checked' : '' ?> <?= $eqNow !== 'Kućište/Staklo' ? 'disabled' : '' ?>>
                                                 <span><?= h($gt) ?></span>
                                             </label>
                                         <?php endforeach; ?>

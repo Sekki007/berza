@@ -853,6 +853,7 @@
       const pq = one('[data-part-quality]:checked:not(:disabled)', form);
       const pf = one('[data-part-frame]:checked:not(:disabled)', form);
       const bSt = one('[data-part-board-storage]:checked:not(:disabled)', form);
+      const glass = one('[data-part-glass]:checked:not(:disabled)', form);
       let eqVal = eq ? (eq.value || '').trim() : '';
       if (!eqVal) {
         const kind = one('[data-parts-kind]:checked:not(:disabled)', form);
@@ -868,6 +869,12 @@
         'Punjač/Kabl': 'Punjač/kabl'
       };
       let head = headMap[eqVal] || eqVal;
+      const glassVal = glass ? (glass.value || '').trim() : '';
+      if (eqVal === 'Kućište/Staklo' && glassVal) {
+        if (glassVal === 'Kompletno kućište') head = 'Kućište';
+        else if (glassVal === 'Samo zadnje staklo') head = 'Zadnje staklo';
+        else if (glassVal === 'Srednji ram') head = 'Srednji ram';
+      }
       if (!head || head === 'Ostalo') head = getActivePartsBucket(form) === 'parts' ? 'Delovi' : 'Oprema';
       const compatVal = compat ? (compat.value || '').trim() : '';
       let title = head;
@@ -1033,6 +1040,7 @@
     }
 
     function setTitleHint() {
+      form.setAttribute('data-title-manual', titleManual ? '1' : '0');
       if (!titleHint) return;
       titleHint.textContent = titleManual
         ? 'Naslov je zaključan (ručno). Klikni „Osveži“ da se ponovo složi iz polja.'
@@ -3055,7 +3063,11 @@
     function refreshTitlePreview() {
       const titleInput = one('[data-ad-title]', form);
       const suggested = buildSuggestedAdTitle(form);
-      const manual = titleInput && (titleInput.value || '').trim();
+      const isManual = form.getAttribute('data-title-manual') === '1';
+      if (titleInput && !isManual && suggested) {
+        titleInput.value = suggested;
+      }
+      const manual = isManual && titleInput ? (titleInput.value || '').trim() : '';
       const core = manual || suggested || 'Biće napravljen automatski';
       form.querySelectorAll('[data-title-preview]').forEach(function (preview) {
         preview.textContent = preview.classList.contains('ad-title-preview-inline')
@@ -3680,7 +3692,8 @@
       const uiType = type === 'delovi' ? (bucket === 'oprema' ? 'oprema' : 'delovi') : type;
 
       const titleInput = one('[data-ad-title]', form);
-      const manualTitle = titleInput ? (titleInput.value || '').trim() : '';
+      const isManual = form.getAttribute('data-title-manual') === '1';
+      const manualTitle = isManual && titleInput ? (titleInput.value || '').trim() : '';
       const titleText = manualTitle || buildSuggestedAdTitle(form) || 'Naslov oglasa';
       const pTitle = one('[data-preview-title]', previewAside);
       if (pTitle) pTitle.textContent = titleText;

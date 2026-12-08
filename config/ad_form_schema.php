@@ -607,6 +607,7 @@ function suggestAdTitle(array $ad): string
         $partQuality = trim((string)($ad['part_quality'] ?? ''));
         $partFrame = trim((string)($ad['part_frame'] ?? ''));
         $boardStorage = trim((string)($ad['part_board_storage'] ?? ''));
+        $glassType = trim((string)($ad['part_glass_type'] ?? ''));
         if ($orig === 'Ne znam') {
             $orig = '';
         }
@@ -618,7 +619,14 @@ function suggestAdTitle(array $ad): string
                 break;
             }
         }
-        if ($eq === 'Rezervni delovi') {
+        if ($eq === 'Kućište/Staklo' && $glassType !== '') {
+            $head = match ($glassType) {
+                'Kompletno kućište' => 'Kućište',
+                'Samo zadnje staklo' => 'Zadnje staklo',
+                'Srednji ram' => 'Srednji ram',
+                default => $head,
+            };
+        } elseif ($eq === 'Rezervni delovi') {
             $head = 'Delovi';
         } elseif ($eq === '' || $eq === 'Ostalo') {
             $head = 'Oprema';
