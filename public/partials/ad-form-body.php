@@ -215,6 +215,7 @@ if ($partsCondNow === '' || !in_array($partsCondNow, $schema['parts_conditions']
                             </div>
                             <div class="ad-form-draft-bar" data-draft-status hidden role="status" aria-live="polite">
                                 <span data-draft-text>Nacrt sačuvan</span>
+                                <button type="button" class="ad-draft-clear-btn" data-draft-resume hidden>Nastavi</button>
                                 <button type="button" class="ad-draft-clear-btn" data-draft-clear>Obriši</button>
                             </div>
                         </div>

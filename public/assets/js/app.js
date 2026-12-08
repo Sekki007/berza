@@ -481,11 +481,9 @@
 
     if (formRoot) {
       const changeCatBtn = one('[data-change-category-btn]', formRoot);
-      const picker = one('[data-category-picker]', formRoot);
-      if (changeCatBtn && picker) {
+      if (changeCatBtn) {
         changeCatBtn.addEventListener('click', function () {
-          picker.hidden = !picker.hidden;
-          changeCatBtn.textContent = picker.hidden ? 'Promeni kategoriju' : 'Zatvori izbor';
+          resetToCategoryPicker(formRoot);
         });
       }
     }
@@ -3957,14 +3955,28 @@
     const draftStatus = one('[data-draft-status]', form);
     const draftText = one('[data-draft-text]', form);
     const draftClear = one('[data-draft-clear]', form);
+    const draftResume = one('[data-draft-resume]', form);
     const draftFields = 'input:not([type="hidden"]):not([type="file"]):not([type="password"]):not([type="submit"]):not([type="button"]),textarea,select';
-    function setDraftBanner(visible, text) {
+    function setDraftBanner(visible, text, showResume) {
       if (!draftStatus) return;
       draftStatus.hidden = !visible;
       if (draftText && text) draftText.textContent = text;
+      if (draftResume) draftResume.hidden = !showResume;
+    }
+    function draftHasMeaningfulData(data) {
+      if (!data || typeof data !== 'object') return false;
+      return Boolean(
+        (data.model && String(data.model).trim())
+        || (data._compatible_models && String(data._compatible_models).trim())
+        || (data.price && String(data.price).trim())
+        || (data.description && String(data.description).trim())
+        || (data.part_sku && String(data.part_sku).trim())
+        || (Array.isArray(data['service_types[]']) && data['service_types[]'].length > 0)
+      );
     }
     function saveDraft() {
       if (form.getAttribute('data-is-edit') === '1') return;
+      if (form.getAttribute('data-category-chosen') !== '1') return;
       const data = {};
       form.querySelectorAll(draftFields).forEach(function (el) {
         if (!el.name || el.disabled) return;
@@ -3984,18 +3996,13 @@
       const eqHidden = one('[data-equipment-type]', form);
       if (eqHidden) data._equipment_type = eqHidden.value;
       if (compatValue) data._compatible_models = compatValue.value;
+      if (!draftHasMeaningfulData(data)) return;
       try {
         localStorage.setItem(draftKey, JSON.stringify({ at: Date.now(), data: data }));
-        setDraftBanner(true, 'Nacrt sačuvan');
+        setDraftBanner(true, 'Nacrt sačuvan', false);
       } catch (e) {}
     }
-    function restoreDraft() {
-      if (form.getAttribute('data-is-edit') === '1') return;
-      if (one('[data-form-error]', form)) return; // keep server redisplay
-      try {
-        const sp = new URLSearchParams(window.location.search || '');
-        if (sp.has('katalog') || sp.has('more') || sp.has('model') || sp.has('tip')) return;
-      } catch (e) {}
+    function applySavedDraft() {
       try {
         const raw = localStorage.getItem(draftKey);
         if (!raw) return;
@@ -4034,7 +4041,7 @@
             }
           });
         });
-        setDraftBanner(true, 'Vraćen sačuvani nacrt');
+        setDraftBanner(true, 'Vraćen sačuvani nacrt', false);
         const typeEl = one('[data-form-type]:checked', form);
         if (typeEl) {
           all('.ad-type-tile').forEach(function (tile) {
@@ -4056,10 +4063,34 @@
         refreshTitlePreview();
       } catch (e) {}
     }
+    function checkSavedDraftPrompt() {
+      if (form.getAttribute('data-is-edit') === '1') return;
+      if (one('[data-form-error]', form)) return;
+      try {
+        const sp = new URLSearchParams(window.location.search || '');
+        if (sp.has('katalog') || sp.has('more') || sp.has('model') || sp.has('tip')) return;
+      } catch (e) {}
+      try {
+        const raw = localStorage.getItem(draftKey);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        const data = parsed && parsed.data ? parsed.data : null;
+        if (!draftHasMeaningfulData(data)) {
+          localStorage.removeItem(draftKey);
+          return;
+        }
+        setDraftBanner(true, 'Imaš nedovršen nacrt', true);
+      } catch (e) {}
+    }
+    if (draftResume) {
+      draftResume.addEventListener('click', function () {
+        applySavedDraft();
+      });
+    }
     if (draftClear) {
       draftClear.addEventListener('click', function () {
         try { localStorage.removeItem(draftKey); } catch (e) {}
-        setDraftBanner(false);
+        setDraftBanner(false, '', false);
         form.reset();
         compatSelected = [];
         renderCompat();
@@ -4082,7 +4113,9 @@
     form.addEventListener('change', function (e) {
       const tgt = e && e.target;
       const isOnlyCategoryPick = !!(tgt && tgt.hasAttribute && tgt.hasAttribute('data-form-type'));
-      if (!isOnlyCategoryPick) {
+      if (isOnlyCategoryPick) {
+        if (draftResume && !draftResume.hidden) setDraftBanner(false, '', false);
+      } else {
         clearTimeout(draftTimer);
         draftTimer = setTimeout(saveDraft, 200);
       }
@@ -4093,7 +4126,7 @@
     form.addEventListener('submit', function () {
       try { localStorage.removeItem(draftKey); } catch (e) {}
     });
-    restoreDraft();
+    checkSavedDraftPrompt();
 
     // Focus first field error
     const firstErr = one('.field-error', form);
