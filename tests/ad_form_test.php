@@ -145,6 +145,14 @@ $partsRichTitle = suggestAdTitle([
 ]);
 check($partsRichTitle === 'Ekran/LCD za iPhone 13 – Soft OLED (bez rama)', 'naslov delova sa klasom i ramom: ' . $partsRichTitle);
 
+$partsHousingTitle = suggestAdTitle([
+    'ad_type' => 'delovi',
+    'equipment_type' => 'Kućište/Staklo',
+    'part_glass_type' => 'Kompletno kućište',
+    'compatible_models' => 'Apple iPhone 18 Pro',
+]);
+check($partsHousingTitle === 'Kućište za Apple iPhone 18 Pro', 'naslov kućišta sa tipom i modelom: ' . $partsHousingTitle);
+
 $partsRichExtras = parseAdFormExtras([
     'listing_type' => 'sell',
     'equipment_type' => 'Displej/LCD',
