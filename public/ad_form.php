@@ -137,6 +137,8 @@ if ($isEdit) {
     } elseif ($tipParam === 'servis') {
         $ad['ad_type'] = 'servis';
         $ad['listing_type'] = 'service';
+    } elseif ($tipParam === 'telefon') {
+        $ad['ad_type'] = 'telefon';
     }
 }
 
