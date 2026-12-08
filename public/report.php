@@ -16,7 +16,7 @@ if ($ad && !$targetUser) {
 
 if (!$ad && !$targetUser) {
     setFlash('danger', 'Prijava nije validna — nedostaje oglas ili korisnik.');
-    header('Location: /index.php');
+    header('Location: /');
     exit;
 }
 
