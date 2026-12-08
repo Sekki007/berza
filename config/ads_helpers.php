@@ -1196,7 +1196,16 @@ function adHighlightChips(array $ad): array
         if ($equipment !== '' && $equipment !== 'Ostalo') {
             $push($equipment);
         }
-        $push((string)($ad['originality'] ?? ''));
+        $pq = trim((string)($ad['part_quality'] ?? ''));
+        if ($pq !== '') {
+            $push($pq);
+        } else {
+            $push((string)($ad['originality'] ?? ''));
+        }
+        $push((string)($ad['part_frame'] ?? ''));
+        if (!empty($ad['part_tested'])) {
+            $push('Testiran');
+        }
     }
 
     return array_slice($chips, 0, 6);
@@ -1350,7 +1359,23 @@ function adKeyFactCards(array $ad): array
             $add('Tip', $equipment);
         }
         $add('Kompatibilno', (string)($ad['compatible_models'] ?? ''));
-        $add('Originalnost', (string)($ad['originality'] ?? ''));
+        $partQuality = trim((string)($ad['part_quality'] ?? ''));
+        if ($partQuality !== '') {
+            $add('Klasa', $partQuality);
+        } else {
+            $add('Originalnost', (string)($ad['originality'] ?? ''));
+        }
+        $add('Ram', (string)($ad['part_frame'] ?? ''));
+        $add('Tip kućišta', (string)($ad['part_glass_type'] ?? ''));
+        $add('Memorija ploče', (string)($ad['part_board_storage'] ?? ''));
+        $add('Status naloga', (string)($ad['part_board_lock'] ?? ''));
+        $add('Kapacitet', (string)($ad['part_battery_health'] ?? ''));
+        $add('Dostupnost', (string)($ad['part_stock'] ?? ''));
+        $add('Šifra dela', (string)($ad['part_sku'] ?? ''));
+        if (!empty($ad['part_install'])) {
+            $ip = trim((string)($ad['part_install_price'] ?? ''));
+            $add('Ugradnja', $ip !== '' ? 'Moguća (' . $ip . ')' : 'Moguća u servisu');
+        }
         $brand = trim((string)($ad['brand'] ?? ''));
         if ($brand !== '' && $brand !== 'Ostalo') {
             $add('Brend', $brand);

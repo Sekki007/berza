@@ -40,6 +40,20 @@ $ad = [
     'equipment_type' => '',
     'compatible_models' => '',
     'originality' => '',
+    'part_quality' => '',
+    'part_frame' => '',
+    'part_color' => '',
+    'part_sku' => '',
+    'part_stock' => '',
+    'part_tested' => 0,
+    'part_install' => 0,
+    'part_install_price' => '',
+    'part_battery_health' => '',
+    'part_adhesive' => 0,
+    'part_glass_type' => '',
+    'part_board_storage' => '',
+    'part_board_lock' => '',
+    'part_face_id' => 0,
     'service_types' => [],
     'supported_brands' => [],
     'has_work_warranty' => 0,
@@ -97,14 +111,32 @@ if ($isEdit) {
     // Brzi unos: zadrži tip / kategoriju / kontakt sa prethodnog oglasa
     $prefill = $_SESSION['kt_quick_prefill'] ?? null;
     if (is_array($prefill) && (isset($_GET['more']) || !empty($prefill['active']))) {
-        foreach (['ad_type', 'location', 'contact_phone', 'shop_category_id', 'currency', 'condition_state', 'brand'] as $key) {
-            if (!empty($prefill[$key])) {
+        foreach (['ad_type', 'location', 'contact_phone', 'shop_category_id', 'currency', 'condition_state', 'brand', 'equipment_type', 'part_stock', 'part_tested', 'part_install', 'part_install_price'] as $key) {
+            if (isset($prefill[$key]) && $prefill[$key] !== '') {
                 $ad[$key] = $prefill[$key];
             }
+        }
+        if (!empty($prefill['parts_bucket'])) {
+            $ad['_parts_bucket'] = (string)$prefill['parts_bucket'];
         }
         if (($ad['ad_type'] ?? '') === 'servis') {
             $ad['listing_type'] = 'service';
         }
+    }
+    // Opcioni direktni link: /postavi-oglas?tip=delovi ili ?tip=oprema
+    $tipParam = strtolower(trim((string)($_GET['tip'] ?? '')));
+    if ($tipParam === 'delovi') {
+        $ad['ad_type'] = 'delovi';
+        $ad['_parts_bucket'] = 'parts';
+        if (trim((string)$ad['equipment_type']) === '') {
+            $ad['equipment_type'] = 'Displej/LCD';
+        }
+    } elseif ($tipParam === 'oprema') {
+        $ad['ad_type'] = 'delovi';
+        $ad['_parts_bucket'] = 'oprema';
+    } elseif ($tipParam === 'servis') {
+        $ad['ad_type'] = 'servis';
+        $ad['listing_type'] = 'service';
     }
 }
 
@@ -186,14 +218,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($adType === 'servis') {
         $categoryGroup = 'service';
     } else {
-        // Chip vrste opreme → category_group
+        $partsBucket = trim((string)($_POST['parts_bucket'] ?? ''));
+        if (!in_array($partsBucket, ['parts', 'oprema'], true)) {
+            $partsBucket = '';
+        }
+        // Chip vrste dela / opreme → category_group & equipment_type
         $partsKind = trim((string)($_POST['parts_kind'] ?? ''));
-        $kindMap = adFormSchema()['parts_kind_chips'] ?? [];
+        $kindMap = array_merge(
+            adFormSchema()['parts_kind_chips'] ?? [],
+            adFormSchema()['parts_only_chips'] ?? [],
+            adFormSchema()['oprema_only_chips'] ?? []
+        );
         if ($partsKind !== '' && isset($kindMap[$partsKind])) {
             $categoryGroup = (string)$kindMap[$partsKind]['category_group'];
             if (trim((string)($extras['equipment_type'] ?? '')) === '') {
                 $extras['equipment_type'] = (string)$kindMap[$partsKind]['equipment_type'];
             }
+        }
+        if (trim((string)($extras['equipment_type'] ?? '')) === '') {
+            $extras['equipment_type'] = $partsBucket === 'parts' ? 'Rezervni delovi' : 'Ostalo';
+        }
+        if ($partsBucket !== '') {
+            $ad['_parts_bucket'] = $partsBucket;
         }
         $groupCfg = $cfg['groups'][$categoryGroup] ?? null;
         if (!$groupCfg || (string)($groupCfg['ad_type'] ?? '') !== 'delovi') {
@@ -390,17 +436,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             setFlash('success', 'Oglas je uspešno objavljen.');
             $addAnother = isset($_POST['save_and_add_another']);
             if ($addAnother) {
+                $bucketNow = ($payload['ad_type'] ?? '') === 'delovi' ? adEquipmentGroup($payload) : '';
                 $_SESSION['kt_quick_prefill'] = [
                     'active' => 1,
                     'ad_type' => (string)($payload['ad_type'] ?? 'telefon'),
+                    'parts_bucket' => $bucketNow,
+                    'equipment_type' => (string)($payload['equipment_type'] ?? ''),
                     'location' => (string)($payload['location'] ?? ''),
                     'contact_phone' => (string)($payload['contact_phone'] ?? ''),
                     'shop_category_id' => (string)($payload['shop_category_id'] ?? ''),
                     'currency' => (string)($payload['currency'] ?? 'eur'),
                     'condition_state' => (string)($payload['condition_state'] ?? ''),
                     'brand' => (string)($payload['brand'] ?? ''),
+                    'part_stock' => (string)($payload['part_stock'] ?? ''),
+                    'part_tested' => !empty($payload['part_tested']) ? 1 : 0,
+                    'part_install' => !empty($payload['part_install']) ? 1 : 0,
+                    'part_install_price' => (string)($payload['part_install_price'] ?? ''),
                 ];
-                header('Location: /ad_form.php?more=1');
+                header('Location: /postavi-oglas?more=1');
                 exit;
             }
             unset($_SESSION['kt_quick_prefill']);
@@ -475,18 +528,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $addAnother = isset($_POST['save_and_add_another']);
         if ($addAnother) {
+            $bucketNow = ($payload['ad_type'] ?? '') === 'delovi' ? adEquipmentGroup($payload) : '';
             $_SESSION['kt_quick_prefill'] = [
                 'active' => 1,
                 'ad_type' => (string)($payload['ad_type'] ?? 'telefon'),
+                'parts_bucket' => $bucketNow,
+                'equipment_type' => (string)($payload['equipment_type'] ?? ''),
                 'location' => (string)($payload['location'] ?? ''),
                 'contact_phone' => (string)($payload['contact_phone'] ?? ''),
                 'shop_category_id' => (string)($payload['shop_category_id'] ?? ''),
                 'currency' => (string)($payload['currency'] ?? 'eur'),
                 'condition_state' => (string)($payload['condition_state'] ?? ''),
                 'brand' => (string)($payload['brand'] ?? ''),
+                'part_stock' => (string)($payload['part_stock'] ?? ''),
+                'part_tested' => !empty($payload['part_tested']) ? 1 : 0,
+                'part_install' => !empty($payload['part_install']) ? 1 : 0,
+                'part_install_price' => (string)($payload['part_install_price'] ?? ''),
             ];
             setFlash('success', $msg . ' Možeš odmah dodati sledeći.');
-            header('Location: /ad_form.php?more=1');
+            header('Location: /postavi-oglas?more=1');
             exit;
         }
         unset($_SESSION['kt_quick_prefill']);
@@ -501,6 +561,17 @@ if ($currentType === 'servis' && !$allowServiceType) {
     $ad['ad_type'] = 'telefon';
     $ad['listing_type'] = 'sell';
 }
+$currentPartsBucket = 'parts';
+if ($currentType === 'delovi') {
+    if (!empty($ad['_parts_bucket']) && in_array((string)$ad['_parts_bucket'], ['parts', 'oprema'], true)) {
+        $currentPartsBucket = (string)$ad['_parts_bucket'];
+    } elseif (trim((string)($ad['equipment_type'] ?? '')) !== '') {
+        $currentPartsBucket = adEquipmentGroup($ad);
+    } else {
+        $currentPartsBucket = 'parts';
+    }
+}
+$currentUiType = $currentType === 'delovi' ? ($currentPartsBucket === 'oprema' ? 'oprema' : 'delovi') : $currentType;
 $currentPriceType = adPriceType($ad) === 'contact' ? 'negotiable' : adPriceType($ad);
 $currentCurrency = adCurrency($ad);
 $currentListing = normalizeListingType((string)($ad['listing_type'] ?? 'sell'), $currentType);
@@ -546,6 +617,7 @@ $pageTitle = ($isEdit ? 'Izmena oglasa' : 'Postavi oglas') . ' — KupiTelefon';
 $activePage = 'dodaj';
 $bodyClass = 'page-ad-form';
 $showSearch = false;
+$hideMobileBar = true;
 
 require __DIR__ . '/partials/layout-start.php';
 require __DIR__ . '/partials/ad-form-body.php';
