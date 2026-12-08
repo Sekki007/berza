@@ -3627,6 +3627,9 @@
       form.querySelectorAll('[data-wizard-next]').forEach(function (btn) {
         btn.addEventListener('click', function () {
           const nextStep = parseInt(btn.getAttribute('data-wizard-next') || '2', 10);
+          if (currentWizardStep === 1 && compatSearch && (compatSearch.value || '').trim()) {
+            addCompatLabel(compatSearch.value);
+          }
           if (currentWizardStep === 2 && nextStep === 3) {
             const photoInput = one('[data-photo-input]', form);
             if (photoInput && photoInput.required) {
@@ -3666,9 +3669,11 @@
     }
 
     // Sticky Live Preview Card (Desktop right column)
-    const previewAside = one('[data-ad-live-preview]');
     function updateLivePreview() {
+      const previewAside = one('[data-ad-live-preview]');
       if (!previewAside) return;
+      const compatValEl = one('[data-compat-value]', form);
+      const locEl = one('[data-location-input]', form) || one('[name="location"]', form);
       const typeEl = one('[data-form-type]:checked', form);
       const type = typeEl ? typeEl.value : 'telefon';
       const bucket = type === 'delovi' ? getActivePartsBucket(form) : 'parts';
@@ -3791,7 +3796,7 @@
 
       const pCompat = one('[data-preview-compat]', previewAside);
       if (pCompat) {
-        const cv = compatValue ? (compatValue.value || '').trim() : '';
+        const cv = compatValEl ? (compatValEl.value || '').trim() : '';
         if (type === 'delovi' && cv) {
           pCompat.hidden = false;
           pCompat.innerHTML = '<span>Odgovara za:</span> <strong></strong>';
@@ -3810,7 +3815,7 @@
 
       const pCity = one('[data-preview-city]', previewAside);
       if (pCity) {
-        const loc = locInp ? (locInp.value || '').trim() : '';
+        const loc = locEl ? (locEl.value || '').trim() : '';
         pCity.textContent = '📍 ' + (loc || 'Grad');
       }
       const pMeta = one('[data-preview-meta]', previewAside);
@@ -3823,11 +3828,11 @@
       const pScore = one('[data-preview-score]', previewAside);
       if (pScore) {
         let score = 35;
-        if (type === 'delovi' && compatValue && compatValue.value.trim()) score += 20;
+        if (type === 'delovi' && compatValEl && compatValEl.value.trim()) score += 20;
         else if (type === 'telefon' && ((one('#ad-model', form) && one('#ad-model', form).value.trim()) || (one('[data-phone-search]', form) && one('[data-phone-search]', form).value.trim()))) score += 20;
         else if (type === 'servis' && chips.length) score += 20;
         if ((priceTypeEl && priceTypeEl.value !== 'fixed') || (priceInput && priceInput.value.trim())) score += 20;
-        if (locInp && locInp.value.trim()) score += 10;
+        if (locEl && locEl.value.trim()) score += 10;
         if (firstThumb) score += 10;
         if (descEl && descEl.value.trim()) score += 5;
         pScore.textContent = Math.min(100, score) + '%';
