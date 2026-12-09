@@ -327,7 +327,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $hasKeptImage = array_intersect($originalImageUrls, $keptImageUrls) !== [];
     $hasValidUpload = false;
     if (isset($_FILES['images']) && is_array($_FILES['images']['name'] ?? null)) {
-        $allowedImageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'];
+        $allowedImageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+        if (class_exists('Imagick')) {
+            $allowedImageTypes[] = 'image/heic';
+            $allowedImageTypes[] = 'image/heif';
+        }
         foreach ($_FILES['images']['name'] as $imageIndex => $_imageName) {
             if ((int)($_FILES['images']['error'][$imageIndex] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
                 continue;

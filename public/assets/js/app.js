@@ -1116,12 +1116,18 @@
     const title = one('#ad-title', form) || one('[data-ad-title]', form);
     const suggestBtn = one('[data-suggest-title]', form);
     const titleHint = one('[data-title-hint]', form);
-    let titleManual = !!(title && (title.value || '').trim() !== '' && form.getAttribute('data-is-edit') === '1');
-    // Na novom oglasu: auto; na edit ako već ima naslov — ne diraj dok ne klikne Osveži
+    let titleEditedInSession = false;
+    let titleManual = false;
+    // Na novom oglasu: auto; na edit samo ako je postojeći naslov zaista ručno prilagođen
     if (title && (title.value || '').trim() !== '') {
       const heading = one('.ad-form-head h1, .ad-form-head h2', form);
       const isEdit = form.getAttribute('data-is-edit') === '1' || (!!heading && /Izmeni/i.test(heading.textContent || ''));
-      titleManual = isEdit;
+      if (isEdit) {
+        const currentTrim = (title.value || '').trim();
+        const autoTrim = (buildSuggestedAdTitle(form) || '').trim();
+        const stripBh = function (s) { return s.replace(/\s+BH\s+\d+%/i, '').replace(/\s+/g, ' ').trim().toLowerCase(); };
+        titleManual = autoTrim !== '' && stripBh(currentTrim) !== stripBh(autoTrim);
+      }
     }
 
     function setTitleHint() {
@@ -1146,6 +1152,7 @@
     if (suggestBtn) {
       suggestBtn.addEventListener('click', function () {
         titleManual = false;
+        titleEditedInSession = false;
         fillSuggestedTitle(true);
       });
     }
@@ -1170,9 +1177,17 @@
     if (title) {
       title.addEventListener('input', function () {
         titleManual = true;
+        titleEditedInSession = true;
         setTitleHint();
       });
     }
+
+    form.addEventListener('kt:model-changed', function () {
+      if (!titleEditedInSession) {
+        titleManual = false;
+        fillSuggestedTitle(true);
+      }
+    });
 
     form.querySelectorAll('[data-title-source]').forEach(function (el) {
       el.addEventListener('change', function () { fillSuggestedTitle(false); });
@@ -3340,6 +3355,7 @@
         modelInput.value = item.name;
         modelInput.dispatchEvent(new Event('input', { bubbles: true }));
       }
+      form.dispatchEvent(new CustomEvent('kt:model-changed'));
       if (search) search.value = item.label;
       if (suggestBox) suggestBox.hidden = true;
 
@@ -3466,10 +3482,73 @@
       function closePhoneSuggest() {
         suggestBox.hidden = true;
       }
+      function syncFreeTextPhoneModel(rawText) {
+        const text = (rawText || '').trim();
+        let matchedBrand = '';
+        let modelPart = text;
+        if (brandSel && text) {
+          const opts = Array.prototype.slice.call(brandSel.options || [])
+            .map(function (o) { return (o.value || '').trim(); })
+            .filter(function (v) { return v !== '' && v !== 'Ostalo'; })
+            .sort(function (a, b) { return b.length - a.length; });
+          const lower = text.toLowerCase();
+          for (let i = 0; i < opts.length; i++) {
+            const optLow = opts[i].toLowerCase();
+            if (lower === optLow) {
+              matchedBrand = opts[i];
+              modelPart = '';
+              break;
+            }
+            if (lower.indexOf(optLow + ' ') === 0) {
+              matchedBrand = opts[i];
+              modelPart = text.slice(opts[i].length).trim();
+              break;
+            }
+          }
+          if (!matchedBrand) {
+            const cueBrandMap = [
+              [/^iphone\b/i, 'Apple'],
+              [/^galaxy\b/i, 'Samsung'],
+              [/^pixel\b/i, 'Google Pixel'],
+              [/^(redmi|poco)\b/i, 'Xiaomi'],
+              [/^oneplus\b/i, 'OnePlus'],
+              [/^honor\b/i, 'Honor'],
+              [/^huawei\b/i, 'Huawei'],
+              [/^motorola\b|^moto\b/i, 'Motorola'],
+              [/^nothing\b/i, 'Nothing'],
+            ];
+            for (let j = 0; j < cueBrandMap.length; j++) {
+              if (cueBrandMap[j][0].test(text)) {
+                const candidate = cueBrandMap[j][1];
+                if (opts.indexOf(candidate) !== -1) {
+                  matchedBrand = candidate;
+                }
+                break;
+              }
+            }
+          }
+          if (matchedBrand) {
+            Array.prototype.forEach.call(brandSel.options, function (o) {
+              o.selected = o.value === matchedBrand;
+            });
+          } else if (!text) {
+            Array.prototype.forEach.call(brandSel.options, function (o) {
+              o.selected = o.value === '';
+            });
+          }
+        }
+        if (modelInput) {
+          modelInput.value = modelPart;
+          modelInput.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        form.dispatchEvent(new CustomEvent('kt:model-changed'));
+        refreshTitlePreview();
+      }
       search.addEventListener('input', function () {
         if (modelIdInput) modelIdInput.value = '';
         if (variantIdInput) variantIdInput.value = '';
         const raw = (search.value || '').trim();
+        syncFreeTextPhoneModel(raw);
         const q = raw.toLowerCase();
         if (q.length < 2) {
           suggestBox.hidden = true;
@@ -3497,12 +3576,10 @@
         manualBtn.addEventListener('click', function () {
           closePhoneSuggest();
           if (manualBox) manualBox.hidden = false;
+          syncFreeTextPhoneModel(raw);
           if (modelInput) {
-            modelInput.value = raw;
-            modelInput.dispatchEvent(new Event('input', { bubbles: true }));
             try { modelInput.focus(); } catch (e) {}
           }
-          refreshTitlePreview();
         });
         suggestBox.appendChild(manualBtn);
         suggestBox.hidden = false;

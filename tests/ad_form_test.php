@@ -24,8 +24,34 @@ $restore = [];
 foreach ($restorePaths as $path) {
     $restore[$path] = is_file($path) ? (string)file_get_contents($path) : null;
 }
-$stagedRoot = dirname(__DIR__) . '/public/uploads/ads/staged';
-register_shutdown_function(static function () use ($restore, $stagedRoot): void {
+$uploadsAdsRoot = dirname(__DIR__) . '/public/uploads/ads';
+$stagedRoot = $uploadsAdsRoot . '/staged';
+$createdTestAdIds = [];
+$mysqlSnapshots = [];
+
+require_once dirname(__DIR__) . '/config/bootstrap.php';
+
+if (function_exists('usesMySqlStorage') && usesMySqlStorage()) {
+    foreach (['ads.json', 'users.json', 'notifications.json'] as $fname) {
+        $mysqlSnapshots[$fname] = readJsonFile($fname);
+    }
+}
+
+register_shutdown_function(static function () use ($restore, $stagedRoot, $uploadsAdsRoot, &$createdTestAdIds, &$mysqlSnapshots): void {
+    $rmTree = static function (string $dir): void {
+        if (!is_dir($dir)) {
+            return;
+        }
+        $it = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($it as $file) {
+            $file->isDir() ? @rmdir($file->getPathname()) : @unlink($file->getPathname());
+        }
+        @rmdir($dir);
+    };
+
     foreach ($restore as $path => $contents) {
         if ($contents === null) {
             if (is_file($path)) {
@@ -35,18 +61,18 @@ register_shutdown_function(static function () use ($restore, $stagedRoot): void 
         }
         file_put_contents($path, $contents);
     }
-    if (is_dir($stagedRoot)) {
-        $it = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($stagedRoot, FilesystemIterator::SKIP_DOTS),
-            RecursiveIteratorIterator::CHILD_FIRST
-        );
-        foreach ($it as $file) {
-            $file->isDir() ? @rmdir($file->getPathname()) : @unlink($file->getPathname());
+    if ($mysqlSnapshots !== [] && function_exists('writeJsonFile')) {
+        foreach ($mysqlSnapshots as $fname => $payload) {
+            writeJsonFile($fname, $payload);
         }
     }
+    foreach (array_unique(array_map('intval', $createdTestAdIds)) as $tid) {
+        if ($tid > 0) {
+            $rmTree($uploadsAdsRoot . '/' . $tid);
+        }
+    }
+    $rmTree($stagedRoot);
 });
-
-require_once dirname(__DIR__) . '/config/bootstrap.php';
 
 $failed = 0;
 function check(bool $ok, string $message): void
@@ -249,16 +275,19 @@ function makeAdPayload(int $uid, string $type, string $title = ''): array
 }
 
 $idPhone = saveAd(makeAdPayload($uid, 'telefon', ''));
+$createdTestAdIds[] = $idPhone;
 $adPhone = getAdById($idPhone);
 check(is_array($adPhone) && getAdType($adPhone) === 'telefon', 'kreiran telefon oglas #' . $idPhone);
 check(trim((string)($adPhone['title'] ?? '')) !== '', 'telefon ima auto naslov: ' . (string)($adPhone['title'] ?? ''));
 
 $idParts = saveAd(makeAdPayload($uid, 'delovi', ''));
+$createdTestAdIds[] = $idParts;
 $adParts = getAdById($idParts);
 check(is_array($adParts) && getAdType($adParts) === 'delovi', 'kreiran delovi oglas #' . $idParts);
 check(str_contains((string)($adParts['title'] ?? ''), 'za'), 'delovi naslov sadrži za');
 
 $idService = saveAd(makeAdPayload($uid, 'servis', ''));
+$createdTestAdIds[] = $idService;
 $adService = getAdById($idService);
 check(is_array($adService) && getAdType($adService) === 'servis', 'kreiran servis oglas #' . $idService);
 check(getAdListingType($adService) === 'service', 'servis oglas ima listing_type=service');
@@ -270,6 +299,7 @@ $tradePayload['storage'] = '256GB';
 $tradePayload['model'] = 'iPhone 15 Pro';
 $tradePayload['title'] = suggestAdTitle($tradePayload);
 $idTrade = saveAd($tradePayload);
+$createdTestAdIds[] = $idTrade;
 $adTrade = getAdById($idTrade);
 check(is_array($adTrade) && getAdListingType($adTrade) === 'trade', 'kreiran Menjam oglas #' . $idTrade);
 check(str_contains((string)($adTrade['title'] ?? ''), '256GB'), 'Menjam naslov sadrži memoriju');
