@@ -665,10 +665,25 @@ class KupiTelefonRepository(
         accessories: List<String> = emptyList(),
         tradeFor: String = "",
         partsKind: String = "",
+        partsBucket: String = "",
         categoryGroup: String = "",
         equipmentType: String = "",
         compatibleModels: String = "",
         originality: String = "",
+        partQuality: String = "",
+        partFrame: String = "",
+        partColor: String = "",
+        partSku: String = "",
+        partStock: String = "",
+        partTested: Boolean = false,
+        partInstall: Boolean = false,
+        partInstallPrice: String = "",
+        partBatteryHealth: String = "",
+        partAdhesive: Boolean = false,
+        partGlassType: String = "",
+        partBoardStorage: String = "",
+        partBoardLock: String = "",
+        partFaceId: Boolean = false,
         serviceTypes: List<String> = emptyList(),
         supportedBrands: List<String> = emptyList(),
         serviceExtras: List<String> = emptyList(),
@@ -711,10 +726,27 @@ class KupiTelefonRepository(
             if (tradeFor.isNotBlank()) put("trade_for", part(tradeFor.trim()))
 
             if (partsKind.isNotBlank()) put("parts_kind", part(partsKind))
+            if (partsBucket.isNotBlank()) put("parts_bucket", part(partsBucket))
             if (categoryGroup.isNotBlank()) put("category_group", part(categoryGroup))
             if (equipmentType.isNotBlank()) put("equipment_type", part(equipmentType))
             if (compatibleModels.isNotBlank()) put("compatible_models", part(compatibleModels.trim()))
             if (originality.isNotBlank()) put("originality", part(originality))
+            if (partQuality.isNotBlank()) put("part_quality", part(partQuality))
+            if (partFrame.isNotBlank()) put("part_frame", part(partFrame))
+            if (partColor.isNotBlank()) put("part_color", part(partColor.trim()))
+            if (partSku.isNotBlank()) put("part_sku", part(partSku.trim()))
+            if (partStock.isNotBlank()) put("part_stock", part(partStock))
+            if (partTested) put("part_tested", part("1"))
+            if (partInstall) {
+                put("part_install", part("1"))
+                if (partInstallPrice.isNotBlank()) put("part_install_price", part(partInstallPrice.trim()))
+            }
+            if (partBatteryHealth.isNotBlank()) put("part_battery_health", part(partBatteryHealth))
+            if (partAdhesive) put("part_adhesive", part("1"))
+            if (partGlassType.isNotBlank()) put("part_glass_type", part(partGlassType))
+            if (partBoardStorage.isNotBlank()) put("part_board_storage", part(partBoardStorage))
+            if (partBoardLock.isNotBlank()) put("part_board_lock", part(partBoardLock))
+            if (partFaceId) put("part_face_id", part("1"))
 
             if (serviceTypes.isNotEmpty()) put("service_types", part(serviceTypes.joinToString(",")))
             if (supportedBrands.isNotEmpty()) put("supported_brands", part(supportedBrands.joinToString(",")))
