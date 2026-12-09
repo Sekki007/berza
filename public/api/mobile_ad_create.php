@@ -250,15 +250,22 @@ if ($method === 'GET') {
         return $out;
     };
 
-    $partsKindsOut = [];
-    foreach ((array)($schema['parts_kind_chips'] ?? []) as $kindKey => $meta) {
-        $partsKindsOut[] = [
-            'key' => (string)$kindKey,
-            'label' => (string)($meta['label'] ?? $kindKey),
-            'category_group' => (string)($meta['category_group'] ?? 'other_parts'),
-            'equipment_type' => (string)($meta['equipment_type'] ?? ''),
-        ];
-    }
+    $mapKindChips = static function (array $chips): array {
+        $out = [];
+        foreach ($chips as $kindKey => $meta) {
+            $out[] = [
+                'key' => (string)$kindKey,
+                'label' => (string)($meta['label'] ?? $kindKey),
+                'category_group' => (string)($meta['category_group'] ?? 'other_parts'),
+                'equipment_type' => (string)($meta['equipment_type'] ?? ''),
+            ];
+        }
+        return $out;
+    };
+
+    $partsKindsOut = $mapKindChips((array)($schema['parts_kind_chips'] ?? []));
+    $partsOnlyOut = $mapKindChips((array)($schema['parts_only_chips'] ?? []));
+    $opremaOnlyOut = $mapKindChips((array)($schema['oprema_only_chips'] ?? []));
 
     $shopCatsOut = [];
     if (is_array($profile) && function_exists('getShopCategories')) {
@@ -282,12 +289,23 @@ if ($method === 'GET') {
         'storages' => $storages,
         'ram_options' => array_values((array)($schema['ram_options'] ?? ['4GB', '6GB', '8GB', '12GB', '16GB'])),
         'conditions' => $conditions,
-        'parts_conditions' => array_values((array)($schema['parts_conditions'] ?? ['Novo', 'Polovno'])),
+        'parts_conditions' => array_values((array)($schema['parts_conditions'] ?? ['Novo', 'Skinuto (Pulled)', 'Reparirano', 'Polovno'])),
+        'oprema_conditions' => array_values((array)($schema['oprema_conditions'] ?? ['Novo', 'Polovno'])),
         'sim_statuses' => array_values((array)($schema['sim_statuses'] ?? ['SIM Free', 'Zaključan na mrežu', 'Dual SIM/eSIM'])),
         'originality_options' => array_values((array)($schema['originality_options'] ?? ['Original', 'Kopija/A klasa', 'Univerzalno', 'Ne znam'])),
+        'part_quality_screen' => array_values((array)($schema['part_quality_screen'] ?? [])),
+        'part_quality_battery' => array_values((array)($schema['part_quality_battery'] ?? [])),
+        'part_quality_general' => array_values((array)($schema['part_quality_general'] ?? [])),
+        'part_frame_options' => array_values((array)($schema['part_frame_options'] ?? ['Sa ramom', 'Bez rama'])),
+        'part_stock_options' => array_values((array)($schema['part_stock_options'] ?? ['1 kom', 'Više komada', 'Po porudžbini'])),
+        'part_battery_health_options' => array_values((array)($schema['part_battery_health_options'] ?? ['100% (Nova)', '90%+', '85%+'])),
+        'part_glass_types' => array_values((array)($schema['part_glass_types'] ?? ['Samo zadnje staklo', 'Kompletno kućište', 'Srednji ram'])),
+        'part_board_locks' => array_values((array)($schema['part_board_locks'] ?? ['Čista (bez iCloud/FRP)', 'Zaključana / Za delove'])),
         'device_types' => $kvMap((array)($schema['device_types'] ?? ['phone' => 'Telefon', 'tablet' => 'Tablet', 'watch' => 'Pametni sat', 'earbuds' => 'Slušalice / AirPods', 'other' => 'Ostalo'])),
         'accessories' => $kvMap((array)($schema['phone_accessories'] ?? [])),
         'parts_kinds' => $partsKindsOut,
+        'parts_only_chips' => $partsOnlyOut,
+        'oprema_only_chips' => $opremaOnlyOut,
         'service_types' => $kvMap((array)($schema['service_types'] ?? [])),
         'service_extras' => $kvMap((array)($schema['service_extras'] ?? [])),
         'catalog' => $catalogBundle['catalog'],
@@ -403,11 +421,10 @@ foreach (['accessories', 'service_types', 'supported_brands', 'service_extras', 
         $postForExtras[$listKey] = mobileNormalizeListPost($postForExtras[$listKey]);
     }
 }
-if (isset($postForExtras['has_warranty']) && in_array(strtolower(trim((string)$postForExtras['has_warranty'])), ['', '0', 'false'], true)) {
-    unset($postForExtras['has_warranty']);
-}
-if (isset($postForExtras['has_work_warranty']) && in_array(strtolower(trim((string)$postForExtras['has_work_warranty'])), ['', '0', 'false'], true)) {
-    unset($postForExtras['has_work_warranty']);
+foreach (['has_warranty', 'has_work_warranty', 'part_tested', 'part_install', 'part_adhesive', 'part_face_id'] as $boolKey) {
+    if (isset($postForExtras[$boolKey]) && in_array(strtolower(trim((string)$postForExtras[$boolKey])), ['', '0', 'false'], true)) {
+        unset($postForExtras[$boolKey]);
+    }
 }
 
 $extras = function_exists('parseAdFormExtras') ? parseAdFormExtras($postForExtras, $adType) : [];
@@ -418,13 +435,25 @@ if ($adType === 'telefon') {
 } elseif ($adType === 'servis') {
     $categoryGroup = 'service';
 } else {
+    $partsBucket = trim((string)($_POST['parts_bucket'] ?? ''));
+    if (!in_array($partsBucket, ['parts', 'oprema'], true)) {
+        $partsBucket = '';
+    }
     $partsKind = trim((string)($_POST['parts_kind'] ?? ''));
-    $kindMap = function_exists('adFormSchema') ? (adFormSchema()['parts_kind_chips'] ?? []) : [];
+    $schemaNow = function_exists('adFormSchema') ? adFormSchema() : [];
+    $kindMap = array_merge(
+        $schemaNow['parts_kind_chips'] ?? [],
+        $schemaNow['parts_only_chips'] ?? [],
+        $schemaNow['oprema_only_chips'] ?? []
+    );
     if ($partsKind !== '' && isset($kindMap[$partsKind])) {
         $categoryGroup = (string)$kindMap[$partsKind]['category_group'];
         if (trim((string)($extras['equipment_type'] ?? '')) === '') {
             $extras['equipment_type'] = (string)$kindMap[$partsKind]['equipment_type'];
         }
+    }
+    if (trim((string)($extras['equipment_type'] ?? '')) === '') {
+        $extras['equipment_type'] = $partsBucket === 'parts' ? 'Rezervni delovi' : 'Ostalo';
     }
     if ($categoryGroup === '') {
         $categoryGroup = 'other_parts';

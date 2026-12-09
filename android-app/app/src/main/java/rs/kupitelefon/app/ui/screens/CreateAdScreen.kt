@@ -166,8 +166,10 @@ fun CreateAdScreen(
     val scope = rememberCoroutineScope()
     val currentUser by repository.currentUser.collectAsState()
 
-    // Režim rada: Brza objava (10s) vs Detaljna forma
-    var quickMode by rememberSaveable { mutableStateOf(true) }
+    // Režim rada: 3 koraka (kao na webu) vs ⚡ Brza objava (10s)
+    var quickMode by rememberSaveable { mutableStateOf(false) }
+    var wizardStep by rememberSaveable { mutableIntStateOf(1) }
+    val scrollState = rememberScrollState()
     var smartLineInput by remember { mutableStateOf("") }
     var showQuickContactEdit by remember { mutableStateOf(false) }
 
@@ -178,12 +180,47 @@ fun CreateAdScreen(
     var defaultStorages by remember { mutableStateOf(listOf("64GB", "128GB", "256GB", "512GB", "1TB")) }
     var ramOptions by remember { mutableStateOf(listOf("4GB", "6GB", "8GB", "12GB", "16GB")) }
     var phoneConditions by remember { mutableStateOf(listOf("Novo", "Kao novo", "Polovno", "Oštećeno/Za delove")) }
-    var partsConditions by remember { mutableStateOf(listOf("Novo", "Polovno")) }
+    var partsConditions by remember { mutableStateOf(listOf("Novo", "Skinuto (Pulled)", "Reparirano", "Polovno")) }
+    var opremaConditions by remember { mutableStateOf(listOf("Novo", "Polovno")) }
     var simStatuses by remember { mutableStateOf(listOf("SIM Free", "Zaključan na mrežu", "Dual SIM/eSIM")) }
     var originalityOptions by remember { mutableStateOf(listOf("Original", "Kopija/A klasa", "Univerzalno", "Ne znam")) }
+    var partQualityScreen by remember { mutableStateOf(listOf("Original Service Pack", "Original (Pulled)", "Soft OLED", "Hard OLED", "Incell / LCD", "TFT")) }
+    var partQualityBattery by remember { mutableStateOf(listOf("Original Service Pack", "Original (Skinuta)", "Zamenska (Zero Cycle)", "Pojačana")) }
+    var partQualityGeneral by remember { mutableStateOf(listOf("Original Service Pack", "Original (Skinut)", "Zamenski (AAA)")) }
+    var partFrameOptions by remember { mutableStateOf(listOf("Sa ramom", "Bez rama")) }
+    var partStockOptions by remember { mutableStateOf(listOf("1 kom", "Više komada", "Po porudžbini")) }
+    var partBatteryHealthOptions by remember { mutableStateOf(listOf("100% (Nova)", "90%+", "85%+")) }
+    var partGlassTypes by remember { mutableStateOf(listOf("Samo zadnje staklo", "Kompletno kućište", "Srednji ram")) }
+    var partBoardLocks by remember { mutableStateOf(listOf("Čista (bez iCloud/FRP)", "Zaključana / Za delove")) }
     var deviceTypes by remember { mutableStateOf(CatalogDefaults.defaultDeviceTypes) }
     var accessoryOptions by remember { mutableStateOf(CatalogDefaults.defaultAccessories) }
     var partsKinds by remember { mutableStateOf(CatalogDefaults.defaultPartsKinds) }
+    var partsOnlyChips by remember {
+        mutableStateOf(
+            listOf(
+                PartsKindOption("screen", "Ekran/LCD", "other_parts", "Displej/LCD"),
+                PartsKindOption("battery", "Baterija", "other_parts", "Baterija"),
+                PartsKindOption("housing", "Staklo / Kućište", "other_parts", "Kućište/Staklo"),
+                PartsKindOption("board", "Matična ploča", "other_parts", "Matična ploča"),
+                PartsKindOption("camera", "Kamera", "other_parts", "Kamera"),
+                PartsKindOption("connector", "Konektor / Flex", "other_parts", "Konektor/Flex"),
+                PartsKindOption("audio_part", "Zvučnik / Mik.", "other_parts", "Zvučnik/Mikrofon"),
+                PartsKindOption("other_part", "Ostali delovi", "other_parts", "Rezervni delovi"),
+            )
+        )
+    }
+    var opremaOnlyChips by remember {
+        mutableStateOf(
+            listOf(
+                PartsKindOption("maska", "Maska", "cases_protection", "Maska/Futrola"),
+                PartsKindOption("glass", "Zaštitno staklo", "cases_protection", "Zaštitno staklo"),
+                PartsKindOption("charger", "Punjač/kabl", "chargers_cables", "Punjač/Kabl"),
+                PartsKindOption("audio", "Slušalice", "audio_accessories", "Slušalice"),
+                PartsKindOption("powerbank", "PowerBank", "chargers_cables", "PowerBank"),
+                PartsKindOption("other", "Ostalo", "other_parts", "Ostalo"),
+            )
+        )
+    }
     var serviceTypeOptions by remember { mutableStateOf(CatalogDefaults.defaultServiceTypes) }
     var serviceExtraOptions by remember { mutableStateOf(CatalogDefaults.defaultServiceExtras) }
     var shopCategories by remember { mutableStateOf<List<KeyLabelOption>>(emptyList()) }
@@ -193,6 +230,7 @@ fun CreateAdScreen(
 
     // Osnovni state forme
     var adType by remember { mutableStateOf("telefon") }
+    var partsBucket by remember { mutableStateOf("parts") } // "parts" = Delovi, "oprema" = Oprema
     var listingType by remember { mutableStateOf("sell") }
 
     // Telefon state + katalog autocomplete
@@ -229,12 +267,26 @@ fun CreateAdScreen(
     var tradeFor by remember { mutableStateOf("") }
     var showTradeDropdown by remember { mutableStateOf(false) }
 
-    // Delovi / Oprema state
+    // Delovi / Oprema state (1:1 sa web formom)
     var selectedPartsKind by remember { mutableStateOf<PartsKindOption?>(null) }
     var compatQuery by remember { mutableStateOf("") }
     var showCompatDropdown by remember { mutableStateOf(false) }
     var compatibleList by remember { mutableStateOf<List<String>>(emptyList()) }
     var originality by remember { mutableStateOf("Ne znam") }
+    var partQuality by remember { mutableStateOf("") }
+    var partFrame by remember { mutableStateOf("") }
+    var partColor by remember { mutableStateOf("") }
+    var partSku by remember { mutableStateOf("") }
+    var partStock by remember { mutableStateOf("1 kom") }
+    var partTested by remember { mutableStateOf(false) }
+    var partInstall by remember { mutableStateOf(false) }
+    var partInstallPrice by remember { mutableStateOf("") }
+    var partBatteryHealth by remember { mutableStateOf("") }
+    var partAdhesive by remember { mutableStateOf(false) }
+    var partGlassType by remember { mutableStateOf("") }
+    var partBoardStorage by remember { mutableStateOf("") }
+    var partBoardLock by remember { mutableStateOf("") }
+    var partFaceId by remember { mutableStateOf(false) }
 
     // Servis state
     var selectedServiceTypes by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -322,11 +374,22 @@ fun CreateAdScreen(
                     if (res.ramOptions.isNotEmpty()) ramOptions = res.ramOptions
                     if (res.conditions.isNotEmpty()) phoneConditions = res.conditions
                     if (res.partsConditions.isNotEmpty()) partsConditions = res.partsConditions
+                    if (res.opremaConditions.isNotEmpty()) opremaConditions = res.opremaConditions
                     if (res.simStatuses.isNotEmpty()) simStatuses = res.simStatuses
                     if (res.originalityOptions.isNotEmpty()) originalityOptions = res.originalityOptions
+                    if (res.partQualityScreen.isNotEmpty()) partQualityScreen = res.partQualityScreen
+                    if (res.partQualityBattery.isNotEmpty()) partQualityBattery = res.partQualityBattery
+                    if (res.partQualityGeneral.isNotEmpty()) partQualityGeneral = res.partQualityGeneral
+                    if (res.partFrameOptions.isNotEmpty()) partFrameOptions = res.partFrameOptions
+                    if (res.partStockOptions.isNotEmpty()) partStockOptions = res.partStockOptions
+                    if (res.partBatteryHealthOptions.isNotEmpty()) partBatteryHealthOptions = res.partBatteryHealthOptions
+                    if (res.partGlassTypes.isNotEmpty()) partGlassTypes = res.partGlassTypes
+                    if (res.partBoardLocks.isNotEmpty()) partBoardLocks = res.partBoardLocks
                     if (res.deviceTypes.isNotEmpty()) deviceTypes = res.deviceTypes
                     if (res.accessories.isNotEmpty()) accessoryOptions = res.accessories
                     if (res.partsKinds.isNotEmpty()) partsKinds = res.partsKinds
+                    if (res.partsOnlyChips.isNotEmpty()) partsOnlyChips = res.partsOnlyChips
+                    if (res.opremaOnlyChips.isNotEmpty()) opremaOnlyChips = res.opremaOnlyChips
                     if (res.serviceTypes.isNotEmpty()) serviceTypeOptions = res.serviceTypes
                     if (res.serviceExtras.isNotEmpty()) serviceExtraOptions = res.serviceExtras
                     if (res.shopCategories.isNotEmpty()) shopCategories = res.shopCategories
@@ -456,14 +519,24 @@ fun CreateAdScreen(
             if (base.isNotBlank() && condition.isNotBlank()) "$base – $condition" else base
         }
         "delovi" -> {
-            val kindLabel = selectedPartsKind?.equipmentType?.ifBlank { selectedPartsKind?.label } ?: "Oprema / Deo"
+            val isRealParts = partsBucket == "parts"
+            val kindLabel = selectedPartsKind?.label?.ifBlank { selectedPartsKind?.equipmentType }
+                ?: if (isRealParts) "Rezervni deo" else "Oprema"
             val target = when {
-                compatibleList.isNotEmpty() -> "za " + compatibleList.take(2).joinToString(", ")
+                compatibleList.isNotEmpty() -> "za " + compatibleList.take(2).joinToString(" / ")
                 brand.isNotBlank() -> brand
                 else -> ""
             }
-            val orig = if (originality == "Original") "Original" else ""
-            listOf(kindLabel, target, orig).filter { it.isNotBlank() }.joinToString(" ")
+            var base = listOf(kindLabel, target).filter { it.isNotBlank() }.joinToString(" ")
+            if (isRealParts && partQuality.isNotBlank()) {
+                base += " – $partQuality"
+                if (selectedPartsKind?.equipmentType == "Displej/LCD" && partFrame.isNotBlank()) {
+                    base += " (${partFrame.lowercase()})"
+                }
+            } else if (originality.isNotBlank() && originality != "Ne znam") {
+                base += " – $originality"
+            }
+            base.trim().take(120)
         }
         else -> {
             val svcs = serviceTypeOptions.filter { it.key in selectedServiceTypes }.map { it.label }
@@ -473,8 +546,9 @@ fun CreateAdScreen(
     }
 
     LaunchedEffect(
-        adType, listingType, brand, model, storage, condition, batteryUnknown, batterySlider,
-        selectedPartsKind, compatibleList, originality, selectedServiceTypes, location, titleEditedManually,
+        adType, partsBucket, listingType, brand, model, storage, condition, batteryUnknown, batterySlider,
+        selectedPartsKind, compatibleList, originality, partQuality, partFrame,
+        selectedServiceTypes, location, titleEditedManually,
     ) {
         if (!titleEditedManually) {
             title = composeSuggestedTitle()
@@ -519,10 +593,31 @@ fun CreateAdScreen(
                 }
             }
             "delovi" -> {
-                val kind = selectedPartsKind?.equipmentType?.ifBlank { selectedPartsKind?.label } ?: "Deo / oprema"
+                val kind = selectedPartsKind?.equipmentType?.ifBlank { selectedPartsKind?.label }
+                    ?: if (partsBucket == "parts") "Rezervni deo" else "Oprema"
                 val compat = if (compatibleList.isNotEmpty()) " za ${compatibleList.joinToString(", ")}" else ""
                 lines.add("$kind$compat, stanje: ${condition.lowercase()}.")
-                if (originality.isNotBlank() && originality != "Ne znam") lines.add("Originalnost: $originality.")
+                if (partsBucket == "parts") {
+                    val partSpecs = mutableListOf<String>()
+                    if (partQuality.isNotBlank()) partSpecs.add("Klasa: $partQuality")
+                    if (partFrame.isNotBlank()) partSpecs.add(partFrame)
+                    if (partColor.isNotBlank()) partSpecs.add("Boja: $partColor")
+                    if (partBatteryHealth.isNotBlank()) partSpecs.add("Kapacitet: $partBatteryHealth")
+                    if (partAdhesive) partSpecs.add("Lepak uključen")
+                    if (partGlassType.isNotBlank()) partSpecs.add(partGlassType)
+                    if (partBoardStorage.isNotBlank()) partSpecs.add("Memorija: $partBoardStorage")
+                    if (partBoardLock.isNotBlank()) partSpecs.add(partBoardLock)
+                    if (partFaceId) partSpecs.add("Face ID / Touch ID ispravan")
+                    if (partSpecs.isNotEmpty()) lines.add(partSpecs.joinToString(" · ") + ".")
+                    if (partSku.isNotBlank()) lines.add("Šifra dela: $partSku.")
+                    if (partTested) lines.add("Deo je testiran pre slanja.")
+                    if (partInstall) {
+                        val ip = partInstallPrice.trim()
+                        lines.add("Moguća ugradnja u našem servisu" + (if (ip.isNotBlank()) " ($ip)" else "") + ".")
+                    }
+                } else if (originality.isNotBlank() && originality != "Ne znam") {
+                    lines.add("Originalnost: $originality.")
+                }
             }
             "servis" -> {
                 val svcs = serviceTypeOptions.filter { it.key in selectedServiceTypes }.map { it.label }
@@ -693,10 +788,25 @@ fun CreateAdScreen(
                 accessories = selectedAccessories.toList(),
                 tradeFor = tradeFor,
                 partsKind = selectedPartsKind?.key.orEmpty(),
+                partsBucket = if (adType == "delovi") partsBucket else "",
                 categoryGroup = selectedPartsKind?.categoryGroup.orEmpty(),
                 equipmentType = selectedPartsKind?.equipmentType.orEmpty(),
                 compatibleModels = compatibleList.joinToString(", "),
                 originality = originality,
+                partQuality = if (adType == "delovi" && partsBucket == "parts") partQuality else "",
+                partFrame = if (adType == "delovi" && partsBucket == "parts") partFrame else "",
+                partColor = if (adType == "delovi" && partsBucket == "parts") partColor else "",
+                partSku = if (adType == "delovi" && partsBucket == "parts") partSku else "",
+                partStock = if (adType == "delovi" && partsBucket == "parts") partStock else "",
+                partTested = adType == "delovi" && partsBucket == "parts" && partTested,
+                partInstall = adType == "delovi" && partsBucket == "parts" && partInstall,
+                partInstallPrice = if (adType == "delovi" && partsBucket == "parts" && partInstall) partInstallPrice else "",
+                partBatteryHealth = if (adType == "delovi" && partsBucket == "parts") partBatteryHealth else "",
+                partAdhesive = adType == "delovi" && partsBucket == "parts" && partAdhesive,
+                partGlassType = if (adType == "delovi" && partsBucket == "parts") partGlassType else "",
+                partBoardStorage = if (adType == "delovi" && partsBucket == "parts") partBoardStorage else "",
+                partBoardLock = if (adType == "delovi" && partsBucket == "parts") partBoardLock else "",
+                partFaceId = adType == "delovi" && partsBucket == "parts" && partFaceId,
                 serviceTypes = selectedServiceTypes.toList(),
                 supportedBrands = selectedSupportedBrands.toList(),
                 serviceExtras = selectedServiceExtras.toList(),
@@ -718,6 +828,16 @@ fun CreateAdScreen(
                 color = ""
                 tradeFor = ""
                 compatibleList = emptyList()
+                partQuality = ""
+                partFrame = ""
+                partColor = ""
+                partSku = ""
+                partBatteryHealth = ""
+                partAdhesive = false
+                partGlassType = ""
+                partBoardStorage = ""
+                partBoardLock = ""
+                partFaceId = false
                 title = ""
                 titleEditedManually = false
                 showTitleEditor = false
@@ -725,6 +845,8 @@ fun CreateAdScreen(
                 description = ""
                 selectedImages = emptyList()
                 submitToken = ""
+                wizardStep = 1
+                scope.launch { scrollState.animateScrollTo(0) }
                 // Pripremi novi submit token odmah ako korisnik nastavlja da dodaje
                 repository.getCreateAdBootstrap().onSuccess { submitToken = it.adSubmitToken }
                 if (addAnother) {
@@ -796,7 +918,7 @@ fun CreateAdScreen(
                         Column {
                             Text("Postavi oglas", fontWeight = FontWeight.ExtraBold, fontSize = 19.sp)
                             Text(
-                                text = if (quickMode) "⚡ Brza objava za 10 sekundi" else "Detaljna forma za sve kategorije",
+                                text = if (quickMode) "⚡ Brza objava za 10 sekundi" else "Postavi oglas u 3 pregledna koraka",
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -805,7 +927,7 @@ fun CreateAdScreen(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
                 )
                 if (currentUser != null) {
-                    // Prekidač režima: ⚡ Brza objava | Detaljna forma
+                    // Prekidač režima: 3 koraka (kao na webu) | ⚡ Brza objava
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -813,7 +935,7 @@ fun CreateAdScreen(
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                     ) {
                         KtSegmentedControl(
-                            options = listOf("quick" to "⚡ Brza objava", "full" to "Detaljna forma"),
+                            options = listOf("full" to "3 koraka", "quick" to "⚡ Brza objava"),
                             selectedKey = if (quickMode) "quick" else "full",
                             onSelect = { quickMode = (it == "quick") },
                         )
@@ -846,30 +968,32 @@ fun CreateAdScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .background(MaterialTheme.colorScheme.background)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // =========================================================================
-            // ✨ PAMETNA 1-LINIJA (HERO KARTICA NA VRHU OBE FORME!)
-            // =========================================================================
-            SmartOneLineCard(
-                input = smartLineInput,
-                parsed = smartPreview,
-                onInputChange = { smartLineInput = it },
-                onPickExample = { ex ->
-                    smartLineInput = ex
-                    val parsedEx = SmartAdParser.parse(ex, modelPool, brands, cities)
-                    applySmartLine(parsedEx)
-                },
-                onPasteAndApply = { pasted ->
-                    smartLineInput = pasted
-                    val parsedPaste = SmartAdParser.parse(pasted, modelPool, brands, cities)
-                    applySmartLine(parsedPaste)
-                },
-                onApply = { applySmartLine(smartPreview) },
-                onClear = { smartLineInput = "" },
-            )
+            if (quickMode) {
+                // =========================================================================
+                // ✨ PAMETNA 1-LINIJA (HERO KARTICA ZA BRZU OBJAVU)
+                // =========================================================================
+                SmartOneLineCard(
+                    input = smartLineInput,
+                    parsed = smartPreview,
+                    onInputChange = { smartLineInput = it },
+                    onPickExample = { ex ->
+                        smartLineInput = ex
+                        val parsedEx = SmartAdParser.parse(ex, modelPool, brands, cities)
+                        applySmartLine(parsedEx)
+                    },
+                    onPasteAndApply = { pasted ->
+                        smartLineInput = pasted
+                        val parsedPaste = SmartAdParser.parse(pasted, modelPool, brands, cities)
+                        applySmartLine(parsedPaste)
+                    },
+                    onApply = { applySmartLine(smartPreview) },
+                    onClear = { smartLineInput = "" },
+                )
+            }
 
             // =========================================================================
             // REŽIM 1: ⚡ BRZA OBJAVA (10 SEKUNDI, SVE NA JEDNOM EKRANU!)
@@ -1169,62 +1293,161 @@ fun CreateAdScreen(
                 }
             } else {
                 // =========================================================================
-                // REŽIM 2: DETALJNA FORMA (TELEFON / DELOVI / SERVIS + SVI DETALJI)
+                // REŽIM 2: 3-KORAKA WIZARD FORMA (1:1 SA WEB FORMOM!)
                 // =========================================================================
+                val isRealParts = adType == "delovi" && partsBucket == "parts"
+                val step1Label = when {
+                    adType == "telefon" -> "Uređaj"
+                    isRealParts -> "Deo i model"
+                    adType == "delovi" -> "Oprema"
+                    else -> "Servis"
+                }
+                val step2Label = if (isRealParts) "Kvalitet i slike" else "Slike"
                 val step1Done = title.trim().length >= 3 && (adType == "servis" || model.isNotBlank() || brand.isNotBlank() || selectedPartsKind != null)
-                val step2Done = selectedImages.isNotEmpty()
+                val step2Done = selectedImages.isNotEmpty() || (isRealParts && partQuality.isNotBlank())
                 val step3Done = location.isNotBlank() && (priceOpen || (price.toIntOrNull() ?: 0) > 0)
 
+                fun goToStep(target: Int) {
+                    wizardStep = target.coerceIn(1, 3)
+                    scope.launch { scrollState.animateScrollTo(0) }
+                }
+
+                // Stepper traka (Korak 1 · Korak 2 · Korak 3)
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        listOf(
+                            Triple(1, step1Label, step1Done),
+                            Triple(2, step2Label, step2Done),
+                            Triple(3, "Cena", step3Done),
+                        ).forEach { (num, lbl, done) ->
+                            val active = wizardStep == num
+                            val bg = when {
+                                active -> KtGreen
+                                done -> MaterialTheme.colorScheme.primaryContainer
+                                else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                            }
+                            val fg = when {
+                                active -> Color.White
+                                done -> MaterialTheme.colorScheme.onPrimaryContainer
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = bg,
+                                modifier = Modifier.weight(1f).clickable { goToStep(num) },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = if (done && !active) "✓" else "$num.",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = fg,
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = lbl,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                                        color = fg,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (wizardStep == 1) {
                 FormSectionCard(
                     stepNumber = 1,
                     title = "Šta postavljaš?",
-                    subtitle = "Izaberi kategoriju i pronađi model iz baze",
+                    subtitle = "Izaberi kategoriju i unesi osnovne detalje",
                     completed = step1Done,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        CategoryTile(
-                            title = "Telefon",
-                            subtitle = "Telefoni, satovi",
-                            icon = Icons.Filled.Smartphone,
-                            selected = adType == "telefon",
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                adType = "telefon"
-                                if (listingType == "service") listingType = "sell"
-                                if (condition !in phoneConditions) condition = "Polovno"
-                            },
-                        )
-                        CategoryTile(
-                            title = "Delovi",
-                            subtitle = "Oprema, ekrani",
-                            icon = Icons.Filled.Headphones,
-                            selected = adType == "delovi",
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                adType = "delovi"
-                                if (listingType == "service" || listingType == "trade") listingType = "sell"
-                                if (condition !in partsConditions) condition = "Novo"
-                            },
-                        )
-                        CategoryTile(
-                            title = "Servis",
-                            subtitle = if (canPostService) "Popravke" else "PIB firma",
-                            icon = Icons.Filled.Build,
-                            selected = adType == "servis",
-                            enabled = canPostService,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                if (canPostService) {
-                                    adType = "servis"
-                                    listingType = "service"
-                                } else {
-                                    onShowMessage("Servisne usluge objavljuju firme sa potvrđenim PIB-om.")
-                                }
-                            },
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            CategoryTile(
+                                title = "Telefon",
+                                subtitle = "Telefoni, satovi",
+                                icon = Icons.Filled.Smartphone,
+                                selected = adType == "telefon",
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    adType = "telefon"
+                                    if (listingType == "service") listingType = "sell"
+                                    if (condition !in phoneConditions) condition = "Polovno"
+                                },
+                            )
+                            CategoryTile(
+                                title = "Delovi",
+                                subtitle = "Ekrani, baterije",
+                                icon = Icons.Filled.Build,
+                                selected = adType == "delovi" && partsBucket == "parts",
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    adType = "delovi"
+                                    partsBucket = "parts"
+                                    if (listingType == "service" || listingType == "trade") listingType = "sell"
+                                    if (selectedPartsKind == null || partsOnlyChips.none { it.key == selectedPartsKind?.key }) {
+                                        selectedPartsKind = partsOnlyChips.firstOrNull()
+                                    }
+                                    if (condition !in partsConditions) condition = "Novo"
+                                },
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            CategoryTile(
+                                title = "Oprema",
+                                subtitle = "Maske, punjači",
+                                icon = Icons.Filled.Headphones,
+                                selected = adType == "delovi" && partsBucket == "oprema",
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    adType = "delovi"
+                                    partsBucket = "oprema"
+                                    if (listingType == "service" || listingType == "trade") listingType = "sell"
+                                    if (selectedPartsKind == null || opremaOnlyChips.none { it.key == selectedPartsKind?.key }) {
+                                        selectedPartsKind = opremaOnlyChips.firstOrNull()
+                                    }
+                                    if (condition !in opremaConditions) condition = "Novo"
+                                },
+                            )
+                            CategoryTile(
+                                title = "Servis",
+                                subtitle = if (canPostService) "Popravke" else "PIB firma",
+                                icon = Icons.Filled.Star,
+                                selected = adType == "servis",
+                                enabled = canPostService,
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    if (canPostService) {
+                                        adType = "servis"
+                                        listingType = "service"
+                                    } else {
+                                        onShowMessage("Servisne usluge objavljuju firme sa potvrđenim PIB-om.")
+                                    }
+                                },
+                            )
+                        }
                     }
 
                     if (adType != "servis") {
@@ -1508,21 +1731,52 @@ fun CreateAdScreen(
                     }
 
                     if (adType == "delovi") {
-                        FieldLabel("Vrsta dela ili opreme")
+                        val activeKindChips = if (isRealParts) partsOnlyChips else opremaOnlyChips
+                        FieldLabel(if (isRealParts) "Vrsta rezervnog dela" else "Vrsta opreme")
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            partsKinds.forEach { kind -> KtChoiceChip(kind.label, selectedPartsKind?.key == kind.key) { selectedPartsKind = kind } }
+                            activeKindChips.forEach { kind ->
+                                KtChoiceChip(kind.label, selectedPartsKind?.key == kind.key) {
+                                    selectedPartsKind = kind
+                                    if (isRealParts) {
+                                        partQuality = ""
+                                        partFrame = ""
+                                    }
+                                }
+                            }
                         }
-                        FieldLabel("Za koji model odgovara? (iz baze)")
-                        OutlinedTextField(
-                            value = compatQuery,
-                            onValueChange = { compatQuery = it; showCompatDropdown = true },
-                            placeholder = { Text("Kucaj model da dodaš (npr. iPhone 14 Pro)…") },
-                            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ktFieldColors(),
+                        FieldLabel("Kompatibilni modeli (iz baze ili ručno)")
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                        )
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            OutlinedTextField(
+                                value = compatQuery,
+                                onValueChange = { compatQuery = it; showCompatDropdown = true },
+                                placeholder = { Text("npr. iPhone 14 Pro, Galaxy S23…") },
+                                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ktFieldColors(),
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (compatQuery.trim().length >= 2) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val clean = compatQuery.trim()
+                                        if (clean.isNotBlank() && clean !in compatibleList) {
+                                            compatibleList = compatibleList + clean
+                                        }
+                                        compatQuery = ""
+                                        showCompatDropdown = false
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
+                                ) {
+                                    Text("+ Dodaj", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
                         AnimatedVisibility(visible = showCompatDropdown && compatSuggestions.isNotEmpty()) {
                             ModelAutocompleteDropdown(
                                 suggestions = compatSuggestions,
@@ -1551,13 +1805,32 @@ fun CreateAdScreen(
                                 }
                             }
                         }
-                        FieldLabel("Originalnost")
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            originalityOptions.forEach { orig -> KtChoiceChip(orig, originality == orig, compact = true) { originality = orig } }
-                        }
-                        FieldLabel("Stanje")
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            partsConditions.forEach { c -> KtChoiceChip(c, condition == c) { condition = c } }
+                        if (isRealParts) {
+                            FieldLabel("Šifra dela / OEM kod (opciono)")
+                            OutlinedTextField(
+                                value = partSku,
+                                onValueChange = { partSku = it.take(60) },
+                                placeholder = { Text("npr. GH82-30464A ili A2482") },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ktFieldColors(),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            FieldLabel("Dostupnost")
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                partStockOptions.forEach { st ->
+                                    KtChoiceChip(st, partStock == st, compact = true) { partStock = st }
+                                }
+                            }
+                        } else {
+                            FieldLabel("Originalnost")
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                originalityOptions.forEach { orig -> KtChoiceChip(orig, originality == orig, compact = true) { originality = orig } }
+                            }
+                            FieldLabel("Stanje")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                opremaConditions.forEach { c -> KtChoiceChip(c, condition == c) { condition = c } }
+                            }
                         }
                     }
 
@@ -1618,6 +1891,137 @@ fun CreateAdScreen(
                     }
                 }
 
+                Button(
+                    onClick = { goToStep(2) },
+                    colors = ButtonDefaults.buttonColors(containerColor = KtGreen, contentColor = Color.White),
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text(
+                        text = if (isRealParts) "Dalje: Kvalitet i slike →" else "Dalje: Fotografije →",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                } // kraj Korak 1
+
+                if (wizardStep == 2) {
+                // Dinamičke specifikacije dela (samo za Delovi — identično webu!)
+                if (isRealParts) {
+                    val eqNow = selectedPartsKind?.equipmentType.orEmpty()
+                    FormSectionCard(
+                        stepNumber = 2,
+                        title = "Kvalitet i specifikacije dela",
+                        subtitle = eqNow.ifBlank { "Rezervni deo" },
+                        completed = partQuality.isNotBlank() || condition.isNotBlank(),
+                    ) {
+                        FieldLabel("Stanje dela")
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            partsConditions.forEach { c -> KtChoiceChip(c, condition == c, compact = true) { condition = c } }
+                        }
+
+                        when (eqNow) {
+                            "Displej/LCD" -> {
+                                FieldLabel("Klasa ekrana")
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    partQualityScreen.forEach { q ->
+                                        KtChoiceChip(q, partQuality == q, compact = true) { partQuality = if (partQuality == q) "" else q }
+                                    }
+                                }
+                                FieldLabel("Ram")
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    partFrameOptions.forEach { f ->
+                                        KtChoiceChip(f, partFrame == f, compact = true) { partFrame = if (partFrame == f) "" else f }
+                                    }
+                                }
+                                FieldLabel("Boja (opciono)")
+                                OutlinedTextField(
+                                    value = partColor,
+                                    onValueChange = { partColor = it.take(40) },
+                                    placeholder = { Text("npr. Crna, Bela, Plava") },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ktFieldColors(),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            "Baterija" -> {
+                                FieldLabel("Klasa baterije")
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    partQualityBattery.forEach { q ->
+                                        KtChoiceChip(q, partQuality == q, compact = true) { partQuality = if (partQuality == q) "" else q }
+                                    }
+                                }
+                                FieldLabel("Kapacitet baterije")
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    partBatteryHealthOptions.forEach { bh ->
+                                        KtChoiceChip(bh, partBatteryHealth == bh, compact = true) { partBatteryHealth = if (partBatteryHealth == bh) "" else bh }
+                                    }
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Lepak / traka uključena", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Switch(checked = partAdhesive, onCheckedChange = { partAdhesive = it }, colors = SwitchDefaults.colors(checkedTrackColor = KtGreen))
+                                }
+                            }
+                            "Kućište/Staklo" -> {
+                                FieldLabel("Tip kućišta")
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    partGlassTypes.forEach { g ->
+                                        KtChoiceChip(g, partGlassType == g, compact = true) { partGlassType = if (partGlassType == g) "" else g }
+                                    }
+                                }
+                                FieldLabel("Klasa")
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    partQualityGeneral.forEach { q ->
+                                        KtChoiceChip(q, partQuality == q, compact = true) { partQuality = if (partQuality == q) "" else q }
+                                    }
+                                }
+                                FieldLabel("Boja (opciono)")
+                                OutlinedTextField(
+                                    value = partColor,
+                                    onValueChange = { partColor = it.take(40) },
+                                    placeholder = { Text("npr. Midnight, Graphite, Zelena") },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ktFieldColors(),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            "Matična ploča" -> {
+                                FieldLabel("Memorija ploče")
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    defaultStorages.forEach { st ->
+                                        KtChoiceChip(st, partBoardStorage == st, compact = true) { partBoardStorage = if (partBoardStorage == st) "" else st }
+                                    }
+                                }
+                                FieldLabel("Status naloga (iCloud / FRP)")
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    partBoardLocks.forEach { lk ->
+                                        KtChoiceChip(lk, partBoardLock == lk, compact = true) { partBoardLock = if (partBoardLock == lk) "" else lk }
+                                    }
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Face ID / Touch ID ispravan", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Switch(checked = partFaceId, onCheckedChange = { partFaceId = it }, colors = SwitchDefaults.colors(checkedTrackColor = KtGreen))
+                                }
+                            }
+                            else -> {
+                                FieldLabel("Klasa dela")
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    partQualityGeneral.forEach { q ->
+                                        KtChoiceChip(q, partQuality == q, compact = true) { partQuality = if (partQuality == q) "" else q }
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Testiran pre slanja", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Switch(checked = partTested, onCheckedChange = { partTested = it }, colors = SwitchDefaults.colors(checkedTrackColor = KtGreen))
+                        }
+                    }
+                }
+
                 // Sekcija 2: Fotografije
                 PhotoPickerCard(
                     selectedImages = selectedImages,
@@ -1641,6 +2045,35 @@ fun CreateAdScreen(
                     },
                 )
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = { goToStep(1) },
+                        modifier = Modifier.weight(0.4f).height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        Text("← Nazad", fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = {
+                            if (adType == "telefon" && listingType != "buy" && selectedImages.isEmpty()) {
+                                onShowMessage("Za prodaju telefona dodaj bar jednu fotografiju pre nastavka.")
+                            } else {
+                                goToStep(3)
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = KtGreen, contentColor = Color.White),
+                        modifier = Modifier.weight(0.6f).height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        Text("Dalje: Cena i objava →", fontWeight = FontWeight.Bold)
+                    }
+                }
+                } // kraj Korak 2
+
+                if (wizardStep == 3) {
                 // Sekcija 3: Cena, lokacija, kontakt, opis
                 FormSectionCard(
                     stepNumber = 3,
@@ -1705,6 +2138,41 @@ fun CreateAdScreen(
                             },
                         )
                     }
+
+                    if (isRealParts) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Moguća ugradnja u servisu", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Switch(
+                                checked = partInstall,
+                                onCheckedChange = { partInstall = it },
+                                colors = SwitchDefaults.colors(checkedTrackColor = KtGreen),
+                            )
+                        }
+                        AnimatedVisibility(visible = partInstall) {
+                            OutlinedTextField(
+                                value = partInstallPrice,
+                                onValueChange = { partInstallPrice = it.take(40) },
+                                label = { Text("Cena ugradnje (opciono)") },
+                                placeholder = { Text("npr. +20€ ugradnja") },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ktFieldColors(),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+
+                    TitlePreviewCard(
+                        title = title,
+                        isEditing = showTitleEditor,
+                        onToggleEdit = { showTitleEditor = !showTitleEditor },
+                        onTitleChange = { title = it; titleEditedManually = true },
+                        onResetAuto = { titleEditedManually = false; title = composeSuggestedTitle() },
+                    )
 
                     if (shopCategories.isNotEmpty()) {
                         FieldLabel("Kategorija u tvom izlogu")
@@ -1796,11 +2264,145 @@ fun CreateAdScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+
+                // Pregled oglasa uživo (kao na webu!)
+                val previewChips = remember(adType, partsBucket, condition, storage, batteryUnknown, batterySlider, partQuality, partFrame, partTested, originality) {
+                    buildList {
+                        if (condition.isNotBlank() && adType != "servis") add(condition)
+                        if (adType == "telefon") {
+                            if (storage.isNotBlank()) add(storage)
+                            if (!batteryUnknown) add("BH ${batterySlider.roundToInt()}%")
+                        } else if (isRealParts) {
+                            if (partQuality.isNotBlank()) add(partQuality)
+                            if (partFrame.isNotBlank()) add(partFrame)
+                            if (partTested) add("Testiran")
+                        } else if (adType == "delovi") {
+                            if (originality.isNotBlank() && originality != "Ne znam") add(originality)
+                        }
+                    }
+                }
+                val previewIntent = when {
+                    adType == "servis" -> "USLUGA"
+                    listingType == "buy" -> "TRAŽIM"
+                    listingType == "trade" -> "MENJAM"
+                    else -> "PRODAJEM"
+                }
+                val previewPriceText = if (priceOpen || (price.toLongOrNull() ?: 0L) <= 0L) {
+                    "Po dogovoru"
+                } else {
+                    "${price.trim()} ${if (currency == "rsd") "RSD" else "€"}"
+                }
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "PREGLED OGLASA UŽIVO",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(78.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (selectedImages.isNotEmpty()) {
+                                    AsyncImage(
+                                        model = selectedImages.first(),
+                                        contentDescription = "Naslovna slika",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Filled.PhotoLibrary,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(28.dp),
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = KtGreen.copy(alpha = 0.14f),
+                                ) {
+                                    Text(
+                                        text = previewIntent,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = KtGreen,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
+                                Text(
+                                    text = title.ifBlank { composeSuggestedTitle().ifBlank { "Naslov oglasa" } },
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = previewPriceText,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = KtGreen,
+                                )
+                                if (previewChips.isNotEmpty()) {
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        previewChips.take(4).forEach { chip ->
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                            ) {
+                                                Text(
+                                                    text = chip,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                if (location.isNotBlank()) {
+                                    Text(
+                                        text = "📍 $location",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = { goToStep(2) },
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text("← Nazad na slike i specifikacije", fontWeight = FontWeight.Bold)
+                }
+                } // kraj Korak 3
             }
 
             // =========================================================================
             // DUGMAD ZA OBJAVU (OBJAVI + OBJAVI I DODAJ SLEDEĆI ⚡)
             // =========================================================================
+            if (quickMode || wizardStep == 3) {
             Button(
                 onClick = { submitAd(addAnother = false) },
                 enabled = !isSubmitting && !isBootstrapping,
@@ -1830,6 +2432,7 @@ fun CreateAdScreen(
                 Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Objavi i dodaj sledeći", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
             }
 
             Spacer(Modifier.height(14.dp))
