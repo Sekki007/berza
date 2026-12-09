@@ -471,13 +471,6 @@ try {
     if ($adId <= 0) {
         mobileApiJson(['ok' => false, 'error' => 'save_failed', 'message' => 'Čuvanje nije uspelo.', 'csrf' => csrfToken(), 'ad_submit_token' => issueAdSubmitToken()], 500);
     }
-    if (isset($_FILES['images']) && function_exists('handleAdImageUploads')) {
-        $uploaded = handleAdImageUploads($adId, []);
-        if ($uploaded !== []) {
-            $payload['images'] = $uploaded;
-            saveAd($payload, $adId);
-        }
-    }
     if ($submitToken !== '') {
         bindAdSubmitToken($submitToken, $adId);
     }
