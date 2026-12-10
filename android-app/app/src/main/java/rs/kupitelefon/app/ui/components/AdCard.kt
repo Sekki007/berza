@@ -240,7 +240,14 @@ fun AdListCard(
                         }
                     }
 
-                    if (ad.batteryHealth != null && ad.type == "telefon") {
+                    if (ad.dealLabel.isNotBlank() && ad.dealPct > 0) {
+                        val isTopDeal = ad.dealTier == "top"
+                        MiniPill(
+                            text = if (isTopDeal) "🔥 ${ad.dealLabel}" else "✓ ${ad.dealLabel}",
+                            bg = if (isTopDeal) Color(0xFFFFEDD5) else Color(0xFFDCFCE7),
+                            fg = if (isTopDeal) Color(0xFF9A3412) else Color(0xFF166534),
+                        )
+                    } else if (ad.batteryHealth != null && ad.type == "telefon") {
                         val (bhBg, bhFg) = batteryPillColors(ad.batteryHealth)
                         MiniPill(
                             text = "BH ${ad.batteryHealth}%",
@@ -348,7 +355,24 @@ fun AdGridCard(
                         elevated = true,
                     )
                 }
-                if (ad.conditionState.isNotBlank() || (ad.batteryHealth != null && ad.type == "telefon")) {
+                if (ad.dealLabel.isNotBlank() && ad.dealPct > 0) {
+                    val isTopDeal = ad.dealTier == "top"
+                    Surface(
+                        color = if (isTopDeal) Color(0xFFEA580C) else Color(0xFF16A34A),
+                        shape = RoundedCornerShape(7.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(7.dp),
+                    ) {
+                        Text(
+                            text = if (isTopDeal) "🔥 ${ad.dealLabel}" else "✓ ${ad.dealLabel}",
+                            color = Color.White,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp),
+                        )
+                    }
+                } else if (ad.conditionState.isNotBlank() || (ad.batteryHealth != null && ad.type == "telefon")) {
                     val label = if (ad.batteryHealth != null && ad.type == "telefon") {
                         "BH ${ad.batteryHealth}%"
                     } else {

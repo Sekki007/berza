@@ -216,6 +216,17 @@ $renderPlatformMessage = static function () use ($site, $isOwnAd, $msgHref): voi
                     <?php endif; ?>
                 </div>
 
+                <?php $detailDeal = function_exists('adPriceDealInfo') ? adPriceDealInfo($ad) : null; ?>
+                <?php if (is_array($detailDeal)): ?>
+                    <div class="kp-deal-banner <?= ($detailDeal['tier'] ?? '') === 'top' ? 'is-top' : '' ?>">
+                        <span class="kp-deal-badge"><?= ($detailDeal['tier'] ?? '') === 'top' ? '🔥 Top prilika' : '✓ Dobra cena' ?></span>
+                        <span class="kp-deal-text">
+                            <strong><?= (int)$detailDeal['pct'] ?>% ispod proseka</strong>
+                            (prosek ~<?= number_format((int)$detailDeal['market_eur'], 0, ',', '.') ?> € na KupiTelefon)
+                        </span>
+                    </div>
+                <?php endif; ?>
+
                 <?php if ($keywordChips !== [] || $highlightChips !== []): ?>
                     <ul class="kp-chips">
                         <?php foreach ($keywordChips as $kw): ?>
@@ -236,6 +247,14 @@ $renderPlatformMessage = static function () use ($site, $isOwnAd, $msgHref): voi
 
                 <div class="kp-action-links">
                     <button type="button" class="kp-action-link" data-share-ad data-share-url="<?= h($canonicalUrl) ?>" data-share-title="<?= h((string)$ad['title']) ?>">Podeli</button>
+                    <a
+                        class="kp-action-link kp-action-link-story"
+                        href="/oglas_story.php?id=<?= (int)$ad['id'] ?>&download=1"
+                        data-story-card
+                        data-story-url="/oglas_story.php?id=<?= (int)$ad['id'] ?>"
+                        data-story-title="<?= h((string)$ad['title']) ?>"
+                        data-story-link="<?= h($canonicalUrl) ?>"
+                    >📲 Slika za Story</a>
                     <?php if (isAdmin()): ?>
                         <a
                             class="kp-action-link kp-action-link-fb"

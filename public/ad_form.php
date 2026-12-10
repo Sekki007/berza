@@ -556,6 +556,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
         unset($_SESSION['kt_quick_prefill']);
+        $_SESSION['kt_just_published_ad_id'] = (int)$newId;
         header('Location: /nalog.php?tab=oglasi');
         exit;
     }

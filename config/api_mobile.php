@@ -51,9 +51,13 @@ function mobileFormatAdCard(array $ad): array
     $imagesArr = is_array($ad['images'] ?? null) ? array_values(array_filter($ad['images'], static fn($v) => trim((string)$v) !== '')) : [];
     $bhRaw = $ad['battery_health'] ?? null;
     $batteryHealth = ($bhRaw !== null && $bhRaw !== '' && is_numeric($bhRaw)) ? (int)$bhRaw : null;
+    $deal = isset($ad['_deal']) && is_array($ad['_deal'])
+        ? $ad['_deal']
+        : (function_exists('adPriceDealInfo') ? adPriceDealInfo($ad) : null);
+    $adId = (int)($ad['id'] ?? 0);
 
     return [
-        'id' => (int)($ad['id'] ?? 0),
+        'id' => $adId,
         'title' => (string)(function_exists('adDisplayTitle') ? adDisplayTitle($ad) : ($ad['title'] ?? '')),
         'price' => (string)$price,
         'price_note' => function_exists('formatAdPriceRsd') ? (string)formatAdPriceRsd($ad) : '',
@@ -66,6 +70,11 @@ function mobileFormatAdCard(array $ad): array
         'battery_health' => $batteryHealth,
         'photo_count' => count($imagesArr),
         'image' => ($img !== null && $img !== '') ? absoluteUrl((string)$img) : null,
+        'story_image_url' => $adId > 0 ? absoluteUrl('/oglas_story.php?id=' . $adId) : '',
+        'deal_tier' => is_array($deal) ? (string)$deal['tier'] : '',
+        'deal_label' => is_array($deal) ? (string)$deal['short_label'] : '',
+        'deal_pct' => is_array($deal) ? (int)$deal['pct'] : 0,
+        'deal_market_eur' => is_array($deal) ? (int)$deal['market_eur'] : 0,
         'path' => $path,
         'url' => absoluteUrl($path),
         'type' => function_exists('getAdType') ? getAdType($ad) : (string)($ad['ad_type'] ?? 'telefon'),

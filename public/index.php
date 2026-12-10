@@ -223,6 +223,10 @@ if (!empty($settings['show_promoted_section']) && $page === 1 && !$hasFilters) {
     }
     $promotedAds = array_slice($promotedAds, 0, $maxPromoted);
 }
+$topDealAds = [];
+if ($page === 1 && !$hasFilters && function_exists('getTopDealAds')) {
+    $topDealAds = getTopDealAds(4, max(1, $maxPerUser > 0 ? $maxPerUser : 2));
+}
 $feedAds = $allAds;
 if ($promotedAds !== [] && $page === 1) {
     $promoIds = array_fill_keys(array_map(static fn($a) => (int)($a['id'] ?? 0), $promotedAds), true);
@@ -645,6 +649,23 @@ $homeCats = [
                     <?php endforeach; ?>
                 </div>
             </div>
+        <?php endif; ?>
+
+        <?php if ($topDealAds !== [] && $page === 1 && !$hasFilters): ?>
+            <section class="top-deals-section" aria-label="Top prilike danas">
+                <div class="top-deals-head">
+                    <div>
+                        <div class="top-deals-title">🔥 Top prilike danas</div>
+                        <div class="top-deals-sub">Telefoni sa cenom ispod tržišnog proseka na KupiTelefon</div>
+                    </div>
+                    <a class="top-deals-link" href="/procena">Proveri procenu →</a>
+                </div>
+                <div class="listings compact-list">
+                    <?php foreach ($topDealAds as $ad): ?>
+                        <?php require __DIR__ . '/partials/ad-card.php'; ?>
+                    <?php endforeach; ?>
+                </div>
+            </section>
         <?php endif; ?>
 
         <?php if ($ads !== []): ?>

@@ -19,10 +19,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -119,6 +121,7 @@ fun FeedScreen(
     var showSuggestions by remember { mutableStateOf(false) }
 
     var items by remember { mutableStateOf<List<AdCard>>(emptyList()) }
+    var topDeals by remember { mutableStateOf<List<AdCard>>(emptyList()) }
     var totalCount by remember { mutableIntStateOf(0) }
     var currentPage by remember { mutableIntStateOf(1) }
     var hasMore by remember { mutableStateOf(false) }
@@ -143,6 +146,9 @@ fun FeedScreen(
             repository.getAds(targetFilters, page)
                 .onSuccess { res ->
                     items = if (page == 1) res.items else (items + res.items).distinctBy { it.id }
+                    if (page == 1) {
+                        topDeals = res.topDeals
+                    }
                     totalCount = res.total
                     currentPage = res.page
                     hasMore = res.hasMore
@@ -537,6 +543,7 @@ fun FeedScreen(
                     },
                 )
                 isGridView -> {
+                    val showTopDeals = topDeals.isNotEmpty() && filters.query.isBlank() && filters.activeFilterCount == 0
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(2),
                         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 18.dp),
@@ -544,6 +551,22 @@ fun FeedScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
+                        if (showTopDeals) {
+                            item(span = { GridItemSpan(2) }) {
+                                TopDealsStrip(
+                                    deals = topDeals,
+                                    favoriteIds = favoriteIds,
+                                    onAdClick = onAdClick,
+                                    onToggleFavorite = { adId ->
+                                        scope.launch {
+                                            repository.toggleFavorite(adId).onFailure {
+                                                onShowMessage(repository.parseError(it))
+                                            }
+                                        }
+                                    },
+                                )
+                            }
+                        }
                         itemsIndexed(items, key = { _, ad -> ad.id }) { idx, ad ->
                             if (idx >= items.size - 4 && hasMore && !isLoadingMore) {
                                 LaunchedEffect(currentPage) {
@@ -578,11 +601,28 @@ fun FeedScreen(
                     }
                 }
                 else -> {
+                    val showTopDeals = topDeals.isNotEmpty() && filters.query.isBlank() && filters.activeFilterCount == 0
                     LazyColumn(
                         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 18.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
+                        if (showTopDeals) {
+                            item(key = "top_deals_strip") {
+                                TopDealsStrip(
+                                    deals = topDeals,
+                                    favoriteIds = favoriteIds,
+                                    onAdClick = onAdClick,
+                                    onToggleFavorite = { adId ->
+                                        scope.launch {
+                                            repository.toggleFavorite(adId).onFailure {
+                                                onShowMessage(repository.parseError(it))
+                                            }
+                                        }
+                                    },
+                                )
+                            }
+                        }
                         itemsIndexed(items, key = { _, ad -> ad.id }) { idx, ad ->
                             if (idx >= items.size - 4 && hasMore && !isLoadingMore) {
                                 LaunchedEffect(currentPage) {
@@ -805,6 +845,56 @@ private fun FilterBottomSheet(
                 }
             }
             Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun TopDealsStrip(
+    deals: List<AdCard>,
+    favoriteIds: Set<Int>,
+    onAdClick: (Int) -> Unit,
+    onToggleFavorite: (Int) -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 12.dp)) {
+                Text(
+                    text = "🔥 Top prilike danas",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "Telefoni sa cenom ispod proseka na KupiTelefon",
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(deals, key = { "deal_${it.id}" }) { dealAd ->
+                    Box(modifier = Modifier.width(172.dp)) {
+                        AdGridCard(
+                            ad = dealAd,
+                            isFavorite = favoriteIds.contains(dealAd.id) || dealAd.favorite,
+                            onClick = { onAdClick(dealAd.id) },
+                            onToggleFavorite = { onToggleFavorite(dealAd.id) },
+                            showSeller = false,
+                        )
+                    }
+                }
+            }
         }
     }
 }

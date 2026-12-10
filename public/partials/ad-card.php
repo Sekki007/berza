@@ -29,6 +29,9 @@ $location = trim((string)($ad['location'] ?? ''));
 $relativeTime = formatRelativeTime((string)($ad['created_at'] ?? ''));
 $imageCount = is_array($ad['images'] ?? null) ? count($ad['images']) : 0;
 $soldLabel = $isBuy ? 'Pronađeno' : 'Prodato';
+$dealInfo = isset($ad['_deal']) && is_array($ad['_deal'])
+    ? $ad['_deal']
+    : (function_exists('adPriceDealInfo') ? adPriceDealInfo($ad) : null);
 
 $shopCatalogMode = !empty($shopCatalogMode);
 $shopCatalogOwn = !empty($shopCatalogOwn);
@@ -101,6 +104,12 @@ $hasOrderBar = $shopCatalogMode && $messagesOn && !$isSold && !$shopCatalogOwn;
                     <?php $keywordChips = function_exists('adKeywordChips') ? array_slice(adKeywordChips($ad), 0, 2) : []; ?>
                     <?php $condCard = trim((string)($ad['condition_state'] ?? '')); ?>
                     <div class="listing-tags listing-tags-compact">
+                        <?php if (is_array($dealInfo)): ?>
+                            <span
+                                class="tag <?= ($dealInfo['tier'] ?? '') === 'top' ? 'tag-deal-top' : 'tag-deal' ?>"
+                                title="Cena je <?= (int)$dealInfo['pct'] ?>% ispod proseka (~<?= number_format((int)$dealInfo['market_eur'], 0, ',', '.') ?> €) na KupiTelefon"
+                            ><?= ($dealInfo['tier'] ?? '') === 'top' ? '🔥 ' : '✓ ' ?><?= h((string)$dealInfo['short_label']) ?></span>
+                        <?php endif; ?>
                         <?php if ($intentBadge !== ''): ?>
                             <span class="tag tag-intent-<?= h(getAdListingType($ad)) ?>"><?= h($intentBadge) ?></span>
                         <?php endif; ?>

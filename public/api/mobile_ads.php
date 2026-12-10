@@ -43,12 +43,32 @@ foreach ($paged['items'] as $ad) {
     $items[] = mobileFormatAdCard($ad);
 }
 
+$hasActiveFilters = ($filters['q'] ?? '') !== ''
+    || ($filters['brand'] ?? '') !== ''
+    || ($filters['model'] ?? '') !== ''
+    || ($filters['location'] ?? '') !== ''
+    || ($filters['condition'] ?? '') !== ''
+    || ($filters['listing_type'] ?? '') !== ''
+    || ($filters['equipment_group'] ?? '') !== ''
+    || !empty($filters['types'])
+    || ($filters['min_price'] ?? '') !== ''
+    || ($filters['max_price'] ?? '') !== ''
+    || ($filters['min_battery'] ?? '') !== '';
+
+$topDeals = [];
+if ($page === 1 && !$hasActiveFilters && function_exists('getTopDealAds')) {
+    foreach (getTopDealAds(6, 2) as $dealAd) {
+        $topDeals[] = mobileFormatAdCard($dealAd);
+    }
+}
+
 $totalPages = (int)($paged['pages'] ?? 1);
 $currentPage = (int)($paged['page'] ?? $page);
 
 mobileApiJson([
     'ok' => true,
     'items' => $items,
+    'top_deals' => $topDeals,
     'page' => $currentPage,
     'per_page' => $perPage,
     'total' => (int)($paged['total'] ?? count($ads)),

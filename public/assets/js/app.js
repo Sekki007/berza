@@ -4521,8 +4521,50 @@
     initNativeChrome();
     initPushNotifications();
     initPwa();
+  function initStoryShare() {
+    var links = document.querySelectorAll('[data-story-card]');
+    if (!links.length) return;
+    links.forEach(function (el) {
+      el.addEventListener('click', function (ev) {
+        var storyUrl = el.getAttribute('data-story-url') || el.getAttribute('href');
+        var title = el.getAttribute('data-story-title') || 'Oglas na KupiTelefon.rs';
+        var adLink = el.getAttribute('data-story-link') || window.location.href;
+        if (!storyUrl || !navigator.share || !navigator.canShare) {
+          return; // Fallback: normalan download preko href
+        }
+        ev.preventDefault();
+        var origText = el.textContent;
+        el.textContent = 'Pripremam Story…';
+        fetch(storyUrl, { credentials: 'same-origin' })
+          .then(function (r) {
+            if (!r.ok) throw new Error('fetch');
+            return r.blob();
+          })
+          .then(function (blob) {
+            var file = new File([blob], 'kupitelefon-story.jpg', { type: 'image/jpeg' });
+            if (navigator.canShare({ files: [file] })) {
+              return navigator.share({
+                files: [file],
+                title: title,
+                text: title + ' — ' + adLink,
+              });
+            }
+            window.location.href = el.getAttribute('href') || storyUrl;
+          })
+          .catch(function (err) {
+            if (err && err.name === 'AbortError') return;
+            window.location.href = el.getAttribute('href') || storyUrl;
+          })
+          .finally(function () {
+            el.textContent = origText;
+          });
+      });
+    });
+  }
+
     initAjaxFavorites();
     initPasswordToggles();
     initConfirmDeleteForms();
+    initStoryShare();
   });
 })();

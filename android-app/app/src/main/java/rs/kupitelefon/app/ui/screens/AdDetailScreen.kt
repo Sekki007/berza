@@ -92,6 +92,7 @@ import rs.kupitelefon.app.data.repository.KupiTelefonRepository
 import rs.kupitelefon.app.ui.components.AdGridCard
 import rs.kupitelefon.app.ui.components.ErrorState
 import rs.kupitelefon.app.ui.components.ExternalActions
+import rs.kupitelefon.app.ui.components.StoryShareHelper
 import rs.kupitelefon.app.ui.theme.KtBlueVerified
 import rs.kupitelefon.app.ui.theme.KtGreen
 import rs.kupitelefon.app.ui.theme.KtRed
@@ -117,6 +118,7 @@ fun AdDetailScreen(
 
     var ad by remember { mutableStateOf<AdDetail?>(null) }
     var isLoading by remember { mutableStateOf(true) }
+    var isSharingStory by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var lightboxIndex by remember { mutableIntStateOf(-1) }
 
@@ -389,6 +391,44 @@ fun AdDetailScreen(
                                     lineHeight = 25.sp,
                                 )
 
+                                if (detail.dealPct > 0 && detail.dealLabel.isNotBlank()) {
+                                    val isTopDeal = detail.dealTier == "top"
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (isTopDeal) Color(0xFFFFF7ED) else Color(0xFFF0FDF4),
+                                        border = BorderStroke(1.dp, if (isTopDeal) Color(0xFFFDBA74) else Color(0xFF86EFAC)),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(999.dp),
+                                                color = if (isTopDeal) Color(0xFFEA580C) else Color(0xFF16A34A),
+                                            ) {
+                                                Text(
+                                                    text = if (isTopDeal) "🔥 Top prilika" else "✓ Dobra cena",
+                                                    color = Color.White,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                                )
+                                            }
+                                            Text(
+                                                text = buildString {
+                                                    append("${detail.dealPct}% ispod proseka")
+                                                    if (detail.dealMarketEur > 0) append(" (prosek ~${detail.dealMarketEur} €)")
+                                                },
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (isTopDeal) Color(0xFF9A3412) else Color(0xFF166534),
+                                            )
+                                        }
+                                    }
+                                }
+
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -405,6 +445,39 @@ fun AdDetailScreen(
                                     }
                                     if (detail.relative.isNotBlank()) {
                                         Text(detail.relative, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        if (isSharingStory) return@OutlinedButton
+                                        scope.launch {
+                                            isSharingStory = true
+                                            StoryShareHelper.shareAdStory(
+                                                context = context,
+                                                adId = detail.id,
+                                                title = detail.title,
+                                                adUrl = detail.url,
+                                                explicitStoryUrl = detail.storyImageUrl,
+                                            ).onFailure {
+                                                onShowMessage("Nije uspelo preuzimanje Story slike. Pokušaj ponovo.")
+                                            }
+                                            isSharingStory = false
+                                        }
+                                    },
+                                    enabled = !isSharingStory,
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                ) {
+                                    if (isSharingStory) {
+                                        CircularProgressIndicator(modifier = Modifier.size(15.dp), strokeWidth = 2.dp)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Pripremam Story sliku…", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                    } else {
+                                        Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Podeli 9:16 sliku za Story / Viber", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }

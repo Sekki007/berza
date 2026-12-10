@@ -727,6 +727,45 @@ require __DIR__ . '/partials/layout-start.php';
                     <p class="form-hint account-ads-hint">Oglas traje <?= adMaxActiveDays() ?> dana. Obnova produžava rok i vraća ga među novije.</p>
                 <?php endif; ?>
 
+                <?php
+                $justPublishedId = (int)($_SESSION['kt_just_published_ad_id'] ?? 0);
+                if ($justPublishedId > 0) {
+                    unset($_SESSION['kt_just_published_ad_id']);
+                }
+                $justPublishedAd = $justPublishedId > 0 ? getAdById($justPublishedId) : null;
+                if (is_array($justPublishedAd) && (int)($justPublishedAd['created_by'] ?? 0) === $userId):
+                    $jpUrl = absoluteUrl(adUrl($justPublishedAd));
+                    $jpStoryUrl = '/oglas_story.php?id=' . $justPublishedId;
+                ?>
+                    <div class="story-publish-card" role="region" aria-label="Podeli oglas na Story">
+                        <img
+                            class="story-publish-preview"
+                            src="<?= h($jpStoryUrl) ?>"
+                            alt="Story kartica oglasa"
+                            width="90"
+                            height="160"
+                            loading="eager"
+                        >
+                        <div class="story-publish-body">
+                            <div class="story-publish-title">🎉 Oglas je objavljen! Podeli na Story</div>
+                            <p class="story-publish-sub">
+                                Preuzmi gotovu 9:16 sliku za Instagram Story, Viber ili WhatsApp i prodaj telefon još brže.
+                            </p>
+                            <div class="story-publish-actions">
+                                <a
+                                    class="btn-sm btn-sm-primary"
+                                    href="<?= h($jpStoryUrl . '&download=1') ?>"
+                                    data-story-card
+                                    data-story-url="<?= h($jpStoryUrl) ?>"
+                                    data-story-title="<?= h((string)$justPublishedAd['title']) ?>"
+                                    data-story-link="<?= h($jpUrl) ?>"
+                                >📲 Podeli / Preuzmi za Story</a>
+                                <a class="btn-sm" href="<?= h(adUrl($justPublishedAd)) ?>">Pogledaj oglas</a>
+                            </div>
+                        </div>
+                    </div>
+                <?php endif; ?>
+
                 <div class="bulk-import-box bulk-import-box--compact" id="bulk-import">
                     <a class="btn-sm btn-sm-primary" href="/ad_form.php?more=1">+ Brzi unos</a>
                     <span class="form-hint">Tip, grad i telefon se pamte za sledeći oglas.</span>
@@ -796,6 +835,15 @@ require __DIR__ . '/partials/layout-start.php';
 
                                     <div class="account-ad-actions kp-ad-actions">
                                         <a class="btn-sm btn-sm-primary" href="/ad_form.php?id=<?= (int)$ad['id'] ?>">Izmeni</a>
+                                        <a
+                                            class="btn-sm"
+                                            href="/oglas_story.php?id=<?= (int)$ad['id'] ?>&download=1"
+                                            data-story-card
+                                            data-story-url="/oglas_story.php?id=<?= (int)$ad['id'] ?>"
+                                            data-story-title="<?= h((string)$ad['title']) ?>"
+                                            data-story-link="<?= h(absoluteUrl(adUrl($ad))) ?>"
+                                            title="Preuzmi ili podeli 9:16 sliku za Story"
+                                        >📲 Story</a>
                                         <?php if (isAdmin()): ?>
                                         <a class="btn-sm" href="/oglas_share.php?id=<?= (int)$ad['id'] ?>&download=1" data-fb-card data-fb-caption="<?= h(adShareCardCaption($ad)) ?>" title="Preuzmi sliku za Facebook">FB slika</a>
                                         <?php endif; ?>

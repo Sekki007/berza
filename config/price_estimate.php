@@ -297,3 +297,182 @@ function priceEstimateFormatEur(int $eur): string
 {
     return number_format($eur, 0, ',', '.') . ' €';
 }
+
+/**
+ * Izračunava tržišne medijane (svedene na „kao novo, baterija 95%+“) po modelu i memoriji.
+ * Keširano u memoriji za trajanje jednog HTTP zahteva.
+ *
+ * @return array<string,array{all:?array{median:float,count:int},by_storage:array<string,array{median:float,count:int}>}>
+ */
+function priceEstimateMarketBaselines(): array
+{
+    static $cache = null;
+    if (is_array($cache)) {
+        return $cache;
+    }
+    if (!function_exists('phoneCatalogOffersByModel')) {
+        $cache = [];
+        return $cache;
+    }
+
+    $computeMedian = static function (array $pool): ?array {
+        if (count($pool) < 3) {
+            return null;
+        }
+        $median = (float)priceEstimateMedian(array_column($pool, 'base'));
+        if ($median <= 0) {
+            return null;
+        }
+        if (count($pool) >= 5) {
+            $trimmed = array_values(array_filter(
+                $pool,
+                static fn(array $c): bool => $c['base'] >= $median * 0.6 && $c['base'] <= $median * 1.6
+            ));
+            if (count($trimmed) >= 3) {
+                $pool = $trimmed;
+                $median = (float)priceEstimateMedian(array_column($pool, 'base'));
+            }
+        }
+        return ['median' => $median, 'count' => count($pool)];
+    };
+
+    $baselines = [];
+    foreach (phoneCatalogOffersByModel() as $modelId => $offers) {
+        $all = priceEstimateComparables($offers);
+        $allStat = $computeMedian($all);
+        if ($allStat === null) {
+            continue;
+        }
+        $byStorageRaw = [];
+        foreach ($all as $c) {
+            $st = (string)($c['storage'] ?? '');
+            if ($st !== '') {
+                $byStorageRaw[$st][] = $c;
+            }
+        }
+        $byStorage = [];
+        foreach ($byStorageRaw as $st => $stPool) {
+            $stStat = $computeMedian($stPool);
+            if ($stStat !== null) {
+                $byStorage[$st] = $stStat;
+            }
+        }
+        $baselines[(string)$modelId] = [
+            'all' => $allStat,
+            'by_storage' => $byStorage,
+        ];
+    }
+
+    $cache = $baselines;
+    return $cache;
+}
+
+/**
+ * Procena da li je cena oglasa ispod tržišnog proseka na KupiTelefon.
+ * Vraća null ako nema dovoljno uporedivih oglasa ili cena nije primetno ispod proseka.
+ *
+ * @return array{tier:'top'|'good',label:string,short_label:string,pct:int,market_eur:int,savings_eur:int,count:int}|null
+ */
+function adPriceDealInfo(array $ad): ?array
+{
+    if (!empty($ad['is_sold'])) {
+        return null;
+    }
+    if (!function_exists('phoneCatalogAdIsPhoneOffer') || !phoneCatalogAdIsPhoneOffer($ad)) {
+        return null;
+    }
+    if (isAdPriceOpen($ad) || (string)($ad['listing_type'] ?? 'sell') === 'buy') {
+        return null;
+    }
+    $cond = priceEstimateAdConditionFactor($ad);
+    $eur = adPriceEur($ad);
+    if ($cond === null || $eur < 30) {
+        return null;
+    }
+
+    $modelId = trim((string)($ad['phone_model_id'] ?? ''));
+    if ($modelId === '') {
+        return null;
+    }
+
+    $baselines = priceEstimateMarketBaselines();
+    $entry = $baselines[$modelId] ?? null;
+    if (!is_array($entry)) {
+        return null;
+    }
+
+    $storage = function_exists('phoneCatalogAdStorage') ? phoneCatalogAdStorage($ad) : '';
+    $stat = ($storage !== '' && isset($entry['by_storage'][$storage]))
+        ? $entry['by_storage'][$storage]
+        : $entry['all'];
+    if (!is_array($stat) || ($stat['median'] ?? 0) <= 0) {
+        return null;
+    }
+
+    $batFactor = priceEstimateBatteryFactorFromPercent(
+        function_exists('phoneCatalogBattery') ? phoneCatalogBattery($ad) : null
+    );
+    $expected = (float)$stat['median'] * $cond * $batFactor;
+    if ($expected <= 0) {
+        return null;
+    }
+
+    $pctBelow = (int)round((1.0 - ($eur / $expected)) * 100);
+    // Ispod 7% nije značajna ušteda; preko 45% je najčešće greška u unosu ili skriveno oštećenje.
+    if ($pctBelow < 7 || $pctBelow > 45) {
+        return null;
+    }
+
+    $marketEur = priceEstimateRound($expected);
+    $savingsEur = max(5, priceEstimateRound($expected - $eur));
+    $tier = $pctBelow >= 15 ? 'top' : 'good';
+    $label = $tier === 'top' ? 'Top prilika' : 'Dobra cena';
+
+    return [
+        'tier' => $tier,
+        'label' => $label,
+        'short_label' => $label . ' -' . $pctBelow . '%',
+        'pct' => $pctBelow,
+        'market_eur' => $marketEur,
+        'savings_eur' => $savingsEur,
+        'count' => (int)$stat['count'],
+    ];
+}
+
+/**
+ * Vraća najbolje prilike dana (aktivni telefoni sa cenom ispod tržišnog proseka),
+ * sortirane po najvećem procentu uštede.
+ *
+ * @return list<array<string,mixed>>
+ */
+function getTopDealAds(int $limit = 6, int $maxPerUser = 0): array
+{
+    $limit = max(1, $limit);
+    $candidates = getPublicAds(['type' => 'telefon', 'sort' => 'newest']);
+    $scored = [];
+    foreach ($candidates as $ad) {
+        if (!empty($ad['is_sold'])) {
+            continue;
+        }
+        $deal = adPriceDealInfo($ad);
+        if ($deal === null) {
+            continue;
+        }
+        $ad['_deal'] = $deal;
+        $scored[] = ['ad' => $ad, 'pct' => (int)$deal['pct'], 'created' => (string)($ad['created_at'] ?? '')];
+    }
+
+    usort($scored, static function (array $a, array $b): int {
+        if ($a['pct'] !== $b['pct']) {
+            return $b['pct'] <=> $a['pct'];
+        }
+        return strcmp($b['created'], $a['created']);
+    });
+
+    $ads = array_map(static fn(array $r): array => $r['ad'], $scored);
+    if ($maxPerUser > 0 && function_exists('limitAdsPerUser')) {
+        $ads = limitAdsPerUser($ads, $maxPerUser);
+    }
+
+    return array_slice($ads, 0, $limit);
+}

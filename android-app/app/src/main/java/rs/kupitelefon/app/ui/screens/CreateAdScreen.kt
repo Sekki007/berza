@@ -129,6 +129,7 @@ import rs.kupitelefon.app.data.model.PriceEstimateResultResponse
 import rs.kupitelefon.app.data.network.ImageCompressor
 import rs.kupitelefon.app.data.repository.KupiTelefonRepository
 import rs.kupitelefon.app.ui.components.EmptyState
+import rs.kupitelefon.app.ui.components.StoryShareHelper
 import rs.kupitelefon.app.ui.theme.KtGreen
 import rs.kupitelefon.app.ui.theme.KtSemanticColors
 import rs.kupitelefon.app.ui.theme.LocalIsDarkTheme
@@ -315,6 +316,8 @@ fun CreateAdScreen(
 
     var isBootstrapping by remember { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
+    var publishedStoryAd by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    var isSharingStory by remember { mutableStateOf(false) }
     var priceHint by remember { mutableStateOf<PriceEstimateResultResponse?>(null) }
 
     // Live parsiranje pametne 1-linije na svaki karakter!
@@ -787,7 +790,9 @@ fun CreateAdScreen(
                     onShowMessage("Oglas je objavljen! Možeš odmah da dodaš sledeći.")
                 } else {
                     onShowMessage("Oglas je uspešno objavljen!")
-                    if (res.adId > 0) onAdPublished(res.adId)
+                    if (res.adId > 0) {
+                        publishedStoryAd = res.adId to effectiveTitle
+                    }
                 }
             }.onFailure { err ->
                 onShowMessage(repository.parseError(err))
@@ -2395,6 +2400,89 @@ fun CreateAdScreen(
                 onDismiss = { editingImageIndex = -1 },
             )
         }
+
+        val published = publishedStoryAd
+        if (published != null) {
+            val (pubId, pubTitle) = published
+            Dialog(
+                onDismissRequest = {
+                    publishedStoryAd = null
+                    onAdPublished(pubId)
+                },
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = "🎉 Oglas je objavljen!",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Podeli gotovu 9:16 sliku na Instagram Story, Viber ili WhatsApp i prodaj telefon još brže.",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        AsyncImage(
+                            model = StoryShareHelper.buildStoryUrl(pubId),
+                            contentDescription = "Story kartica oglasa",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .width(150.dp)
+                                .height(266.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFF12341F)),
+                        )
+                        Button(
+                            onClick = {
+                                if (isSharingStory) return@Button
+                                scope.launch {
+                                    isSharingStory = true
+                                    StoryShareHelper.shareAdStory(
+                                        context = context,
+                                        adId = pubId,
+                                        title = pubTitle,
+                                    ).onFailure {
+                                        onShowMessage("Nije uspelo preuzimanje Story slike.")
+                                    }
+                                    isSharingStory = false
+                                }
+                            },
+                            enabled = !isSharingStory,
+                            colors = ButtonDefaults.buttonColors(containerColor = KtGreen, contentColor = Color.White),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            if (isSharingStory) {
+                                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Pripremam Story…", fontWeight = FontWeight.Bold)
+                            } else {
+                                Text("📲 Podeli za Story / Viber", fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                publishedStoryAd = null
+                                onAdPublished(pubId)
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Pogledaj oglas", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -3143,17 +3231,14 @@ private fun SelectedModelBanner(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                 Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-                Column {
-                    Text(model.label, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val meta = buildList {
-                        if (model.brand.isNotBlank()) add(model.brand)
-                        if (model.ram.isNotBlank()) add("${model.ram} RAM")
-                        if (model.variants.isNotEmpty()) add(model.variants.joinToString(" / ") { it.storage })
-                    }.joinToString(" · ")
-                    if (meta.isNotBlank()) {
-                        Text(meta, fontSize = 11.sp, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
+                Text(
+                    text = model.label,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 15.sp,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             TextButton(onClick = onChange) {
                 Text("Promeni", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 12.sp)
@@ -3182,32 +3267,17 @@ private fun ModelAutocompleteDropdown(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Box(modifier = Modifier.size(30.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.Smartphone, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                    Box(modifier = Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Smartphone, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
                     }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(item.label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val sub = buildList {
-                            if (item.brand.isNotBlank()) add(item.brand)
-                            if (item.variants.isNotEmpty()) add(item.variants.take(4).joinToString(" · ") { it.storage })
-                        }.joinToString(" • ")
-                        if (sub.isNotBlank()) {
-                            Text(sub, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    val badgeText = when {
-                        item.id.isNotBlank() -> "Katalog"
-                        item.source == "db" || item.source == "live" -> "Iz baze"
-                        else -> "Predlog"
-                    }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (item.id.isNotBlank()) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    ) {
-                        Text(badgeText, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = if (item.id.isNotBlank()) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    Text(
+                        text = item.label,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
                 if (idx < suggestions.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
             }
