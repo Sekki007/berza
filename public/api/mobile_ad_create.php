@@ -60,7 +60,9 @@ function mobileNormalizeListPost($raw): array
 }
 
 /**
- * Gradi listu katalog + realnih modela iz aktivnih oglasa u bazi za autocomplete.
+ * Gradi listu čistih modela iz kataloga i brendova za autocomplete u formi oglasa.
+ * Ne meša sirove naslove/modele iz aktivnih oglasa kako se ne bi pojavljivali duplikati
+ * (npr. "iPhone 17 Pro Blue Sim free Novo", "iPhone 17 Pro /Novo/Garancija" itd.).
  *
  * @return array{catalog:list<array<string,mixed>>,db_models:list<array<string,mixed>>,brands:list<string>}
  */
@@ -79,6 +81,14 @@ function mobileBuildCatalogAutocomplete(): array
             $label = trim($brand !== '' && !str_starts_with(mb_strtolower($name), mb_strtolower($brand))
                 ? ($brand . ' ' . $name)
                 : $name);
+            $k1 = mb_strtolower($brand . '|' . $name);
+            $k2 = mb_strtolower($label);
+            if (isset($seenKeys[$k1]) || isset($seenKeys[$k2])) {
+                continue;
+            }
+            $seenKeys[$k1] = true;
+            $seenKeys[$k2] = true;
+
             $variants = [];
             foreach ((array)($m['variants'] ?? []) as $v) {
                 $st = trim((string)($v['storage'] ?? ''));
@@ -100,76 +110,7 @@ function mobileBuildCatalogAutocomplete(): array
                 'device_type' => trim((string)($m['device_type'] ?? 'phone')) ?: 'phone',
                 'source' => 'catalog',
             ];
-            $seenKeys[mb_strtolower($brand . '|' . $name)] = true;
-            $seenKeys[mb_strtolower($label)] = true;
         }
-    }
-
-    // Izvuci stvarne modele iz baze oglasa (npr. najnoviji modeli koji još nisu u seed katalogu)
-    $dbStats = [];
-    $extraBrands = [];
-    if (function_exists('getPublicAds')) {
-        $ads = getPublicAds(['type' => 'telefon', 'sort' => 'newest']);
-        foreach ($ads as $ad) {
-            $brand = trim((string)($ad['brand'] ?? ''));
-            $model = trim((string)($ad['model'] ?? ''));
-            $storage = trim((string)($ad['storage'] ?? ''));
-            $deviceType = trim((string)($ad['device_type'] ?? 'phone')) ?: 'phone';
-            if ($brand !== '') {
-                $extraBrands[mb_strtolower($brand)] = $brand;
-            }
-            if ($model === '' || mb_strlen($model) < 2 || mb_strlen($model) > 70) {
-                continue;
-            }
-            // Očisti suvišnu memoriju na kraju modela za čistiji predlog
-            $cleanModel = trim((string)preg_replace('/\b\d+\s*(?:GB|TB)\b/iu', '', $model));
-            $cleanModel = trim((string)preg_replace('/\s+/', ' ', $cleanModel));
-            if ($cleanModel === '' || mb_strlen($cleanModel) < 2) {
-                continue;
-            }
-            $label = trim($brand !== '' && !str_starts_with(mb_strtolower($cleanModel), mb_strtolower($brand))
-                ? ($brand . ' ' . $cleanModel)
-                : $cleanModel);
-            $k1 = mb_strtolower($brand . '|' . $cleanModel);
-            $k2 = mb_strtolower($label);
-            if (isset($seenKeys[$k1]) || isset($seenKeys[$k2])) {
-                continue;
-            }
-            if (!isset($dbStats[$k2])) {
-                $dbStats[$k2] = [
-                    'brand' => $brand,
-                    'name' => $cleanModel,
-                    'label' => $label,
-                    'device_type' => $deviceType,
-                    'storages' => [],
-                    'count' => 0,
-                ];
-            }
-            $dbStats[$k2]['count']++;
-            if ($storage !== '' && !in_array($storage, $dbStats[$k2]['storages'], true)) {
-                $dbStats[$k2]['storages'][] = $storage;
-            }
-        }
-    }
-
-    usort($dbStats, static fn(array $a, array $b): int => ($b['count'] <=> $a['count']) ?: strcasecmp($a['label'], $b['label']));
-    $dbModelsOut = [];
-    foreach (array_slice($dbStats, 0, 250) as $row) {
-        $variants = [];
-        foreach ($row['storages'] as $st) {
-            $variants[] = ['id' => '', 'storage' => $st];
-        }
-        $dbModelsOut[] = [
-            'id' => '',
-            'brand' => $row['brand'],
-            'name' => $row['name'],
-            'label' => $row['label'],
-            'variants' => $variants,
-            'colors' => [],
-            'ram' => '',
-            'device_type' => $row['device_type'],
-            'source' => 'db',
-        ];
     }
 
     $brands = function_exists('adPhoneBrands') ? adPhoneBrands() : getBrands();
@@ -182,16 +123,10 @@ function mobileBuildCatalogAutocomplete(): array
             $brandsOut[] = $b;
         }
     }
-    foreach ($extraBrands as $b) {
-        if (!isset($brandsSeen[mb_strtolower($b)])) {
-            $brandsSeen[mb_strtolower($b)] = true;
-            $brandsOut[] = $b;
-        }
-    }
 
     return [
         'catalog' => $catalogOut,
-        'db_models' => $dbModelsOut,
+        'db_models' => [],
         'brands' => $brandsOut,
     ];
 }

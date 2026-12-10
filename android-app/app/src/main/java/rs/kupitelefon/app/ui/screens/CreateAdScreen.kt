@@ -237,8 +237,6 @@ fun CreateAdScreen(
     var selectedCatalogModel by remember { mutableStateOf<CatalogModel?>(null) }
     var phoneQuery by remember { mutableStateOf("") }
     var showPhoneDropdown by remember { mutableStateOf(false) }
-    var liveSearchModels by remember { mutableStateOf<List<CatalogModel>>(emptyList()) }
-    var isSearchingModels by remember { mutableStateOf(false) }
     var manualPhoneOpen by remember { mutableStateOf(false) }
 
     var brand by remember { mutableStateOf("") }
@@ -396,7 +394,7 @@ fun CreateAdScreen(
                     if (res.eurRsdRate > 50.0) eurRsdRate = res.eurRsdRate
                     canPostService = res.canPostService
 
-                    modelPool = CatalogDefaults.mergeModels(res.catalog, res.dbModels)
+                    modelPool = CatalogDefaults.mergeModels(res.catalog, emptyList())
 
                     if (location.isBlank()) {
                         location = res.userLocation.ifBlank { currentUser?.location.orEmpty() }
@@ -409,74 +407,10 @@ fun CreateAdScreen(
         }
     }
 
-    // Živi server autocomplete iz baze aktivnih oglasa dok korisnik kuca model
-    LaunchedEffect(phoneQuery, adType) {
-        if (adType != "telefon") {
-            liveSearchModels = emptyList()
-            return@LaunchedEffect
-        }
-        val q = phoneQuery.trim()
-        if (q.length < 2 || selectedCatalogModel?.label.equals(q, ignoreCase = true)) {
-            liveSearchModels = emptyList()
-            isSearchingModels = false
-            return@LaunchedEffect
-        }
-        delay(220)
-        isSearchingModels = true
-        val suggestions = repository.getSearchSuggestions(q)
-        liveSearchModels = suggestions.mapNotNull { s ->
-            when (s.type) {
-                "model" -> {
-                    val clean = s.label.trim()
-                    if (clean.length < 2) null
-                    else {
-                        val guessedBrand = guessBrandFromText(clean, brands)
-                        val stripped = if (guessedBrand.isNotBlank() && clean.startsWith(guessedBrand, ignoreCase = true)) {
-                            clean.removePrefix(guessedBrand).trim().ifBlank { clean }
-                        } else clean
-                        CatalogModel(
-                            id = "",
-                            brand = guessedBrand,
-                            name = stripped,
-                            label = if (guessedBrand.isNotBlank() && !clean.startsWith(guessedBrand, ignoreCase = true)) "$guessedBrand $clean" else clean,
-                            source = "db",
-                        )
-                    }
-                }
-                "ad" -> {
-                    val rawTitle = s.label
-                        .replace(Regex("^(Tražim:|Zamena:)\\s*", RegexOption.IGNORE_CASE), "")
-                        .substringBefore("–")
-                        .substringBefore(" - ")
-                        .replace(Regex("\\bBH\\s*\\d+%?", RegexOption.IGNORE_CASE), "")
-                        .replace(Regex("\\b\\d+\\s*(?:GB|TB)\\b", RegexOption.IGNORE_CASE), "")
-                        .replace(Regex("\\s+"), " ")
-                        .trim()
-                    if (rawTitle.length in 3..55) {
-                        val guessedBrand = guessBrandFromText(rawTitle, brands)
-                        val stripped = if (guessedBrand.isNotBlank() && rawTitle.startsWith(guessedBrand, ignoreCase = true)) {
-                            rawTitle.removePrefix(guessedBrand).trim().ifBlank { rawTitle }
-                        } else rawTitle
-                        CatalogModel(
-                            id = "",
-                            brand = guessedBrand,
-                            name = stripped,
-                            label = if (guessedBrand.isNotBlank() && !rawTitle.startsWith(guessedBrand, ignoreCase = true)) "$guessedBrand $rawTitle" else rawTitle,
-                            source = "live",
-                        )
-                    } else null
-                }
-                else -> null
-            }
-        }
-        isSearchingModels = false
-    }
-
-    val phoneSuggestions = remember(phoneQuery, modelPool, liveSearchModels, brand) {
-        val combined = CatalogDefaults.mergeModels(modelPool, liveSearchModels)
+    val phoneSuggestions = remember(phoneQuery, modelPool, brand) {
         CatalogDefaults.searchModels(
             query = phoneQuery,
-            pool = combined,
+            pool = modelPool,
             brandFilter = if (phoneQuery.isBlank()) brand else "",
             limit = 7,
         )
@@ -1034,7 +968,7 @@ fun CreateAdScreen(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(11.dp),
                     ) {
-                        FieldLabel("Model iz baze")
+                        FieldLabel("Model telefona")
                         if (selectedCatalogModel != null) {
                             SelectedModelBanner(
                                 model = selectedCatalogModel!!,
@@ -1063,9 +997,7 @@ fun CreateAdScreen(
                                 placeholder = { Text("npr. iPhone 15 Pro, S24 Ultra, Xiaomi 14…", fontSize = 14.sp) },
                                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                                 trailingIcon = {
-                                    if (isSearchingModels) {
-                                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
-                                    } else if (phoneQuery.isNotEmpty()) {
+                                    if (phoneQuery.isNotEmpty()) {
                                         IconButton(onClick = { phoneQuery = ""; brand = ""; model = ""; showPhoneDropdown = true }) {
                                             Icon(Icons.Filled.Close, contentDescription = "Obriši", modifier = Modifier.size(18.dp))
                                         }
@@ -1498,9 +1430,8 @@ fun CreateAdScreen(
                                 placeholder = { Text("npr. iPhone 15 Pro, S24 Ultra, Xiaomi 14…", fontSize = 14.sp) },
                                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                                 trailingIcon = {
-                                    when {
-                                        isSearchingModels -> CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
-                                        phoneQuery.isNotEmpty() -> IconButton(onClick = { phoneQuery = ""; brand = ""; model = ""; selectedCatalogModel = null; showPhoneDropdown = true }) {
+                                    if (phoneQuery.isNotEmpty()) {
+                                        IconButton(onClick = { phoneQuery = ""; brand = ""; model = ""; selectedCatalogModel = null; showPhoneDropdown = true }) {
                                             Icon(Icons.Filled.Close, contentDescription = "Obriši", modifier = Modifier.size(18.dp))
                                         }
                                     }
