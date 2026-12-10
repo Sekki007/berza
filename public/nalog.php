@@ -691,7 +691,6 @@ require __DIR__ . '/partials/layout-start.php';
                 }
                 $oglasiAds = $matched;
             }
-            <?php
             $countAll = count($myAds);
             $countActive = 0;
             $countSold = 0;
