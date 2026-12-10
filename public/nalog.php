@@ -691,40 +691,78 @@ require __DIR__ . '/partials/layout-start.php';
                 }
                 $oglasiAds = $matched;
             }
+            <?php
+            $countAll = count($myAds);
+            $countActive = 0;
+            $countSold = 0;
+            $countInactive = 0;
+            foreach ($myAds as $mAd) {
+                if (!empty($mAd['is_sold'])) {
+                    $countSold++;
+                } elseif ((int)($mAd['is_active'] ?? 0) === 1) {
+                    $countActive++;
+                } else {
+                    $countInactive++;
+                }
+            }
+            $buildMyAdsUrl = static function (string $st) use ($adSearchQ): string {
+                $params = ['tab' => 'oglasi'];
+                if ($st !== '') {
+                    $params['status'] = $st;
+                }
+                if ($adSearchQ !== '') {
+                    $params['q'] = $adSearchQ;
+                }
+                return '/nalog.php?' . http_build_query($params);
+            };
             ?>
-            <section class="form-card">
-                <div class="account-section-head">
-                    <h2>Moji oglasi (<?= count($myAds) ?>)</h2>
-                    <a class="btn-sm btn-sm-primary" href="/ad_form.php">+ Novi</a>
-                </div>
-                <?php if ($myAds): ?>
-                    <form class="account-ads-search" method="GET" action="/nalog.php">
-                        <input type="hidden" name="tab" value="oglasi">
-                        <input
-                            class="account-ads-search-q"
-                            type="search"
-                            name="q"
-                            value="<?= h($adSearchQ) ?>"
-                            placeholder="Pretraži svoje oglase (naslov, model, ID…)"
-                            aria-label="Pretraga mojih oglasa"
-                        >
-                        <select name="status" class="account-ads-search-status" aria-label="Status oglasa">
-                            <option value="" <?= $adSearchStatus === '' ? 'selected' : '' ?>>Svi</option>
-                            <option value="active" <?= $adSearchStatus === 'active' ? 'selected' : '' ?>>Aktivni</option>
-                            <option value="sold" <?= $adSearchStatus === 'sold' ? 'selected' : '' ?>>Prodato</option>
-                            <option value="inactive" <?= $adSearchStatus === 'inactive' ? 'selected' : '' ?>>Neaktivni</option>
-                        </select>
-                        <button class="btn-sm btn-sm-primary" type="submit">Traži</button>
-                        <?php if ($adSearchQ !== '' || $adSearchStatus !== ''): ?>
-                            <a class="btn-sm" href="/nalog.php?tab=oglasi">Poništi</a>
+            <section class="form-card my-ads-panel">
+                <div class="my-ads-head">
+                    <div class="my-ads-head-text">
+                        <div class="my-ads-title-row">
+                            <h2>Moji oglasi</h2>
+                            <span class="my-ads-count-pill"><?= $countAll ?></span>
+                        </div>
+                        <?php if ($expiryOn): ?>
+                            <p class="my-ads-sub">Oglas traje <?= adMaxActiveDays() ?> dana · Obnova produžava rok i vraća oglas na vrh liste.</p>
                         <?php endif; ?>
-                    </form>
-                    <?php if ($adSearchQ !== '' || $adSearchStatus !== ''): ?>
-                        <p class="form-hint" style="margin-top:0;">Prikazano <?= count($oglasiAds) ?> od <?= count($myAds) ?> oglasa.</p>
-                    <?php endif; ?>
-                <?php endif; ?>
-                <?php if ($expiryOn): ?>
-                    <p class="form-hint account-ads-hint">Oglas traje <?= adMaxActiveDays() ?> dana. Obnova produžava rok i vraća ga među novije.</p>
+                    </div>
+                    <div class="my-ads-head-actions">
+                        <a class="my-ads-btn-quick" href="/ad_form.php?more=1" title="Tip, grad i telefon se pamte za sledeći oglas">⚡ Brzi unos</a>
+                        <a class="my-ads-btn-new" href="/ad_form.php">+ Novi oglas</a>
+                    </div>
+                </div>
+
+                <?php if ($myAds): ?>
+                    <div class="my-ads-toolbar">
+                        <nav class="my-ads-pills" aria-label="Filter po statusu">
+                            <a class="my-ads-pill <?= $adSearchStatus === '' ? 'is-active' : '' ?>" href="<?= h($buildMyAdsUrl('')) ?>">Svi <span>(<?= $countAll ?>)</span></a>
+                            <a class="my-ads-pill <?= $adSearchStatus === 'active' ? 'is-active' : '' ?>" href="<?= h($buildMyAdsUrl('active')) ?>">Aktivni <span>(<?= $countActive ?>)</span></a>
+                            <a class="my-ads-pill <?= $adSearchStatus === 'sold' ? 'is-active' : '' ?>" href="<?= h($buildMyAdsUrl('sold')) ?>">Prodato <span>(<?= $countSold ?>)</span></a>
+                            <a class="my-ads-pill <?= $adSearchStatus === 'inactive' ? 'is-active' : '' ?>" href="<?= h($buildMyAdsUrl('inactive')) ?>">Neaktivni <span>(<?= $countInactive ?>)</span></a>
+                        </nav>
+                        <form class="my-ads-search" method="GET" action="/nalog.php">
+                            <input type="hidden" name="tab" value="oglasi">
+                            <?php if ($adSearchStatus !== ''): ?>
+                                <input type="hidden" name="status" value="<?= h($adSearchStatus) ?>">
+                            <?php endif; ?>
+                            <input
+                                class="my-ads-search-input"
+                                type="search"
+                                name="q"
+                                value="<?= h($adSearchQ) ?>"
+                                placeholder="Pretraži svoje oglase (naslov, model, grad, ID…)"
+                                aria-label="Pretraga mojih oglasa"
+                            >
+                            <button class="my-ads-btn-search" type="submit">Traži</button>
+                            <?php if ($adSearchQ !== '' || $adSearchStatus !== ''): ?>
+                                <a class="my-ads-btn-reset" href="/nalog.php?tab=oglasi">Poništi</a>
+                            <?php endif; ?>
+                        </form>
+                        <?php if ($adSearchQ !== '' || $adSearchStatus !== ''): ?>
+                            <p class="my-ads-result-note">Prikazano <?= count($oglasiAds) ?> od <?= $countAll ?> oglasa.</p>
+                        <?php endif; ?>
+                    </div>
                 <?php endif; ?>
 
                 <?php
@@ -766,11 +804,6 @@ require __DIR__ . '/partials/layout-start.php';
                     </div>
                 <?php endif; ?>
 
-                <div class="bulk-import-box bulk-import-box--compact" id="bulk-import">
-                    <a class="btn-sm btn-sm-primary" href="/ad_form.php?more=1">+ Brzi unos</a>
-                    <span class="form-hint">Tip, grad i telefon se pamte za sledeći oglas.</span>
-                </div>
-
                 <?php if (!$myAds): ?>
                     <div class="account-empty">
                         <p>Nemaš objavljenih oglasa.</p>
@@ -782,61 +815,75 @@ require __DIR__ . '/partials/layout-start.php';
                         <a class="btn-sm" href="/nalog.php?tab=oglasi">Prikaži sve</a>
                     </div>
                 <?php else: ?>
-                    <div class="account-ad-list">
+                    <div class="my-ads-list">
                         <?php foreach ($oglasiAds as $ad): ?>
                             <?php
                             $type = getAdType($ad);
-                            $statusLabel = !empty($ad['is_sold']) ? 'Prodato' : ((int)($ad['is_active'] ?? 0) === 1 ? 'Aktivan' : 'Neaktivan');
-                            $statusClass = !empty($ad['is_sold']) ? 'is-sold' : ((int)($ad['is_active'] ?? 0) === 1 ? 'is-active' : 'is-off');
+                            $isSoldAd = !empty($ad['is_sold']);
+                            $statusLabel = $isSoldAd ? 'Prodato' : ((int)($ad['is_active'] ?? 0) === 1 ? 'Aktivan' : 'Neaktivan');
+                            $statusClass = $isSoldAd ? 'is-sold' : ((int)($ad['is_active'] ?? 0) === 1 ? 'is-active' : 'is-off');
                             $img = adPrimaryListingThumb($ad);
                             $daysLeft = $expiryOn ? adDaysRemaining($ad) : null;
                             $topActive = isAdTopActive($ad);
                             $hiActive = isAdHighlighted($ad);
-                            $canPromote = $topOn && empty($ad['is_sold']) && (int)($ad['is_active'] ?? 0) === 1;
-                            $canObnova = empty($ad['is_sold']);
+                            $canPromote = $topOn && !$isSoldAd && (int)($ad['is_active'] ?? 0) === 1;
+                            $canObnova = !$isSoldAd;
                             $renewCost = adRenewalCredits();
                             $hiCost = highlightCredits();
+                            $rsdPrice = (!isAdPriceOpen($ad) && function_exists('formatAdPriceRsd')) ? formatAdPriceRsd($ad) : '';
+                            $dealInfo = (!$isSoldAd && function_exists('adPriceDealInfo')) ? adPriceDealInfo($ad) : null;
                             ?>
-                            <div class="account-ad-row account-ad-row-full <?= $hiActive ? 'is-highlighted-row' : '' ?>">
-                                <div class="account-ad-head">
-                                    <a href="/oglas.php?id=<?= (int)$ad['id'] ?>" class="account-ad-thumb" aria-hidden="true" tabindex="-1">
+                            <article class="account-ad-row my-ad-card <?= $hiActive ? 'is-highlighted-row' : '' ?> <?= $isSoldAd ? 'is-sold-card' : '' ?>">
+                                <div class="my-ad-top">
+                                    <a href="/oglas.php?id=<?= (int)$ad['id'] ?>" class="my-ad-thumb" aria-hidden="true" tabindex="-1">
                                         <?php if ($img): ?>
-                                            <img class="account-ad-thumb-img" src="<?= h($img) ?>" alt="" width="72" height="72" loading="lazy">
+                                            <img class="my-ad-thumb-img" src="<?= h($img) ?>" alt="" width="74" height="74" loading="lazy">
                                         <?php else: ?>
-                                            <span><?= h(mb_strtoupper(mb_substr(adCategoryLabel($ad), 0, 1))) ?></span>
+                                            <span class="my-ad-thumb-letter"><?= h(mb_strtoupper(mb_substr(adCategoryLabel($ad), 0, 1))) ?></span>
+                                        <?php endif; ?>
+                                        <?php if ($topActive): ?>
+                                            <span class="my-ad-thumb-top">TOP</span>
                                         <?php endif; ?>
                                     </a>
-                                    <div class="account-ad-main">
-                                        <a href="/oglas.php?id=<?= (int)$ad['id'] ?>" class="account-ad-title"><?= h((string)$ad['title']) ?></a>
-                                        <div class="account-ad-meta">
-                                            <span><?= h(formatAdPrice($ad)) ?></span>
-                                            <span class="account-ad-status <?= $statusClass ?>"><?= h($statusLabel) ?></span>
-                                            <?php if ($topActive): ?>
-                                                <span class="account-ad-status is-top">TOP</span>
-                                            <?php endif; ?>
-                                            <?php if ($hiActive): ?>
-                                                <span class="account-ad-status is-hi">Istaknut</span>
-                                            <?php endif; ?>
+                                    <div class="my-ad-info">
+                                        <div class="my-ad-title-price">
+                                            <a href="/oglas.php?id=<?= (int)$ad['id'] ?>" class="my-ad-title"><?= h((string)$ad['title']) ?></a>
+                                            <div class="my-ad-price-col">
+                                                <div class="my-ad-price"><?= h(formatAdPrice($ad)) ?></div>
+                                                <?php if ($rsdPrice !== ''): ?>
+                                                    <div class="my-ad-price-rsd"><?= h($rsdPrice) ?></div>
+                                                <?php endif; ?>
+                                            </div>
                                         </div>
-                                        <div class="account-ad-meta">
-                                            <span><?= h(adCategoryLabel($ad)) ?></span>
-                                            <?php if (trim((string)($ad['location'] ?? '')) !== ''): ?>
-                                                <span><?= h((string)$ad['location']) ?></span>
+                                        <div class="my-ad-meta-row">
+                                            <span class="my-ad-status-pill <?= $statusClass ?>"><?= h($statusLabel) ?></span>
+                                            <?php if ($hiActive): ?>
+                                                <span class="my-ad-status-pill is-hi">Istaknut</span>
                                             <?php endif; ?>
-                                            <span>👁 <?= (int)($ad['views'] ?? 0) ?></span>
-                                            <?php if (!empty($ad['expires_at']) && $expiryOn && $daysLeft !== null && (int)($ad['is_active'] ?? 0) === 1 && empty($ad['is_sold'])): ?>
-                                                <span class="account-expiry <?= $daysLeft <= $warningDays ? 'is-warn' : '' ?>">
-                                                    <?= $daysLeft > 0 ? 'još ' . $daysLeft . ' d.' : 'ističe danas' ?>
+                                            <?php if (is_array($dealInfo)): ?>
+                                                <span class="my-ad-status-pill <?= ($dealInfo['tier'] ?? '') === 'top' ? 'is-deal-top' : 'is-deal' ?>">
+                                                    <?= ($dealInfo['tier'] ?? '') === 'top' ? '🔥 ' : '✓ ' ?><?= h((string)$dealInfo['short_label']) ?>
+                                                </span>
+                                            <?php endif; ?>
+                                            <span class="my-ad-meta-dot">· <?= h(adCategoryLabel($ad)) ?></span>
+                                            <?php if (trim((string)($ad['location'] ?? '')) !== ''): ?>
+                                                <span class="my-ad-meta-dot">· <?= h((string)$ad['location']) ?></span>
+                                            <?php endif; ?>
+                                            <span class="my-ad-meta-dot">· 👁 <?= (int)($ad['views'] ?? 0) ?></span>
+                                            <?php if (!empty($ad['expires_at']) && $expiryOn && $daysLeft !== null && (int)($ad['is_active'] ?? 0) === 1 && !$isSoldAd): ?>
+                                                <span class="my-ad-meta-dot <?= $daysLeft <= $warningDays ? 'is-warn' : '' ?>">
+                                                    · <?= $daysLeft > 0 ? 'još ' . $daysLeft . ' d.' : 'ističe danas' ?>
                                                 </span>
                                             <?php endif; ?>
                                         </div>
                                     </div>
                                 </div>
 
-                                    <div class="account-ad-actions kp-ad-actions">
-                                        <a class="btn-sm btn-sm-primary" href="/ad_form.php?id=<?= (int)$ad['id'] ?>">Izmeni</a>
+                                <div class="my-ad-bar">
+                                    <div class="my-ad-bar-left">
+                                        <a class="my-ad-act is-primary" href="/ad_form.php?id=<?= (int)$ad['id'] ?>">Izmeni</a>
                                         <a
-                                            class="btn-sm"
+                                            class="my-ad-act is-story"
                                             href="/oglas_story.php?id=<?= (int)$ad['id'] ?>&download=1"
                                             data-story-card
                                             data-story-url="/oglas_story.php?id=<?= (int)$ad['id'] ?>"
@@ -845,59 +892,60 @@ require __DIR__ . '/partials/layout-start.php';
                                             title="Preuzmi ili podeli 9:16 sliku za Story"
                                         >📲 Story</a>
                                         <?php if (isAdmin()): ?>
-                                        <a class="btn-sm" href="/oglas_share.php?id=<?= (int)$ad['id'] ?>&download=1" data-fb-card data-fb-caption="<?= h(adShareCardCaption($ad)) ?>" title="Preuzmi sliku za Facebook">FB slika</a>
+                                            <a class="my-ad-act" href="/oglas_share.php?id=<?= (int)$ad['id'] ?>&download=1" data-fb-card data-fb-caption="<?= h(adShareCardCaption($ad)) ?>" title="Preuzmi sliku za Facebook">FB slika</a>
                                         <?php endif; ?>
                                         <?php if ($canPromote): ?>
-                                            <button type="button" class="btn-sm btn-promo" data-promo-toggle aria-expanded="false">Promocije</button>
+                                            <button type="button" class="my-ad-act is-promo" data-promo-toggle aria-expanded="false">⭐ Promocije</button>
                                         <?php endif; ?>
                                         <?php if ($canObnova && ($creditsOn || $expiryOn)): ?>
                                             <form method="POST" class="inline-form" onsubmit="return confirm('Obnoviti oglas<?= $creditsOn && $renewCost > 0 ? ' za ' . formatCredits($renewCost) : '' ?>?');">
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="obnova">
                                                 <input type="hidden" name="ad_id" value="<?= (int)$ad['id'] ?>">
-                                                <button type="submit" class="btn-sm">Obnova<?= $creditsOn && $renewCost > 0 ? ' (' . number_format($renewCost, 0, ',', '.') . ')' : '' ?></button>
+                                                <button type="submit" class="my-ad-act">↻ Obnova<?= $creditsOn && $renewCost > 0 ? ' (' . number_format($renewCost, 0, ',', '.') . ')' : '' ?></button>
                                             </form>
                                         <?php endif; ?>
                                         <form method="POST" class="inline-form">
                                             <?= csrfField() ?>
                                             <input type="hidden" name="action" value="sold">
                                             <input type="hidden" name="ad_id" value="<?= (int)$ad['id'] ?>">
-                                            <button type="submit" class="btn-sm"><?= !empty($ad['is_sold']) ? 'Vrati u prodaju' : 'Prodato' ?></button>
-                                        </form>
-                                        <form method="POST" class="inline-form" onsubmit="return confirm('Trajno obrisati ovaj oglas? Ova radnja se ne može poništiti.');">
-                                            <?= csrfField() ?>
-                                            <input type="hidden" name="action" value="delete_ad">
-                                            <input type="hidden" name="ad_id" value="<?= (int)$ad['id'] ?>">
-                                            <button type="submit" class="btn-sm btn-sm-danger">Obriši</button>
+                                            <button type="submit" class="my-ad-act"><?= $isSoldAd ? '↩ Vrati u prodaju' : '✓ Prodato' ?></button>
                                         </form>
                                     </div>
+                                    <form method="POST" class="inline-form" onsubmit="return confirm('Trajno obrisati ovaj oglas? Ova radnja se ne može poništiti.');">
+                                        <?= csrfField() ?>
+                                        <input type="hidden" name="action" value="delete_ad">
+                                        <input type="hidden" name="ad_id" value="<?= (int)$ad['id'] ?>">
+                                        <button type="submit" class="my-ad-act is-danger">Obriši</button>
+                                    </form>
+                                </div>
 
-                                    <?php if ($canPromote): ?>
-                                        <?php
-                                        $minPkgPrice = $topPackages ? min(array_map(static fn($p) => (int)$p['price'], $topPackages)) : 0;
-                                        $canAffordAnyPkg = !$creditsOn || $userCredits >= $minPkgPrice;
-                                        ?>
-                                        <div class="promo-panel" data-promo-panel hidden>
-                                            <div class="promo-panel-head">Aktiviraj promociju</div>
-                                            <p class="form-hint">Saldo: <?= formatCredits($userCredits) ?><?= (!$canAffordAnyPkg) ? ' · <a href="?tab=krediti">Dopuni kredit</a>' : '' ?></p>
-                                            <form method="POST" class="promo-panel-form" onsubmit="return confirm('Aktivirati TOP promociju za ovaj oglas? Krediti će biti skinuti sa salda.');">
+                                <?php if ($canPromote): ?>
+                                    <?php
+                                    $minPkgPrice = $topPackages ? min(array_map(static fn($p) => (int)$p['price'], $topPackages)) : 0;
+                                    $canAffordAnyPkg = !$creditsOn || $userCredits >= $minPkgPrice;
+                                    ?>
+                                    <div class="promo-panel" data-promo-panel hidden>
+                                        <div class="promo-panel-head">Aktiviraj promociju</div>
+                                        <p class="form-hint">Saldo: <?= formatCredits($userCredits) ?><?= (!$canAffordAnyPkg) ? ' · <a href="?tab=krediti">Dopuni kredit</a>' : '' ?></p>
+                                        <form method="POST" class="promo-panel-form" onsubmit="return confirm('Aktivirati TOP promociju za ovaj oglas? Krediti će biti skinuti sa salda.');">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="action" value="buy_top">
+                                            <input type="hidden" name="ad_id" value="<?= (int)$ad['id'] ?>">
+                                            <select name="package_id" required <?= $canAffordAnyPkg ? '' : 'disabled' ?>>
+                                                <?php foreach ($topPackages as $pkg): ?>
+                                                    <?php $cost = (int)$pkg['price']; $ok = !$creditsOn || $userCredits >= $cost; ?>
+                                                    <option value="<?= h((string)$pkg['id']) ?>" <?= $ok ? '' : 'disabled' ?>>
+                                                        TOP <?= h((string)$pkg['label']) ?> — <?= $creditsOn ? formatCredits($cost) : formatPrice((float)$cost) ?>
+                                                        <?= $ok ? '' : ' (nedovoljno)' ?>
+                                                    </option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                            <button type="submit" class="btn-sm btn-sm-primary" <?= $canAffordAnyPkg ? '' : 'disabled' ?>><?= $topActive ? 'Produži TOP' : 'Aktiviraj' ?></button>
+                                        </form>
+                                        <?php if ($hiCost > 0 && !$hiActive): ?>
+                                            <form method="POST" class="promo-panel-form" style="margin-top:8px;" onsubmit="return confirm('Istaknuti oglas plavom bojom za <?= h(formatCredits($hiCost)) ?>?');">
                                                 <?= csrfField() ?>
-                                                <input type="hidden" name="action" value="buy_top">
-                                                <input type="hidden" name="ad_id" value="<?= (int)$ad['id'] ?>">
-                                                <select name="package_id" required <?= $canAffordAnyPkg ? '' : 'disabled' ?>>
-                                                    <?php foreach ($topPackages as $pkg): ?>
-                                                        <?php $cost = (int)$pkg['price']; $ok = !$creditsOn || $userCredits >= $cost; ?>
-                                                        <option value="<?= h((string)$pkg['id']) ?>" <?= $ok ? '' : 'disabled' ?>>
-                                                            TOP <?= h((string)$pkg['label']) ?> — <?= $creditsOn ? formatCredits($cost) : formatPrice((float)$cost) ?>
-                                                            <?= $ok ? '' : ' (nedovoljno)' ?>
-                                                        </option>
-                                                    <?php endforeach; ?>
-                                                </select>
-                                                <button type="submit" class="btn-sm btn-sm-primary" <?= $canAffordAnyPkg ? '' : 'disabled' ?>><?= $topActive ? 'Produži TOP' : 'Aktiviraj' ?></button>
-                                            </form>
-                                            <?php if ($hiCost > 0 && !$hiActive): ?>
-                                                <form method="POST" class="promo-panel-form" style="margin-top:8px;" onsubmit="return confirm('Istaknuti oglas plavom bojom za <?= h(formatCredits($hiCost)) ?>?');">
-                                                    <?= csrfField() ?>
                                                     <input type="hidden" name="action" value="highlight">
                                                     <input type="hidden" name="ad_id" value="<?= (int)$ad['id'] ?>">
                                                     <button type="submit" class="btn-sm" <?= ($creditsOn && $userCredits < $hiCost) ? 'disabled' : '' ?>>
@@ -907,7 +955,7 @@ require __DIR__ . '/partials/layout-start.php';
                                             <?php endif; ?>
                                         </div>
                                     <?php endif; ?>
-                            </div>
+                            </article>
                         <?php endforeach; ?>
                     </div>
                 <?php endif; ?>
