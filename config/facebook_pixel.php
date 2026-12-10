@@ -31,10 +31,10 @@ function renderMarketingConsentBanner(): string
     return <<<'HTML'
 <div id="kp-cookie-banner" class="kp-cookie-banner" hidden>
   <div class="kp-cookie-banner-inner">
-    <p>Koristimo kolačiće za analitiku i reklame (Meta/Google/ChatGPT), da merimo registracije i oglase. Više u <a href="/privatnost">Politici privatnosti</a>. Možeš prihvatiti ili odbiti marketing kolačiće.</p>
+    <p>Koristimo kolačiće za analitiku i oglase (<a href="/privatnost">Privatnost</a>).</p>
     <div class="kp-cookie-banner-actions">
       <button type="button" class="btn-sm" data-kp-cookie="necessary">Samo neophodni</button>
-      <button type="button" class="btn-sm btn-sm-primary" data-kp-cookie="all">Prihvati sve</button>
+      <button type="button" class="btn-sm btn-sm-primary" data-kp-cookie="all">Prihvati</button>
     </div>
   </div>
 </div>

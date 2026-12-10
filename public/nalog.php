@@ -96,6 +96,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    if ($action === 'quick_price') {
+        $adId = (int)($_POST['ad_id'] ?? 0);
+        $ad = $adId > 0 ? getAdById($adId) : null;
+        if (!$ad || !userOwnsAd($ad, $userId)) {
+            setFlash('danger', 'Oglas nije pronađen ili nemaš dozvolu.');
+        } else {
+            $rawPrice = trim((string)($_POST['price'] ?? ''));
+            $currency = normalizeAdCurrency((string)($_POST['currency'] ?? ($ad['currency'] ?? 'eur')));
+            $priceNum = (float)str_replace(['.', ',', ' '], ['', '.', ''], $rawPrice);
+            if ($rawPrice === '' || $priceNum <= 0) {
+                $ad['price'] = 0;
+                $ad['price_type'] = 'negotiable';
+                $ad['currency'] = $currency;
+                saveAd($ad, $adId);
+                setFlash('success', 'Cena oglasa je postavljena na „Po dogovoru“.');
+            } else {
+                $err = validateAdPrice($priceNum, $currency, getAdType($ad), true);
+                if ($err !== null) {
+                    setFlash('danger', $err);
+                } else {
+                    $ad['price'] = $priceNum;
+                    $ad['price_type'] = 'fixed';
+                    $ad['currency'] = $currency;
+                    saveAd($ad, $adId);
+                    setFlash('success', 'Cena je ažurirana na ' . formatAdPrice($ad) . '.');
+                }
+            }
+        }
+        header('Location: /nalog.php?tab=oglasi');
+        exit;
+    }
+
     if ($action === 'delete_ad') {
         $adId = (int)($_POST['ad_id'] ?? 0);
         $ad = $adId > 0 ? getAdById($adId) : null;
@@ -538,7 +570,9 @@ require __DIR__ . '/partials/layout-start.php';
             <div class="account-hero-actions">
                 <a class="btn-call account-hero-primary" href="/ad_form.php">+ Novi oglas</a>
                 <?php if ($creditsOn): ?>
-                    <a class="account-hero-credits" href="?tab=krediti"><?= number_format($userCredits, 0, ',', '.') ?> din</a>
+                    <a class="account-hero-credits" href="?tab=krediti">+ Dopuni kredit</a>
+                <?php else: ?>
+                    <a class="account-hero-credits" href="?tab=profil">Izmeni profil</a>
                 <?php endif; ?>
             </div>
         </section>
@@ -575,23 +609,29 @@ require __DIR__ . '/partials/layout-start.php';
         <?php endif; ?>
 
         <nav class="account-tabs" aria-label="Sekcije naloga">
-            <a href="?tab=pregled" class="<?= $tab === 'pregled' ? 'active' : '' ?>"<?= $tab === 'pregled' ? ' aria-current="page"' : '' ?>>Pregled</a>
+            <a href="?tab=pregled" class="<?= in_array($tab, ['pregled', 'statistika'], true) ? 'active' : '' ?>"<?= $tab === 'pregled' ? ' aria-current="page"' : '' ?>>Pregled</a>
             <a href="?tab=oglasi" class="<?= $tab === 'oglasi' ? 'active' : '' ?>"<?= $tab === 'oglasi' ? ' aria-current="page"' : '' ?>>Oglasi</a>
-            <?php if ($topOn): ?>
-                <a href="?tab=top" class="<?= $tab === 'top' ? 'active' : '' ?>"<?= $tab === 'top' ? ' aria-current="page"' : '' ?>>TOP</a>
-            <?php endif; ?>
             <?php if ($creditsOn): ?>
                 <a href="?tab=krediti" class="<?= $tab === 'krediti' ? 'active' : '' ?>"<?= $tab === 'krediti' ? ' aria-current="page"' : '' ?>>Krediti</a>
             <?php endif; ?>
-            <a href="?tab=obavestenja" class="<?= $tab === 'obavestenja' ? 'active' : '' ?>"<?= $tab === 'obavestenja' ? ' aria-current="page"' : '' ?>>Obaveštenja<?= $unreadNotifs > 0 ? ' · ' . $unreadNotifs : '' ?></a>
-            <a href="?tab=podesavanja" class="<?= $tab === 'podesavanja' ? 'active' : '' ?>"<?= $tab === 'podesavanja' ? ' aria-current="page"' : '' ?>>Podešavanja</a>
+            <a href="?tab=obavestenja" class="<?= $tab === 'obavestenja' ? 'active' : '' ?>"<?= $tab === 'obavestenja' ? ' aria-current="page"' : '' ?>>Obaveštenja<?php if ($unreadNotifs > 0): ?> <span class="account-tab-badge"><?= (int)$unreadNotifs ?></span><?php endif; ?></a>
             <a href="?tab=pretrage" class="<?= $tab === 'pretrage' ? 'active' : '' ?>"<?= $tab === 'pretrage' ? ' aria-current="page"' : '' ?>>Pretrage</a>
-            <a href="?tab=statistika" class="<?= $tab === 'statistika' ? 'active' : '' ?>"<?= $tab === 'statistika' ? ' aria-current="page"' : '' ?>>Statistika</a>
-            <?php if ($storefrontOn): ?>
-                <a href="?tab=mini_sajt" class="<?= $tab === 'mini_sajt' ? 'active' : '' ?>"<?= $tab === 'mini_sajt' ? ' aria-current="page"' : '' ?>>Mini sajt</a>
-            <?php endif; ?>
-            <a href="?tab=profil" class="<?= $tab === 'profil' ? 'active' : '' ?>"<?= $tab === 'profil' ? ' aria-current="page"' : '' ?>>Profil</a>
+            <a href="?tab=profil" class="<?= in_array($tab, ['profil', 'podesavanja', 'mini_sajt'], true) ? 'active' : '' ?>"<?= $tab === 'profil' ? ' aria-current="page"' : '' ?>>Profil</a>
         </nav>
+        <?php if (in_array($tab, ['pregled', 'statistika'], true)): ?>
+            <div class="account-subtabs" role="navigation" aria-label="Pregled i statistika">
+                <a href="?tab=pregled" class="<?= $tab === 'pregled' ? 'is-active' : '' ?>">Nedavni oglasi</a>
+                <a href="?tab=statistika" class="<?= $tab === 'statistika' ? 'is-active' : '' ?>">📊 Statistika</a>
+            </div>
+        <?php elseif (in_array($tab, ['profil', 'podesavanja', 'mini_sajt'], true)): ?>
+            <div class="account-subtabs" role="navigation" aria-label="Profil i podešavanja">
+                <a href="?tab=profil" class="<?= $tab === 'profil' ? 'is-active' : '' ?>">Podaci profila</a>
+                <a href="?tab=podesavanja" class="<?= $tab === 'podesavanja' ? 'is-active' : '' ?>">⚙ Podešavanja i lozinka</a>
+                <?php if ($storefrontOn): ?>
+                    <a href="?tab=mini_sajt" class="<?= $tab === 'mini_sajt' ? 'is-active' : '' ?>">🌐 Mini sajt</a>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
         <?php if ($tab === 'pregled'): ?>
             <section class="account-recent">
                 <div class="account-section-head">
@@ -881,6 +921,14 @@ require __DIR__ . '/partials/layout-start.php';
                                 <div class="my-ad-bar">
                                     <div class="my-ad-bar-left">
                                         <a class="my-ad-act is-primary" href="/ad_form.php?id=<?= (int)$ad['id'] ?>">Izmeni</a>
+                                        <?php if (!$isSoldAd): ?>
+                                            <button
+                                                type="button"
+                                                class="my-ad-act"
+                                                onclick="var f=document.getElementById('qp-<?= (int)$ad['id'] ?>');if(f){f.hidden=!f.hidden;if(!f.hidden){var i=f.querySelector('input[name=price]');if(i){i.focus();i.select();}}}"
+                                                title="Brza izmena cene"
+                                            >€ Cena</button>
+                                        <?php endif; ?>
                                         <a
                                             class="my-ad-act is-story"
                                             href="/oglas_story.php?id=<?= (int)$ad['id'] ?>&download=1"
@@ -918,6 +966,37 @@ require __DIR__ . '/partials/layout-start.php';
                                         <button type="submit" class="my-ad-act is-danger">Obriši</button>
                                     </form>
                                 </div>
+
+                                <?php if (!$isSoldAd): ?>
+                                    <?php
+                                    $curPriceVal = !isAdPriceOpen($ad) && (float)($ad['price'] ?? 0) > 0
+                                        ? (string)(int)round((float)$ad['price'])
+                                        : '';
+                                    $curCurrency = adCurrency($ad);
+                                    ?>
+                                    <form method="POST" id="qp-<?= (int)$ad['id'] ?>" class="my-ad-quick-price" hidden>
+                                        <?= csrfField() ?>
+                                        <input type="hidden" name="action" value="quick_price">
+                                        <input type="hidden" name="ad_id" value="<?= (int)$ad['id'] ?>">
+                                        <span class="my-ad-qp-label">Nova cena:</span>
+                                        <input
+                                            type="number"
+                                            name="price"
+                                            min="0"
+                                            step="1"
+                                            value="<?= h($curPriceVal) ?>"
+                                            placeholder="Prazno = dogovor"
+                                            class="my-ad-qp-input"
+                                            aria-label="Nova cena"
+                                        >
+                                        <select name="currency" class="my-ad-qp-curr" aria-label="Valuta">
+                                            <option value="eur" <?= $curCurrency === 'eur' ? 'selected' : '' ?>>EUR (€)</option>
+                                            <option value="rsd" <?= $curCurrency === 'rsd' ? 'selected' : '' ?>>RSD (din)</option>
+                                        </select>
+                                        <button type="submit" class="my-ad-act is-primary">Sačuvaj</button>
+                                        <button type="button" class="my-ad-act" onclick="this.closest('form').hidden=true;">Otkaži</button>
+                                    </form>
+                                <?php endif; ?>
 
                                 <?php if ($canPromote): ?>
                                     <?php
@@ -1120,22 +1199,30 @@ require __DIR__ . '/partials/layout-start.php';
             <?php endif; ?>
 
         <?php elseif ($tab === 'obavestenja'): ?>
-            <section class="form-card">
-                <div class="account-section-head">
-                    <h2>Obaveštenja</h2>
-                    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <section class="form-card my-ads-panel">
+                <div class="my-ads-head">
+                    <div class="my-ads-head-text">
+                        <div class="my-ads-title-row">
+                            <h2>Obaveštenja</h2>
+                            <?php if ($unreadNotifs > 0): ?>
+                                <span class="my-ads-count-pill is-unread-pill"><?= (int)$unreadNotifs ?> nepročitanih</span>
+                            <?php endif; ?>
+                        </div>
+                        <p class="my-ads-sub">Poruke kupaca, pad cena omiljenih oglasa i sistemska obaveštenja.</p>
+                    </div>
+                    <div class="my-ads-head-actions">
                         <?php if ($unreadNotifs > 0): ?>
                             <form method="POST" class="inline-form">
                                 <?= csrfField() ?>
                                 <input type="hidden" name="action" value="mark_notifications">
-                                <button type="submit" class="btn-sm">Označi pročitano</button>
+                                <button type="submit" class="my-ads-btn-new">✓ Označi sve pročitano</button>
                             </form>
                         <?php endif; ?>
                         <?php if ($notifications): ?>
                             <form method="POST" class="inline-form" onsubmit="return confirm('Obrisati sva obaveštenja?')">
                                 <?= csrfField() ?>
                                 <input type="hidden" name="action" value="delete_all_notifications">
-                                <button type="submit" class="btn-sm btn-danger-sm">Obriši sva</button>
+                                <button type="submit" class="my-ad-act is-danger">Obriši sva</button>
                             </form>
                         <?php endif; ?>
                     </div>
@@ -1143,25 +1230,37 @@ require __DIR__ . '/partials/layout-start.php';
                 <?php if (!$notifications): ?>
                     <div class="account-empty"><p>Nemaš obaveštenja.</p></div>
                 <?php else: ?>
-                    <div class="notif-list">
+                    <div class="notif-list my-notif-list">
                         <?php foreach ($notifications as $n): ?>
-                            <div class="notif-item <?= empty($n['is_read']) ? 'is-unread' : '' ?>">
-                                <div class="notif-item-head">
-                                    <strong><?= h((string)$n['title']) ?></strong>
-                                    <div style="display:flex;align-items:center;gap:8px;">
-                                        <span><?= h(formatRelativeTime((string)$n['created_at'])) ?></span>
-                                        <form method="POST" class="inline-form">
-                                            <?= csrfField() ?>
-                                            <input type="hidden" name="action" value="delete_notification">
-                                            <input type="hidden" name="notification_id" value="<?= (int)$n['id'] ?>">
-                                            <button type="submit" class="notif-delete-btn" title="Obriši">✕</button>
-                                        </form>
+                            <?php
+                            $nType = strtolower((string)($n['type'] ?? ''));
+                            $nIcon = match (true) {
+                                str_contains($nType, 'message') => '💬',
+                                str_contains($nType, 'price') || str_contains($nType, 'credit') => '💰',
+                                str_contains($nType, 'search') || str_contains($nType, 'ad') => '📱',
+                                default => '🔔',
+                            };
+                            ?>
+                            <div class="notif-item my-notif-item <?= empty($n['is_read']) ? 'is-unread' : '' ?>">
+                                <div class="my-notif-icon" aria-hidden="true"><?= $nIcon ?></div>
+                                <div class="my-notif-body">
+                                    <div class="notif-item-head">
+                                        <strong><?= h((string)$n['title']) ?></strong>
+                                        <div style="display:flex;align-items:center;gap:8px;">
+                                            <span class="my-notif-time"><?= h(formatRelativeTime((string)$n['created_at'])) ?></span>
+                                            <form method="POST" class="inline-form">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="action" value="delete_notification">
+                                                <input type="hidden" name="notification_id" value="<?= (int)$n['id'] ?>">
+                                                <button type="submit" class="notif-delete-btn" title="Obriši">✕</button>
+                                            </form>
+                                        </div>
                                     </div>
+                                    <p><?= h((string)$n['body']) ?></p>
+                                    <?php if (!empty($n['link'])): ?>
+                                        <a class="my-notif-link" href="<?= h((string)$n['link']) ?>">Otvori →</a>
+                                    <?php endif; ?>
                                 </div>
-                                <p><?= h((string)$n['body']) ?></p>
-                                <?php if (!empty($n['link'])): ?>
-                                    <a href="<?= h((string)$n['link']) ?>">Otvori →</a>
-                                <?php endif; ?>
                             </div>
                         <?php endforeach; ?>
                     </div>

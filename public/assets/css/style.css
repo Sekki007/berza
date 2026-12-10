@@ -6699,6 +6699,188 @@ details[open] > summary .kp-fold-caret { transform: rotate(180deg); }
   }
 }
 
+/* ===== Subtabovi naloga, brza izmena cene, obaveštenja & kompaktan cookie baner ===== */
+.account-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 4px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: #dc2626;
+  color: #fff;
+  line-height: 1;
+}
+.account-tabs a.active .account-tab-badge {
+  background: rgba(255, 255, 255, .25);
+  color: #fff;
+}
+.account-subtabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: -4px 0 14px;
+}
+.account-subtabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted) !important;
+  background: #fff;
+  border: 1px solid var(--border);
+  text-decoration: none !important;
+}
+.account-subtabs a:hover {
+  border-color: var(--kp-green);
+  color: var(--kp-green-dark) !important;
+}
+.account-subtabs a.is-active {
+  background: #ecfdf5;
+  border-color: #86efac;
+  color: var(--kp-green-dark) !important;
+  font-weight: 700;
+}
+
+.my-ad-quick-price {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 16px;
+  background: #f0fdf4;
+  border-top: 1px solid #bbf7d0;
+}
+.my-ad-quick-price[hidden] {
+  display: none !important;
+}
+.my-ad-qp-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #166534;
+}
+.my-ad-qp-input {
+  width: 130px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid #86efac;
+  background: #fff;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+.my-ad-qp-curr {
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid #86efac;
+  background: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.my-ads-count-pill.is-unread-pill {
+  background: #fee2e2;
+  color: #991b1b;
+}
+.my-notif-list {
+  padding: 14px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.my-notif-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: #fff;
+}
+.my-notif-item.is-unread {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+.my-notif-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+.my-notif-item.is-unread .my-notif-icon {
+  background: #dcfce7;
+}
+.my-notif-body {
+  min-width: 0;
+  flex: 1;
+}
+.my-notif-body p {
+  margin: 4px 0 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.my-notif-time {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.my-notif-link {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--kp-green-dark);
+  text-decoration: none;
+}
+.my-notif-link:hover {
+  text-decoration: underline;
+}
+
+/* Kompaktan cookie baner (ne zaklanja sadržaj) */
+.kp-cookie-banner {
+  left: 16px !important;
+  right: 16px !important;
+  bottom: 12px !important;
+  max-width: 680px !important;
+  margin: 0 auto !important;
+  padding: 10px 14px !important;
+  border-radius: 12px !important;
+}
+.kp-cookie-banner-inner {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: wrap !important;
+  gap: 10px !important;
+}
+.kp-cookie-banner-inner p {
+  margin: 0 !important;
+  font-size: 12.5px !important;
+  line-height: 1.35 !important;
+  flex: 1 1 240px !important;
+}
+.kp-cookie-banner-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-shrink: 0 !important;
+}
+
 
 
 
