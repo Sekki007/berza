@@ -6442,7 +6442,13 @@ details[open] > summary .kp-fold-caret { transform: rotate(180deg); }
   flex-direction: column;
   gap: 12px;
 }
+.account-ad-row.my-ad-card,
 .my-ad-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: #fff;
