@@ -1266,15 +1266,22 @@ function getPublicAds(array $filters = []): array
     }, $ads);
 
     $tokens = searchTokens($search);
+    $matchedAdId = searchQueryAdId($search);
     $relevance = [];
-    if ($tokens !== []) {
+    if ($tokens !== [] || $matchedAdId !== null) {
         $filtered = [];
         foreach ($ads as $ad) {
+            $adId = (int)($ad['id'] ?? 0);
+            if ($matchedAdId !== null && $adId === $matchedAdId) {
+                $relevance[$adId] = 10000;
+                $filtered[] = $ad;
+                continue;
+            }
             $score = scoreAdAgainstTokens($ad, $tokens);
             if ($score < 0) {
                 continue;
             }
-            $relevance[(int)($ad['id'] ?? 0)] = $score;
+            $relevance[$adId] = $score;
             $filtered[] = $ad;
         }
         $ads = $filtered;

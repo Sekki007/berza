@@ -67,7 +67,7 @@ function defaultSiteSettings(): array
         'logo_telefon' => 'Kupi',
         'logo_berza' => 'Telefon',
         'topbar_text' => 'Telefoni · tableti · satovi · servis · Srbija',
-        'search_placeholder' => 'Pretraži telefon, tablet, sat ili servis...',
+        'search_placeholder' => 'Pretraži telefon, servis ili broj oglasa...',
         'footer_copyright' => 'KupiTelefon © 2026',
         'contact_email' => 'podrska@kupitelefon.rs',
         'contact_phone' => '',

@@ -276,6 +276,7 @@ $renderPlatformMessage = static function () use ($site, $isOwnAd, $msgHref): voi
                     <a class="kp-action-link kp-action-link-report" href="/report.php?ad=<?= (int)$ad['id'] ?>">Prijavi oglas</a>
                 </div>
                 <div class="kp-head-stats">
+                    <span title="Broj oglasa">Broj oglasa: <strong>#<?= (int)$id ?></strong></span>
                     <span title="Pregledi"><span aria-hidden="true">👁</span> <?= (int)($ad['views'] ?? 0) ?><span class="visually-hidden"> pregleda</span></span>
                 </div>
             </section>

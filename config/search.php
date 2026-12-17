@@ -3,6 +3,22 @@
 declare(strict_types=1);
 
 /**
+ * Izvlači broj oglasa iz upita tipa "1296", "#1296", "id 1296", "oglas 1296", "br. 1296", "broj oglasa 1296".
+ */
+function searchQueryAdId(string $query): ?int
+{
+    $q = mb_strtolower(trim($query));
+    if ($q === '') {
+        return null;
+    }
+    if (preg_match('/^(?:(?:broj\s+oglasa|br\.?|broj|oglas|id|šifra|sifra)\s*[:#-]?\s*|#\s*)?(\d{1,10})$/u', $q, $m)) {
+        $id = (int)$m[1];
+        return $id > 0 ? $id : null;
+    }
+    return null;
+}
+
+/**
  * Tokenizuje upit: "iphone 13 beograd" → ['iphone','13','beograd']
  * Napomena: ključevi moraju ostati stringovi (PHP pretvara "13" u int u array key).
  *
@@ -215,6 +231,7 @@ function searchSuggestions(string $query, int $limit = 8): array
     };
 
     // 1) Stvarni aktivni oglasi (glavni autocomplete)
+    $matchedAdId = searchQueryAdId($query);
     $ads = getPublicAds(['q' => $query, 'sort' => 'relevance']);
     $adLimit = min($limit, 6);
     $adCount = 0;
@@ -229,6 +246,9 @@ function searchSuggestions(string $query, int $limit = 8): array
         $price = formatAdPrice($ad);
         $loc = trim((string)($ad['location'] ?? ''));
         $sub = $price . ($loc !== '' ? ' · ' . $loc : '');
+        if ($matchedAdId !== null && (int)($ad['id'] ?? 0) === $matchedAdId) {
+            $sub = 'Oglas #' . $matchedAdId . ' · ' . $sub;
+        }
         if (!$add([
             'type' => 'ad',
             'label' => $title,

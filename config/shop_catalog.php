@@ -429,7 +429,7 @@ function shopCatalogSanitizeFilters(array $input): array
     $cat = shopCatalogStripToken((string)($input['shop_category'] ?? $input['cat'] ?? ''), 40, '/[^a-z0-9\-]/');
 
     return [
-        'q' => shopCatalogStripToken((string)($input['q'] ?? ''), 80, '/[^\p{L}\p{N} .+\-\/]/u'),
+        'q' => shopCatalogStripToken((string)($input['q'] ?? ''), 80, '/[^\p{L}\p{N} .+\-\/#]/u'),
         'type' => $type,
         'cat' => $cat,
         'sort' => $sort,
@@ -529,6 +529,8 @@ function filterShopAds(array $ads, array $filters = []): array
     $clean = shopCatalogSanitizeFilters($filters);
     $hideSold = !empty($filters['hide_sold']);
     $q = mb_strtolower($clean['q']);
+    require_once __DIR__ . '/search.php';
+    $matchedAdId = searchQueryAdId($clean['q']);
     $type = $clean['type'];
     $cat = $clean['cat'];
     $brand = mb_strtolower($clean['brand']);
@@ -539,7 +541,7 @@ function filterShopAds(array $ads, array $filters = []): array
     $minBattery = $clean['min_battery'];
 
     $ads = array_values(array_filter($ads, static function ($ad) use (
-        $q, $type, $cat, $hideSold, $brand, $model, $condition, $minPrice, $maxPrice, $minBattery
+        $q, $matchedAdId, $type, $cat, $hideSold, $brand, $model, $condition, $minPrice, $maxPrice, $minBattery
     ) {
         if (!is_array($ad)) {
             return false;
@@ -584,6 +586,9 @@ function filterShopAds(array $ads, array $filters = []): array
             }
         }
         if ($q !== '') {
+            if ($matchedAdId !== null && (int)($ad['id'] ?? 0) === $matchedAdId) {
+                return true;
+            }
             $hay = mb_strtolower(
                 trim((string)($ad['title'] ?? '')) . ' ' .
                 trim((string)($ad['description'] ?? '')) . ' ' .
