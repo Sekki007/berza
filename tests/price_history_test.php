@@ -84,7 +84,7 @@ check(str_contains($svg, '<svg') && substr_count($svg, '<circle') === 4 && str_c
 check(priceHistoryChartSvg([$series[0]], 'x') === '' && priceHistorySummary([$series[0]]) === null, 'jedna tačka: bez grafika');
 
 $meta = phoneCatalogModelMeta(phoneCatalogModel('apple-iphone-15'), ['active' => 2, 'fixed' => 2, 'min' => 570, 'max' => 580], $sum);
-check(str_starts_with($meta['title'], 'Koliko vredi Apple iPhone 15 polovan?') && str_contains($meta['description'], 'pre 3 meseca'), 'naslov i opis za Google');
+check(str_starts_with($meta['title'], 'Apple iPhone 15 cena') && str_contains($meta['description'], 'medijana 575 €') && mb_strlen($meta['description'], 'UTF-8') <= 158 && !str_ends_with($meta['description'], '…'), 'naslov i opis za Google');
 
 if ($failed > 0) {
     echo "\n{$failed} provera nije prošlo.\n";

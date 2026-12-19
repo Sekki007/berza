@@ -244,12 +244,13 @@ check(str_contains($allModels, '/katalog/apple/iphone-11'), 'with_ads=0 prikazuj
 check(str_contains($allModels, 'noindex,follow'), 'filter kataloga je noindex');
 
 $modelPage = catalogPage('/katalog/apple/iphone-15');
-check(str_contains($modelPage, '<h1>iPhone 15</h1>') && str_contains($modelPage, 'A16 Bionic'), 'stranica modela ima naziv i proverenu specifikaciju');
+check(str_contains($modelPage, '<h1>Apple iPhone 15</h1>') && str_contains($modelPage, 'A16 Bionic'), 'stranica modela ima naziv i proverenu specifikaciju');
 check(str_contains($modelPage, 'support.apple.com/en-us/111831'), 'stranica modela navodi Apple izvor');
 check(str_contains($modelPage, 'Po dogovoru') && str_contains($modelPage, phoneCatalogPriceMethodology()), 'vidi se po dogovoru i metodologija');
 check(str_contains($modelPage, 'iPhone 15 128GB crni') && !str_contains($modelPage, 'iPhone 15 Pro 256GB'), 'na modelu su samo njegovi aktivni oglasi');
 check(!str_contains($modelPage, '0615550199'), 'stranica modela ne ispisuje broj iz oglasa');
 check(str_contains($modelPage, 'rel="canonical" href="http://localhost/katalog/apple/iphone-15"'), 'kanonski URL modela');
+check(str_contains($modelPage, '"@type":"BreadcrumbList"') && str_contains($modelPage, '"@type":"FAQPage"'), 'stranica modela ima BreadcrumbList i FAQPage JSON-LD');
 check(str_contains($modelPage, 'name="garancija"') && str_contains($modelPage, 'name="grad"'), 'garancija i grad se nude samo jer su u strukturisanim podacima');
 
 $emptyModel = catalogPage('/katalog/apple/iphone-12');

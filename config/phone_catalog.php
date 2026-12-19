@@ -872,9 +872,36 @@ function phoneCatalogPriceMethodology(): string
 function phoneCatalogRecognitionNote(int $active, int $fixed): string
 {
     if ($active <= 0) {
-        return 'Nema prepoznatih aktivnih oglasa za ovaj model.';
+        return 'Nema aktivnih oglasa za ovaj model.';
     }
-    return $fixed . ' od ' . $active . ' aktivnih oglasa ima fiksnu cenu i ulazi u minimum, medijanu i maksimum. Oglasi su povezani sa ovim modelom preko model_id.';
+    return 'Na osnovu ' . $fixed . ' od ' . $active . ' aktivnih oglasa sa fiksnom cenom.';
+}
+
+/**
+ * Razdvaja statistiku cena na polovne i nove oglase za prikaz tabova u hero kartici.
+ *
+ * @param list<array<string,mixed>> $offers
+ * @return array{used:array<string,mixed>,new:array<string,mixed>}
+ */
+function phoneCatalogConditionStats(array $offers): array
+{
+    $usedOffers = [];
+    $newOffers = [];
+    foreach ($offers as $ad) {
+        if (!is_array($ad)) {
+            continue;
+        }
+        $cond = mb_strtolower(trim((string)($ad['condition_state'] ?? '')), 'UTF-8');
+        if ($cond === 'novo' || $cond === 'nov' || str_starts_with($cond, 'nov')) {
+            $newOffers[] = $ad;
+        } elseif ($cond !== '') {
+            $usedOffers[] = $ad;
+        }
+    }
+    return [
+        'used' => phoneCatalogPriceStats($usedOffers),
+        'new' => phoneCatalogPriceStats($newOffers),
+    ];
 }
 
 function phoneCatalogEmptyOffersText(string $name): string
@@ -1633,32 +1660,101 @@ function phoneCatalogModelMeta(array $model, array $stats, ?array $priceSummary 
 {
     $name = function_exists('seoSiteName') ? seoSiteName() : 'KupiTelefon';
     $label = $model['brand'] . ' ' . $model['name'];
-    $activeLabel = ((int)($stats['active'] ?? 0) === 1)
-        ? '1 aktivan oglas'
-        : ((int)($stats['active'] ?? 0) . ' aktivnih oglasa');
-    if (($stats['active'] ?? 0) < 1) {
-        $description = $label . ' u katalogu ' . $name . '. Trenutno nema aktivnih oglasa, pa cena nije prikazana.';
-    } elseif (($stats['fixed'] ?? 0) > 0) {
-        $description = $label . ': ' . $activeLabel . ' na ' . $name . ', fiksne cene od '
-            . phoneCatalogFormatEur((float)$stats['min']) . ' do ' . phoneCatalogFormatEur((float)$stats['max']) . '.';
+    $active = (int)($stats['active'] ?? 0);
+    $fixed = (int)($stats['fixed'] ?? 0);
+    $activeLabel = $active === 1 ? '1 aktivan oglas' : ($active . ' aktivnih oglasa');
+
+    if ($active < 1) {
+        $description = $label . ' u katalogu ' . $name . ': specifikacije i praćenje cena čim stignu novi oglasi.';
+    } elseif ($fixed > 0) {
+        $range = (float)$stats['min'] === (float)$stats['max']
+            ? phoneCatalogFormatEur((float)$stats['min'])
+            : (phoneCatalogFormatEur((float)$stats['min']) . ' – ' . phoneCatalogFormatEur((float)$stats['max']));
+        if ($priceSummary !== null && !empty($priceSummary['now'])) {
+            $trend = (int)($priceSummary['pct'] ?? 0);
+            $trendPart = $trend === 0 ? '' : (' (' . ($trend > 0 ? '+' : '−') . abs($trend) . '% za ' . (int)$priceSummary['months_back'] . ' mes.)');
+            $description = $label . ' cena u Srbiji: medijana ' . phoneCatalogFormatEur((float)$priceSummary['now'])
+                . $trendPart . ', raspon ' . $range . '. ' . $activeLabel . ' i specifikacije.';
+        } else {
+            $description = $label . ' cena u Srbiji: ' . $activeLabel . ' od ' . $range
+                . '. Uporedi ponude, cene i specifikacije na ' . $name . '.';
+        }
     } else {
-        $description = $label . ': ' . $activeLabel . ' na ' . $name . '. Nema fiksne cene, oglasi su po dogovoru.';
+        $description = $label . ' oglasi u Srbiji: ' . $activeLabel . ' po dogovoru i specifikacije na ' . $name . '.';
     }
-    if ($priceSummary !== null) {
-        $description = 'Koliko vredi ' . $label . ' polovan: ' . lcfirst((string)$priceSummary['text']) . '. ' . $description;
-    }
-    if ($model['specs'] === []) {
-        $description .= ' Specifikacije za ovaj model nisu unete.';
-    } else {
-        $description .= ' Specifikacije sa navedenim izvorom.';
-    }
+
     $isPhone = !function_exists('phoneCatalogModelIsPhone') || phoneCatalogModelIsPhone($model);
+    if ($isPhone && $fixed > 0) {
+        $title = $label . ' cena (polovan i nov) – oglasi | ' . $name;
+        if (mb_strlen($title, 'UTF-8') > 68) {
+            $title = $label . ' cena i oglasi | ' . $name;
+        }
+    } else {
+        $title = $label . ' – specifikacije i oglasi | ' . $name;
+    }
+
     return [
-        'title' => $isPhone && (int)($stats['fixed'] ?? 0) > 0
-            ? 'Koliko vredi ' . $label . ' polovan? Cene i oglasi u Srbiji | ' . $name
-            : $label . ' — katalog telefona — ' . $name,
-        'description' => function_exists('seoTruncate') ? seoTruncate($description, 180) : $description,
+        'title' => $title,
+        'description' => function_exists('seoTruncate') ? seoTruncate($description, 158) : $description,
     ];
+}
+
+/**
+ * Pronalazi srodne modele (isti brend i modeli sa aktivnim oglasima) za interno SEO linkovanje.
+ *
+ * @param array<string,mixed> $model
+ * @param array<string,list<array<string,mixed>>> $offersByModel
+ * @return list<array{model:array<string,mixed>,stats:array<string,mixed>}>
+ */
+function phoneCatalogRelatedModels(array $model, array $offersByModel, int $limit = 6): array
+{
+    $currentId = (string)($model['id'] ?? '');
+    $currentBrand = strtolower(trim((string)($model['brand'] ?? '')));
+    $currentStats = phoneCatalogPriceStats($offersByModel[$currentId] ?? []);
+    $currentMedian = $currentStats['median'] ?? null;
+    $candidates = [];
+
+    foreach (phoneCatalogModels() as $other) {
+        $otherId = (string)($other['id'] ?? '');
+        if ($otherId === '' || $otherId === $currentId) {
+            continue;
+        }
+        if (function_exists('phoneCatalogModelIsPhone') && !phoneCatalogModelIsPhone($other)) {
+            continue;
+        }
+        $otherOffers = $offersByModel[$otherId] ?? [];
+        $otherStats = phoneCatalogPriceStats($otherOffers);
+        $sameBrand = strtolower(trim((string)($other['brand'] ?? ''))) === $currentBrand;
+        if (!$sameBrand && (int)$otherStats['active'] < 1) {
+            continue;
+        }
+        $score = 0;
+        if ($sameBrand) {
+            $score += 1000;
+        }
+        if ((int)$otherStats['active'] > 0) {
+            $score += 300 + min(200, (int)$otherStats['active'] * 10);
+        }
+        if ($currentMedian !== null && $otherStats['median'] !== null) {
+            $diff = abs((float)$otherStats['median'] - (float)$currentMedian);
+            $score += max(0, 150 - (int)round($diff / 4));
+        }
+        $candidates[] = [
+            'model' => $other,
+            'stats' => $otherStats,
+            'score' => $score,
+        ];
+    }
+
+    usort($candidates, static function (array $a, array $b): int {
+        return ($b['score'] <=> $a['score']) ?: strcmp((string)$a['model']['name'], (string)$b['model']['name']);
+    });
+
+    $out = [];
+    foreach (array_slice($candidates, 0, $limit) as $item) {
+        $out[] = ['model' => $item['model'], 'stats' => $item['stats']];
+    }
+    return $out;
 }
 
 /** @return list<array<string,mixed>> */

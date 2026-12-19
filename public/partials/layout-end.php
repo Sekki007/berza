@@ -57,17 +57,13 @@ if ($user) {
                     <a href="/servisi">Firme po gradu</a>
                     <a href="/vodici">Vodiči za kupovinu</a>
                     <a href="/provera-imei">Besplatna IMEI provera</a>
-                    <a href="/vodici">Vodiči</a>
                 </div>
                 <div class="site-footer-col">
                     <h4>Prodaja</h4>
                     <a href="/postavi-oglas">Besplatno postavljanje oglasa</a>
                     <a href="/procena">Proveri vrednost telefona</a>
                     <a href="/kako-radi">Kako radi</a>
-                    <?php if (empty($user)): ?>
-                        <a href="/registracija">Registracija</a>
-                        <a href="/prijava">Prijava</a>
-                    <?php else: ?>
+                    <?php if (!empty($user)): ?>
                         <a href="/nalog.php?tab=oglasi">Moji oglasi</a>
                         <?php if (topPurchaseEnabled()): ?><a href="/nalog.php?tab=top">TOP isticanje</a><?php endif; ?>
                     <?php endif; ?>
