@@ -110,6 +110,11 @@ $render = static function (array $get) use ($root): string {
 };
 $page = $render([]);
 check(str_contains($page, 'Koliko vredi tvoj telefon?') && str_contains($page, 'Slomljeno staklo pozadi') && !str_contains($page, 'Fatal'), 'stranica /procena se otvara');
+check(str_contains($page, '"@type":"WebApplication"') && str_contains($page, '"@type":"BreadcrumbList"') && str_contains($page, '"@type":"FAQPage"'), 'stranica /procena ima WebApplication, BreadcrumbList i FAQPage JSON-LD');
+check(str_contains($page, 'href="/">Početna</a>') && str_contains($page, 'href="/provera-imei"'), 'stranica /procena ima čist breadcrumb i link ka IMEI proveri');
+$jsonResp = $render(['format' => 'json', 'model' => 'apple-iphone-15', 'proceni' => '1']);
+$decodedJson = json_decode($jsonResp, true);
+check(is_array($decodedJson) && array_key_exists('has_result', $decodedJson), 'live JSON odgovor za /procena radi');
 
 if ($failed > 0) {
     echo "\n{$failed} provera nije prošlo.\n";
