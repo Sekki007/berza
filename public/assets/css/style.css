@@ -7182,13 +7182,14 @@ details[open] > summary .kp-fold-caret { transform: rotate(180deg); }
 .pr-breakdown-table .is-neg{color:#b71c1c;}
 .pr-breakdown-table .is-pos{color:var(--kp-green-dark);}
 .pr-breakdown-note{font-size:12px;color:var(--text-muted);margin:8px 0 0;line-height:1.45;}
-.pr-similar-title{font-size:16px;margin:16px 0 10px;}
-.pr-similar-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
-.pr-similar-card{display:flex;flex-direction:column;gap:6px;border:1px solid var(--border);border-radius:12px;overflow:hidden;text-decoration:none;color:var(--text);background:#fff;transition:border-color .15s;}
-.pr-similar-card:hover{border-color:var(--kp-green);text-decoration:none;}
-.pr-similar-card img{width:100%;height:115px;object-fit:cover;display:block;background:#f2f3f1;}
-.pr-similar-name{padding:0 10px;font-size:13px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
-.pr-similar-price{padding:0 10px 10px;margin-top:auto;color:var(--price);font-size:15px;font-variant-numeric:tabular-nums;}
+.pr-similar-title{font-size:15px;margin:14px 0 8px;}
+.pr-similar-grid{display:grid;grid-template-columns:1fr;gap:8px;}
+.pr-similar-card{display:flex;align-items:center;gap:10px;padding:8px;border:1px solid var(--border);border-radius:10px;text-decoration:none;color:var(--text);background:#fff;min-width:0;transition:border-color .15s,background .15s;}
+.pr-similar-card:hover{border-color:var(--kp-green);background:#fafcfa;text-decoration:none;}
+.pr-similar-card img{width:60px;height:60px;flex-shrink:0;border-radius:8px;object-fit:cover;display:block;background:#f2f3f1;}
+.pr-similar-copy{min-width:0;display:flex;flex-direction:column;gap:3px;}
+.pr-similar-name{font-size:13px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.pr-similar-price{color:var(--price);font-size:14px;font-variant-numeric:tabular-nums;}
 .pr-form{display:grid;gap:16px;}
 .pr-field{display:grid;gap:6px;}
 .pr-combo{position:relative;}

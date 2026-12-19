@@ -122,10 +122,12 @@ $renderResultInner = static function (array $result): string {
                     <?php $o = phoneCatalogPublicOffer($simAd); ?>
                     <a class="pr-similar-card" href="<?= h($o['href']) ?>">
                         <?php if ($o['image'] !== ''): ?>
-                            <img src="<?= h($o['image']) ?>" alt="<?= h($o['title']) ?>" width="240" height="120" loading="lazy" decoding="async">
+                            <img src="<?= h($o['image']) ?>" alt="<?= h($o['title']) ?>" width="64" height="64" loading="lazy" decoding="async">
                         <?php endif; ?>
-                        <span class="pr-similar-name"><?= h($o['title']) ?></span>
-                        <strong class="pr-similar-price"><?= h($o['price_label']) ?></strong>
+                        <span class="pr-similar-copy">
+                            <span class="pr-similar-name"><?= h($o['title']) ?></span>
+                            <strong class="pr-similar-price"><?= h($o['price_label']) ?></strong>
+                        </span>
                     </a>
                 <?php endforeach; ?>
             </div>
