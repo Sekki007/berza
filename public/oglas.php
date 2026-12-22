@@ -217,9 +217,25 @@ if ($galleryDisplay !== []) {
 }
 $canonicalUrl = absoluteUrl(adUrl($ad));
 $ogType = 'product';
-$jsonLd = seoAdJsonLd($ad, $seller);
 $adBrand = (string)($ad['brand'] ?? '');
 $adCategory = (string)($ad['category'] ?? '');
+$breadcrumbItems = [
+    ['name' => 'Početna', 'url' => absoluteUrl('/')],
+];
+if ($adCategory !== '') {
+    $breadcrumbItems[] = [
+        'name' => $adCategory,
+        'url' => absoluteUrl(listingLandingPath(['type' => $type])),
+    ];
+}
+if ($adBrand !== '' && $adBrand !== 'Ostalo') {
+    $breadcrumbItems[] = [
+        'name' => $adBrand,
+        'url' => absoluteUrl(listingLandingPath(['brand' => $adBrand])),
+    ];
+}
+$breadcrumbItems[] = ['name' => $displayTitle, 'url' => $canonicalUrl];
+$jsonLd = [seoAdJsonLd($ad, $seller), seoBreadcrumbJsonLd($breadcrumbItems)];
 
 $fbViewParams = [
     'content_ids' => [(string)$id],

@@ -1,0 +1,36 @@
+# KupiTelefon.rs
+
+> Specijalizovana platforma (veb sajt i Android aplikacija) za kupovinu, prodaju i zamenu novih i polovnih mobilnih telefona, tableta, pametnih satova, delova, opreme i pronalaženje servisa u Srbiji.
+
+KupiTelefon.rs omogućava korisnicima i prodavnicama besplatno postavljanje oglasa bez provizije, pretragu po modelu, memoriji, zdravlju baterije (BH%), ceni i gradu, direktnu komunikaciju sa prodavcima (poziv, Viber, WhatsApp, poruke na platformi), kao i procenu prosečne tržišne cene i besplatnu IMEI proveru.
+
+## Glavne kategorije i oglasi
+
+- [Početna / Svi oglasi](https://kupitelefon.rs/): Najnoviji i istaknuti oglasi u Srbiji.
+- [Telefoni](https://kupitelefon.rs/oglasi/telefoni): Novi i polovni mobilni telefoni (Apple iPhone, Samsung Galaxy, Xiaomi, Google Pixel, Honor, Huawei i dr.).
+- [Delovi](https://kupitelefon.rs/oglasi/delovi): Ekrani, baterije, flet kablovi i ostali delovi za telefone.
+- [Oprema](https://kupitelefon.rs/oglasi/oprema): Maske, zaštitna stakla, punjači, kablovi i dodatna oprema.
+- [Servis (oglasi)](https://kupitelefon.rs/oglasi/servis): Servisne usluge za mobilne uređaje.
+- [Katalog telefona](https://kupitelefon.rs/katalog): Modeli telefona sa specifikacijama i povezanim aktivnim oglasima.
+- [Firme i servisi po gradu](https://kupitelefon.rs/servisi): Direktorijum servisa i prodavnica mobilnih telefona po gradovima u Srbiji.
+
+## Alati i korisni resursi
+
+- [Procena vrednosti telefona](https://kupitelefon.rs/procena): Uvid u prosečne tržišne cene modela na osnovu aktivnih oglasa.
+- [Besplatna provera IMEI](https://kupitelefon.rs/provera-imei): Brza provera osnovnih podataka o uređaju preko IMEI broja.
+- [Vodiči za kupovinu i servis](https://kupitelefon.rs/vodici): Praktični tekstovi za bezbednu kupovinu i proveru polovnih telefona.
+
+## O platformi i podrška
+
+- [O nama](https://kupitelefon.rs/o-nama): Informacije o platformi KupiTelefon.rs i kako funkcioniše.
+- [Kako radi](https://kupitelefon.rs/kako-radi): Kratko uputstvo za kupce, prodavce i servise.
+- [Česta pitanja (FAQ)](https://kupitelefon.rs/faq): Odgovori na najčešća pitanja o oglasima, bezbednosti, plaćanju i izlozima.
+- [Uslovi korišćenja](https://kupitelefon.rs/uslovi): Pravila korišćenja platforme.
+- [Politika privatnosti](https://kupitelefon.rs/privatnost): Kako se čuvaju i obrađuju podaci korisnika.
+- [Android aplikacija](https://play.google.com/store/apps/details?id=rs.kupitelefon.app): Zvanična KupiTelefon.rs aplikacija na Google Play prodavnici.
+
+## Sitemap i kontakt
+
+- [Sitemap XML](https://kupitelefon.rs/sitemap.xml): Kompletni indeks javnih URL-ova (oglasi, kategorije, katalog, izlozi, servisi, vodiči).
+- Kontakt e-mail: podrska@kupitelefon.rs
+- Kontakt telefon: 062-660-160

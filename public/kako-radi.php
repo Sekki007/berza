@@ -15,6 +15,20 @@ $pageDescription = 'Kako kupovati i prodavati telefone, tablete i pametne satove
 $canonicalUrl = absoluteUrl('/kako-radi');
 $activePage = '';
 $showSearch = true;
+$jsonLd = [
+    [
+        '@context' => 'https://schema.org',
+        '@type' => 'WebPage',
+        'name' => 'Kako radi KupiTelefon',
+        'url' => $canonicalUrl,
+        'description' => $pageDescription,
+        'isPartOf' => ['@type' => 'WebSite', 'name' => seoSiteName(), 'url' => absoluteUrl('/')],
+    ],
+    seoBreadcrumbJsonLd([
+        ['name' => 'Početna', 'url' => absoluteUrl('/')],
+        ['name' => 'Kako radi', 'url' => $canonicalUrl],
+    ]),
+];
 
 require __DIR__ . '/partials/layout-start.php';
 ?>

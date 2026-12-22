@@ -29,6 +29,8 @@ $addUrl(['loc' => rtrim(absoluteUrl('/'), '/') . '/', 'priority' => '1.0', 'chan
 
 $staticPages = [
     ['/kako-radi', '0.5', 'monthly'],
+    ['/o-nama', '0.5', 'monthly'],
+    ['/faq', '0.6', 'monthly'],
     ['/privatnost', '0.4', 'yearly'],
     ['/uslovi', '0.4', 'yearly'],
     ['/prijava', '0.5', 'monthly'],

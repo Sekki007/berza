@@ -371,23 +371,93 @@ function seoAdJsonLd(array $ad, ?array $seller = null): array
         $data['brand'] = ['@type' => 'Brand', 'name' => $brand];
     }
     if ($price > 0 && !isAdPriceOpen($ad)) {
+        $condRaw = mb_strtolower(trim((string)($ad['condition_state'] ?? '')));
+        $itemCondition = ($condRaw === 'novo' || $condRaw === 'new')
+            ? 'https://schema.org/NewCondition'
+            : 'https://schema.org/UsedCondition';
         $data['offers'] = [
             '@type' => 'Offer',
             'url' => $url,
             'priceCurrency' => 'EUR',
             'price' => number_format($price, 2, '.', ''),
             'availability' => $availability,
-            'itemCondition' => 'https://schema.org/UsedCondition',
+            'itemCondition' => $itemCondition,
         ];
     }
     if ($seller) {
+        $isBusinessSeller = (function_exists('storefrontIsActive') && storefrontIsActive($seller))
+            || !empty($seller['business_verified'])
+            || !empty($seller['is_business'])
+            || trim((string)($seller['shop_name'] ?? '')) !== '';
         $data['seller'] = [
-            '@type' => 'Person',
+            '@type' => $isBusinessSeller ? 'Organization' : 'Person',
             'name' => getSellerShopName($seller, [$ad]),
             'url' => absoluteUrl(shopUrlForUser($seller)),
         ];
     }
     return $data;
+}
+
+/**
+ * @param list<array{name:string,url:string}> $items
+ */
+function seoBreadcrumbJsonLd(array $items): array
+{
+    $list = [];
+    $pos = 0;
+    foreach ($items as $item) {
+        $name = trim((string)($item['name'] ?? ''));
+        $url = trim((string)($item['url'] ?? ''));
+        if ($name === '' || $url === '') {
+            continue;
+        }
+        $pos++;
+        $list[] = [
+            '@type' => 'ListItem',
+            'position' => $pos,
+            'name' => $name,
+            'item' => $url,
+        ];
+    }
+    if ($list === []) {
+        return [];
+    }
+    return [
+        '@context' => 'https://schema.org',
+        '@type' => 'BreadcrumbList',
+        'itemListElement' => $list,
+    ];
+}
+
+/**
+ * @param list<array{q:string,a:string}> $items
+ */
+function seoFaqJsonLd(array $items): array
+{
+    $entities = [];
+    foreach ($items as $item) {
+        $q = trim((string)($item['q'] ?? ''));
+        $a = trim((string)($item['a'] ?? ''));
+        if ($q === '' || $a === '') {
+            continue;
+        }
+        $entities[] = [
+            '@type' => 'Question',
+            'name' => $q,
+            'acceptedAnswer' => [
+                '@type' => 'Answer',
+                'text' => $a,
+            ],
+        ];
+    }
+    if ($entities === []) {
+        return [];
+    }
+    return [
+        '@context' => 'https://schema.org',
+        '@type' => 'FAQPage',
+        'mainEntity' => $entities,
+    ];
 }
 
 function seoStorefrontJsonLd(array $user, string $shopName): array

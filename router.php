@@ -85,6 +85,16 @@ if ($uri === '/kako-radi' || $uri === '/kako-radi/') {
     exit;
 }
 
+if ($uri === '/o-nama' || $uri === '/o-nama/') {
+    require __DIR__ . '/public/o-nama.php';
+    exit;
+}
+
+if ($uri === '/faq' || $uri === '/faq/') {
+    require __DIR__ . '/public/faq.php';
+    exit;
+}
+
 if ($uri === '/privatnost' || $uri === '/privatnost/') {
     require __DIR__ . '/public/privatnost.php';
     exit;

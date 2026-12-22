@@ -55,7 +55,7 @@ $renderPlatformMessage = static function () use ($site, $isOwnAd, $msgHref): voi
 };
 ?>
 
-<div class="main-wrap kp-detail-wrap" data-ad-id="<?= (int)$id ?>">
+<main class="main-wrap kp-detail-wrap" data-ad-id="<?= (int)$id ?>">
     <div class="breadcrumb kp-detail-breadcrumb">
         <a href="/index.php">Početna</a>
         <?php if ($adCategory !== ''): ?>
@@ -434,7 +434,7 @@ $renderPlatformMessage = static function () use ($site, $isOwnAd, $msgHref): voi
             </details>
         </div>
     </div>
-</div>
+</main>
 
 <?php if ($images): ?>
 <div class="kp-lightbox" data-lightbox hidden role="dialog" aria-modal="true" aria-label="Galerija fotografija">

@@ -5,15 +5,14 @@
 # =============================================================================
 # Share / link-preview crawlovi — eksplicitno dozvoljeni
 # (Viber, WhatsApp, FB, TG… često proveravaju robots pre OG kartice)
+# Napomena: meta-externalagent je uklonjen odavde da ne bi bio u konfliktu
+# sa Cloudflare Managed blokom (AI Crawl Control).
 # =============================================================================
 
 User-agent: facebookexternalhit
 Allow: /
 
 User-agent: Facebot
-Allow: /
-
-User-agent: meta-externalagent
 Allow: /
 
 User-agent: Meta-ExternalFetcher

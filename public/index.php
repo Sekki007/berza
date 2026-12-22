@@ -64,6 +64,14 @@ if (preg_match('#^/kako-radi/?$#', $requestPath) === 1) {
     require __DIR__ . '/kako-radi.php';
     exit;
 }
+if (preg_match('#^/o-nama/?$#', $requestPath) === 1) {
+    require __DIR__ . '/o-nama.php';
+    exit;
+}
+if (preg_match('#^/faq/?$#', $requestPath) === 1) {
+    require __DIR__ . '/faq.php';
+    exit;
+}
 if (preg_match('#^/privatnost/?$#', $requestPath) === 1) {
     require __DIR__ . '/privatnost.php';
     exit;
@@ -277,12 +285,18 @@ $indexableLanding = true;
 if (is_array($landing)) {
     $landingFacets = (array)($landing['filters'] ?? []);
     $landingHeading = seoListingHeading($landingFacets !== [] ? $landingFacets : ['type' => $type]);
-    $jsonLd = seoListingCollectionJsonLd(
+    $landingAbsUrl = absoluteUrl($canonicalBasePath === '/' ? '/oglasi' : $canonicalBasePath);
+    $collectionLd = seoListingCollectionJsonLd(
         $landingFacets !== [] ? $landingFacets : ['type' => $type],
         $allAds,
-        absoluteUrl($canonicalBasePath === '/' ? '/oglasi' : $canonicalBasePath),
+        $landingAbsUrl,
         $pageDescription
     );
+    $breadcrumbLd = seoBreadcrumbJsonLd([
+        ['name' => 'Početna', 'url' => absoluteUrl('/')],
+        ['name' => $landingHeading, 'url' => $landingAbsUrl],
+    ]);
+    $jsonLd = [$collectionLd, $breadcrumbLd];
     $indexableLanding = listingLandingIndexable((array)($landing['filters'] ?? []), $allAds);
     if (!$indexableLanding) {
         $parentFilters = (array)($landing['filters'] ?? []);

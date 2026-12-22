@@ -63,6 +63,8 @@ if ($user) {
                     <a href="/postavi-oglas">Besplatno postavljanje oglasa</a>
                     <a href="/procena">Proveri vrednost telefona</a>
                     <a href="/kako-radi">Kako radi</a>
+                    <a href="/faq">Česta pitanja</a>
+                    <a href="/o-nama">O nama</a>
                     <?php if (!empty($user)): ?>
                         <a href="/nalog.php?tab=oglasi">Moji oglasi</a>
                         <?php if (topPurchaseEnabled()): ?><a href="/nalog.php?tab=top">TOP isticanje</a><?php endif; ?>
