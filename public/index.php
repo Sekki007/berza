@@ -691,7 +691,7 @@ $homeCats = [
         <?php endif; ?>
 
         <?php
-        $showSeoHubBlock = ($showHomeIntro || ($type === 'telefon' && $brand === '' && $model === '' && $location === '' && $search === '' && $equipmentGroup === ''))
+        $showSeoHubBlock = ($showHomeIntro || ($canonicalBasePath === '/oglasi/telefoni' && $search === '' && $brand === '' && $model === '' && $location === '' && $equipmentGroup === ''))
             && $page === 1;
         if ($showSeoHubBlock):
             $seoPopularBrands = ['Apple', 'Samsung', 'Xiaomi', 'Google', 'Honor', 'Huawei'];

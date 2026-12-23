@@ -99,7 +99,7 @@ function seoListingMeta(array $filters = []): array
     if ($type === 'telefon' && $brand === '' && $model === '' && $location === '' && $q === '' && $deviceType === '' && $equipmentGroup === '') {
         return [
             'title' => 'Polovni telefoni Srbija — Oglasi i cene | ' . $name,
-            'description' => seoTruncate('Polovni telefoni u Srbiji: aktuelni oglasi za Apple iPhone, Samsung Galaxy, Xiaomi, Google Pixel i druge. Filtriraj po gradu, ceni i zdravlju baterije na ' . $name . '.'),
+            'description' => seoTruncate('Polovni telefoni u Srbiji: iPhone, Samsung, Xiaomi, Pixel i drugi. Filtriraj po gradu, ceni i zdravlju baterije na ' . $name . '.'),
         ];
     }
 
