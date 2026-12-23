@@ -42,10 +42,9 @@ function seoStripRepeatedSiteName(string $text, string $siteName): string
 function seoHomeMeta(): array
 {
     $name = seoSiteName();
-    $tag = seoStripRepeatedSiteName(siteTagline(), $name);
     return [
-        'title' => $name . ($tag !== '' ? ' — ' . $tag : ''),
-        'description' => 'Kupi i prodaj telefone, tablete i pametne satove, ili pronađi servis u Srbiji. Oglasi, provereni prodavci i mini sajtovi radnji na ' . $name . '.',
+        'title' => 'Polovni telefoni — Kupovina, prodaja i servis | ' . $name,
+        'description' => 'Polovni telefoni i novi uređaji u Srbiji: iPhone, Samsung, Xiaomi i drugi. Uporedi cene, proveri IMEI, zdravlje baterije (BH) i pronađi servis na ' . $name . '.',
         'h1' => 'Polovni telefoni, tableti i servis u Srbiji',
     ];
 }
@@ -94,6 +93,13 @@ function seoListingMeta(array $filters = []): array
         return [
             'title' => 'Polovni telefoni ' . $brand . ' | ' . $name,
             'description' => seoTruncate('Polovni telefoni ' . $brand . ': modeli, memorija, cene i oglasi po gradovima Srbije na ' . $name . '.'),
+        ];
+    }
+
+    if ($type === 'telefon' && $brand === '' && $model === '' && $location === '' && $q === '' && $deviceType === '' && $equipmentGroup === '') {
+        return [
+            'title' => 'Polovni telefoni Srbija — Oglasi i cene | ' . $name,
+            'description' => seoTruncate('Polovni telefoni u Srbiji: aktuelni oglasi za Apple iPhone, Samsung Galaxy, Xiaomi, Google Pixel i druge. Filtriraj po gradu, ceni i zdravlju baterije na ' . $name . '.'),
         ];
     }
 
@@ -222,7 +228,7 @@ function seoListingHeading(array $filters = []): string
     $subject = match ($type) {
         'delovi' => $equipmentGroup === 'oprema' ? 'Oprema' : ($equipmentGroup === 'parts' ? 'Delovi' : 'Delovi i oprema'),
         'servis' => 'Servis',
-        'telefon' => 'Telefoni',
+        'telefon' => 'Polovni telefoni',
         default => 'Oglasi',
     };
     if ($brand !== '' && $model !== '') {

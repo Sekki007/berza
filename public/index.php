@@ -689,6 +689,31 @@ $homeCats = [
                 <?php endif; ?>
             </nav>
         <?php endif; ?>
+
+        <?php
+        $showSeoHubBlock = ($showHomeIntro || ($type === 'telefon' && $brand === '' && $model === '' && $location === '' && $search === '' && $equipmentGroup === ''))
+            && $page === 1;
+        if ($showSeoHubBlock):
+            $seoPopularBrands = ['Apple', 'Samsung', 'Xiaomi', 'Google', 'Honor', 'Huawei'];
+            $seoPopularCities = ['Beograd', 'Novi Sad', 'Niš', 'Kragujevac', 'Subotica', 'Kraljevo', 'Jagodina', 'Pančevo', 'Novi Pazar', 'Zrenjanin'];
+        ?>
+            <section class="form-card prose-card" aria-label="Polovni telefoni po brendu i gradu" style="margin-top:24px;padding:18px 20px;">
+                <h2 style="font-size:18px;margin:0 0 8px;">Polovni telefoni u Srbiji — brendovi i gradovi</h2>
+                <p style="margin:0 0 12px;font-size:14px;line-height:1.55;color:var(--text-muted, #4b5563);">
+                    Na KupiTelefon.rs pregledaj proverene oglase za nove i polovne telefone, uporedi realne cene u <a href="/katalog">katalogu modela</a>, proveri vrednost kroz <a href="/procena">procenu telefona</a> i uradi <a href="/provera-imei">besplatnu IMEI proveru</a> pre kupovine.
+                </p>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+                    <?php foreach ($seoPopularBrands as $pb): ?>
+                        <a class="btn-sm" href="<?= h(listingLandingPath(['brand' => $pb])) ?>">Polovni <?= h($pb) ?></a>
+                    <?php endforeach; ?>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                    <?php foreach ($seoPopularCities as $pc): ?>
+                        <a class="btn-sm" href="<?= h(listingLandingPath(['location' => $pc])) ?>">Polovni telefoni <?= h($pc) ?></a>
+                    <?php endforeach; ?>
+                </div>
+            </section>
+        <?php endif; ?>
     </main>
 </div>
 
