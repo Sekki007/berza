@@ -348,6 +348,10 @@ function seoWebsiteJsonLd(): array
 
 function seoAdJsonLd(array $ad, ?array $seller = null): array
 {
+    $price = (float)($ad['price'] ?? 0);
+    if ($price <= 0 || isAdPriceOpen($ad)) {
+        return [];
+    }
     $url = absoluteUrl(adUrl($ad));
     $images = [];
     foreach ((array)($ad['images'] ?? []) as $img) {
@@ -355,7 +359,6 @@ function seoAdJsonLd(array $ad, ?array $seller = null): array
             $images[] = absoluteUrl($img);
         }
     }
-    $price = (float)($ad['price'] ?? 0);
     $availability = !empty($ad['is_sold'])
         ? 'https://schema.org/SoldOut'
         : 'https://schema.org/InStock';

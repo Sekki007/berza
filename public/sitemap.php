@@ -33,9 +33,6 @@ $staticPages = [
     ['/faq', '0.6', 'monthly'],
     ['/privatnost', '0.4', 'yearly'],
     ['/uslovi', '0.4', 'yearly'],
-    ['/prijava', '0.5', 'monthly'],
-    ['/registracija', '0.6', 'monthly'],
-    ['/postavi-oglas', '0.6', 'weekly'],
     ['/oglasi', '0.9', 'daily'],
     ['/katalog', '0.8', 'daily'],
     ['/procena', '0.8', 'weekly'],
@@ -46,8 +43,6 @@ $staticPages = [
     ['/oglasi/delovi', '0.7', 'daily'],
     ['/oglasi/oprema', '0.7', 'daily'],
     ['/oglasi/servis', '0.8', 'daily'],
-    ['/oglasi?device_type=tablet', '0.7', 'daily'],
-    ['/oglasi?device_type=watch', '0.7', 'daily'],
 ];
 foreach ($staticPages as [$path, $priority, $changefreq]) {
     $addUrl([
